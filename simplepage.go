@@ -44,7 +44,7 @@ func (s simplePage) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyPressMsg:
 		if msg.String() == "ctrl+c" {
 			return s, tea.Quit
-		} else if msg.String() == "crtl+l" {
+		} else if msg.String() == "ctrl+l" {
 			return s, tea.ClearScreen
 		}
 	}
