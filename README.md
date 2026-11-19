@@ -1,0 +1,43 @@
+# GoATUI
+
+A terminal workspace for running and managing coding agents, written in Go with [Bubble Tea v2](https://github.com/charmbracelet/bubbletea).
+
+> 🚧 Early stage: right now it only shows an "under construction" page.
+
+## Requirements
+
+- Go 1.27+
+
+## Build and run
+
+```sh
+go build -o GoATUI .
+./GoATUI
+```
+
+Or run it directly:
+
+```sh
+go run .
+```
+
+## Keys
+
+| Key      | Action       |
+| -------- | ------------ |
+| `ctrl+c` | Quit         |
+| `ctrl+l` | Clear screen |
+
+## Project layout
+
+```
+.
+├── main.go         # program entry point
+├── simplepage.go   # under-construction page (tea.Model)
+└── docs/
+    └── LEARNING.md # Bubble Tea, Bubbles and Lip Gloss resources
+```
+
+## Docs
+
+- [Learning resources](docs/LEARNING.md)
