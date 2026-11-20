@@ -62,14 +62,17 @@ goatui server
 | **Pane**        | A helper terminal inside a session or sub-session, **only for interactive input**: `sudo` passwords, SSH passwords, y/n prompts. Panes never host agents. |
 | **Agent**       | A coding agent process: Claude Code, Codex, AGY, Pi or OpenCode. |
 | **Orchestrator**| The single agent allowed to spawn specialists. Zero or one per server. |
-| **Specialist**  | An agent in a sub-session, started from a specialist profile, with skills from one category. Cannot spawn agents. |
-| **Skill**       | A `SKILL.md` folder in Claude Code format, with a `category`. |
+| **Specialist**  | An agent in a sub-session, started from a specialist profile, with skills from its subtag. Cannot spawn agents. |
+| **Skill**       | A `SKILL.md` folder in plain Claude Code format; GoATUI gives it subtags in `skills.yaml`. |
 | **Transcript**  | The `<prompt>`/`<result>` log each session and sub-session writes. |
 
 **Rules:**
 
-- Sessions open terminals, not agents: `goatui new` gives you a shell, and you
-  (or the orchestrator) start an agent in it.
+- Sessions open terminals, not agents: `goatui new` gives you a shell. A
+  session becomes an **agent session** when you type `claude`, `codex`, `agy`,
+  `pi` or `opencode` in it (GoATUI detects the agent from the terminal's
+  foreground process), and goes back to a plain shell when the agent exits.
+  Only sub-sessions start with an agent directly, launched by the orchestrator.
 - One agent per session or sub-session.
 - One orchestrator per server.
 
@@ -251,9 +254,10 @@ the start.
             └── report_result ───┘
 ```
 
-**Who is the orchestrator** *(decided 2026-11-20)*. The first agent started
-in GoATUI (while there is no orchestrator) becomes the orchestrator, and its
-session becomes the orchestrator session. To change it, focus another agent's
+**Who is the orchestrator** *(decided 2026-11-20)*. The first agent you
+launch in GoATUI (by typing `claude`, `codex`… in any session, while there is
+no orchestrator) becomes the orchestrator, and its session becomes the
+orchestrator session. To change it, focus another agent's
 session and press `prefix+O`. When that agent wasn't started with the
 orchestration skills, GoATUI warns first:
 
@@ -269,26 +273,28 @@ There is never more than one orchestrator.
 orchestrator spawns specialists, and a specialist calling `spawn_agent` gets an
 error (`specialists cannot spawn agents`).
 
-**Specialist profiles are Markdown, in the same format as Claude Code
-skills**: one folder per specialist with a `SPECIALIST.md` (YAML frontmatter +
-body), with extra files allowed, mirroring `skills/<name>/SKILL.md`:
+**Specialist profiles are Markdown**: one folder per specialist with a
+`SPECIALIST.md` (YAML frontmatter + role prompt), mirroring the skills layout.
+They are GoATUI's own files, so their frontmatter carries GoATUI fields:
 
 ```
 ~/.config/goatui/
+├── tags.yaml                      # tags → subtags (the taxonomy)
+├── skills.yaml                    # which subtags each skill has
 ├── skills/
-│   ├── go-testing/SKILL.md        # category: testing
-│   ├── bubbletea/SKILL.md         # category: ui
-│   └── lipgloss-layout/SKILL.md   # category: ui
+│   ├── go-testing/SKILL.md        # plain Claude Code skills, untouched
+│   ├── bubbletea/SKILL.md
+│   └── lipgloss-layout/SKILL.md
 └── specialists/
-    ├── go-tester/SPECIALIST.md    # category: testing
-    └── ui-builder/SPECIALIST.md   # category: ui
+    ├── go-tester/SPECIALIST.md    # subtag: unit
+    └── ui-builder/SPECIALIST.md   # subtag: ui
 ```
 
 ```markdown
 ---
 name: ui-builder
 description: Builds Bubble Tea views and Lip Gloss layouts.
-category: ui                        # the team this specialist belongs to
+subtag: ui                          # the team this specialist belongs to
 agent: codex                        # claude | codex | agy | pi | opencode
 skills: [bubbletea, lipgloss-layout]  # defaults when nobody chooses
 ---
@@ -296,19 +302,62 @@ You are the UI specialist. Keep views compact; one status line max.
 Report back with report_result when done.
 ```
 
-**Skills belong to a category (team).** Every skill declares a `category` in
-its frontmatter (`ui`, `ux`, `testing`, `docs`…). A specialist can load **as
-many skills as it wants, but only from its own category**: a `ui` specialist
-can't load a `testing` skill. GoATUI enforces this on every path (orchestrator
-choice, user choice, defaults) and rejects out-of-category skills with an
-error that lists the valid ones.
+**Tags and subtags** *(decided 2026-11-20)*. Skills are organised in a
+two-level taxonomy: **tags** (e.g. `frontend`) group **subtags** (e.g. `ui`,
+`ux`). There are only two levels, never sub-subtags.
+
+- **Agents use subtags.** Each specialist belongs to exactly one subtag and
+  can load **as many skills as it wants, but only skills with its subtag**: a
+  `ui` specialist can't load a `unit` (testing) skill.
+- **Tags are only for search.** Filtering by `frontend` in the skills viewer,
+  or `search_skills(tag: "frontend")`, lists every skill under `ui`, `ux`, …,
+  so you (and the orchestrator) can find things more easily. Tags never allow
+  or block anything.
+- A skill can have several subtags (an accessibility skill can be both `ui`
+  and `ux`). Subtag names are unique across tags, so `ui` always means the
+  same team.
+- GoATUI ships a default list, and you can add your own tags and subtags:
+
+```yaml
+# ~/.config/goatui/tags.yaml  (built-in defaults; add your own)
+frontend: [ui, ux, accessibility, web, tui]
+backend:  [api, database, auth, performance]
+testing:  [unit, integration, e2e]
+devops:   [ci, containers, packaging, infra]
+docs:     [writing, reference]
+security: [audit, secrets]
+data:     [ml, analytics]
+meta:     [orchestration]
+```
+
+**GoATUI's skill metadata lives in YAML, never in `SKILL.md`** *(decided
+2026-11-20)*. `SKILL.md` stays exactly in Claude Code's format, so one skill
+folder works in both tools, and Claude Code never reads GoATUI's files.
+Subtags are assigned in `skills.yaml`, which also covers skills in
+`~/.claude/skills` or a project's `.claude/skills` without writing into those
+folders:
+
+```yaml
+# ~/.config/goatui/skills.yaml
+bubbletea:       [ui]
+lipgloss-layout: [ui, ux]
+go-testing:      [unit]
+orchestration:   [orchestration]
+```
+
+A skill with no entry is **untagged**: the skills viewer shows it and offers to
+tag it, but no specialist can load it until it has a subtag. GoATUI enforces
+subtags on every path (orchestrator choice, user choice, profile defaults) and
+rejects a skill outside the specialist's subtag with an error that lists the
+valid ones. The orchestrator loads the `orchestration` subtag and can search
+every skill, so it can choose skills for its specialists.
 
 **Who chooses a specialist's skills?**
 
 | Mode (`skills_chooser`)    | Who picks                                   | Picker shown? |
 | -------------------------- | ------------------------------------------- | ------------- |
-| `"orchestrator"` (default) | the orchestrator passes `skills` in `spawn_agent` (it can browse them with `list_skills(category)`); if it passes none, the profile defaults apply | no |
-| `"user"`                   | the human, in a multi-select picker (*"Which skills should this agent load?"*), pre-checked with the orchestrator's choice or the defaults and limited to the specialist's category | yes, in the specialist's new window, before the agent starts |
+| `"orchestrator"` (default) | the orchestrator passes `skills` in `spawn_agent` (it can browse them with `list_skills(subtag)` and `search_skills`); if it passes none, the profile defaults apply | no |
+| `"user"`                   | the human, in a multi-select picker (*"Which skills should this agent load?"*), pre-checked with the orchestrator's choice or the defaults and limited to the specialist's subtag | yes, in the specialist's new window, before the agent starts |
 
 **Skill sources are a setting** *(decided 2026-11-20)*. You choose which skill
 folders agents may load from:
@@ -360,6 +409,18 @@ GoATUI combines three signals, most trusted first:
 
 When the signals disagree or are missing, the state is `unknown`, never a
 guessed `done`.
+
+**Agent states drive notifications** *(decided 2026-11-20)*. When an agent
+becomes `blocked` or `done`, GoATUI sends a desktop notification (`notify-send`,
+shown by swaync on Hyprland; normal urgency, hides by itself) naming the
+session and agent, e.g. *"api-work · claude is waiting for approval"*. It stays
+quiet when that agent's window is already focused. Clicking the notification
+can focus the window (`hyprctl dispatch focuswindow`). Configurable:
+
+```toml
+[notify]
+on = ["blocked", "done"]
+```
 
 **How the orchestrator catches up** on a specialist, in this order:
 
@@ -492,7 +553,7 @@ resume  = "claude --resume {id}"   # {id} = the agent's own session id, if known
 6. **Sessions start as terminals; one agent per session or sub-session; one
    orchestrator per server.**
 7. **Skills are scoped per sub-session** and limited to the specialist's
-   category.
+   subtag. GoATUI's metadata never goes into `SKILL.md`.
 8. **Secrets never reach a log.** Helper-pane input is never written anywhere.
 
 ---
@@ -529,7 +590,7 @@ internal/transcript    # <entry>/<prompt>/<result> writer, reader, search
 internal/agents        # per-agent commands, state detection, integrations
 internal/hypr          # Hyprland IPC: find workspaces, open windows silently
 internal/mcpserver     # MCP tools and the bridge to the event loop
-internal/skills        # skills and specialist profiles, categories, sources
+internal/skills        # skills, specialist profiles, tags/subtags, sources
 internal/config        # config.toml
 ```
 
@@ -548,7 +609,7 @@ that has to pass before the next version starts.
 | v0.4    | **Bleat**      | MCP server                                   | an agent reads another session's screen and sends it a command |
 | v0.5    | **Pasture**    | helper panes for interactive input           | an agent runs `sudo`, you type the password, the agent gets exit 0, the password is logged nowhere |
 | v0.6    | **Scribe**     | transcripts and agent state detection        | `goatui log` shows correct entries; states are right during a real Claude Code turn |
-| v0.7    | **Shepherd**   | orchestrator + specialists, skills, categories | the orchestrator runs two specialists in their own windows on its workspace; both report back |
+| v0.7    | **Shepherd**   | orchestrator + specialists, skills, subtags    | the orchestrator runs two specialists in their own windows on its workspace; both report back |
 | v0.8    | **Hibernate**  | cold resume across reboots                   | reboot; shells come back with scrollback, agents and editors relaunch, nothing else restarts |
 | v1.0    | **GOAT**       | polish, config, packaging                    | AUR package installs and passes the full run-through twice |
 
@@ -694,7 +755,10 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   a real turn and an approval prompt shows `blocked`.
 - [ ] **6.6** Research and add Codex, AGY, Pi and OpenCode: hooks, resume
   command, screen patterns. *Done when:* each has a row filled in §3.7.
-- [ ] **6.7** `notify-send` (normal urgency) when an agent becomes `blocked`.
+- [ ] **6.7** Notifications: `notify-send` (normal urgency, hides by itself)
+  when an agent becomes `blocked` or `done`, skipped when its window is
+  focused; `[notify] on` setting. *Done when:* a Claude Code turn finishing in
+  a background window shows exactly one notification.
 - [ ] **6.8** 🚦 **Gate:** a shell session and a Claude Code session run for
   ten minutes; `goatui log --tail 5` shows the right entries and the states
   were correct throughout.
@@ -705,14 +769,17 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   orchestrator; `prefix+O` promotes another agent, with the warning when it
   lacks orchestration skills; only one orchestrator. *Done when:* promoting
   shows the warning and the picker's `★` moves.
-- [ ] **7.2** Skills loader: `SKILL.md` with a required `category`, sources
-  from `[skills] sources`, hot reload with fsnotify. *Done when:* a skill
-  without `category` is listed as invalid.
+- [ ] **7.2** Skills loader: plain `SKILL.md` folders from `[skills] sources`;
+  `tags.yaml` (built-in defaults + user additions, two levels, unique
+  subtags) and `skills.yaml` (skill → subtags); hot reload with fsnotify.
+  *Done when:* an untagged skill shows as untagged, and a nested subtag in
+  `tags.yaml` is rejected with a clear error.
 - [ ] **7.3** Specialist profiles (`specialists/<name>/SPECIALIST.md`) and MCP
   `list_specialists`. *Done when:* a profile whose default skills are outside
-  its category fails validation.
-- [ ] **7.4** Category enforcement and `list_skills(category)`; out-of-category
-  skills are rejected with the list of valid ones.
+  its subtag fails validation.
+- [ ] **7.4** Subtag enforcement, `list_skills(subtag)` and
+  `search_skills(tag | subtag | text)`; skills outside the specialist's subtag
+  are rejected with the list of valid ones.
 - [ ] **7.5** `skills_chooser = "orchestrator" | "user"` and the multi-select
   picker. *Done when:* both modes start a specialist with the expected skills.
 - [ ] **7.6** `spawn_agent(specialist, task, skills?)`: only from the
@@ -734,7 +801,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   specialist and skills, catching up: report → transcript → screen, not
   closing specialists) and two example specialists.
 - [ ] **7.13** 🚦 **Gate:** while you watch something on workspace 2, the
-  orchestrator on workspace 1 spawns two specialists of different categories
+  orchestrator on workspace 1 spawns two specialists with different subtags
   (one with skills chosen by the orchestrator, one by you in the picker); their
   windows open on workspace 1 without stealing focus; each sees only its own
   skills; a specialist's attempt to spawn is rejected; both report back and the
@@ -797,24 +864,6 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - **Resize with several clients:** the smallest client wins (tmux default), or
   the most recently active client?
 - **Session naming:** auto names from cwd + command, or ask on create?
-- **Categories: who defines them, and can a skill be in several?**
-  *Why it matters:* if categories are free text, typos split a team silently
-  (`ui`, `UI` and `frontend` become three teams, and a `ui` specialist can't
-  load a skill tagged `frontend`). And some skills fit more than one team: an
-  accessibility skill is useful to both the `ui` and the `ux` specialist; with
-  one category per skill you'd have to copy it. *Options:* (a) free text, one
-  category per skill; (b) a fixed list in `config.toml`, one category per
-  skill; (c) a fixed list, and a skill may list several (`categories: [ui, ux]`).
-  *Recommendation:* (c). Also: does the orchestrator have a category
-  (`orchestration`), or can it read every skill to choose for others?
-- **Can the `category` field live in Claude Code's `SKILL.md`?** *Why it
-  matters:* GoATUI and Claude Code would read the same skill folders. Claude
-  Code's format defines fields like `name` and `description`; GoATUI adds
-  `category`. If Claude Code ignores unknown fields, one folder works in both
-  tools. If it warns or refuses to load the skill, the shared folder breaks
-  and `category` must move somewhere else (e.g. under a `metadata:` map, or a
-  small `goatui.toml` next to the `SKILL.md`). *Next step:* test it with a
-  real skill in Claude Code before v0.7.
 - **Promoting while an orchestrator exists:** what happens to the old
   orchestrator and its specialists? (a) it becomes a plain session and its
   specialists move to the new orchestrator; (b) it becomes plain and keeps its
@@ -845,7 +894,13 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - Only the orchestrator can spawn specialists; one level deep (§3.4).
 - The orchestrator chooses a specialist's skills by default; the user can be
   the chooser instead (§3.4).
-- A specialist loads any number of skills, all from its own category (§3.4).
+- A session becomes an agent session when you launch an agent in it (§2).
+- Agents notify you when they become `blocked` or `done` (§3.4).
+- Two-level taxonomy, tags → subtags, with built-in defaults you can extend;
+  specialists use subtags, tags are only for search; a specialist loads any
+  number of skills with its subtag (§3.4).
+- GoATUI's skill metadata lives in YAML (`tags.yaml`, `skills.yaml`);
+  `SKILL.md` stays in plain Claude Code format (§3.4).
 - Specialist profiles are Markdown folders in Claude Code skill format (§3.4).
 - Skill sources (GoATUI, Claude global, Claude project) are a setting (§3.4).
 - A specialist stays open after reporting; closing it is the orchestrator's
