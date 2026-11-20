@@ -18,8 +18,9 @@ GoATUI is a terminal workspace for running and managing coding agents
 2. **Resume anywhere.** Opening a terminal asks the server what's running and
    lets you pick up any session, the way `claude --resume` picks up a
    conversation.
-3. **Let agents drive.** An MCP server lets agents open panes, send text to
-   other agents, read their output, and load skills.
+3. **Orchestrate specialists.** An orchestrator agent delegates tasks to
+   specialist agents, each in its own session with its own skills, through an
+   MCP server (open sessions, send text, read output, report results).
 
 ### What makes it different
 
@@ -39,7 +40,7 @@ but they are optional, not the core.
 
 ---
 
-## 2. The three pillars
+## 2. The four pillars
 
 ### 2.1 Compact and Hyprland-native
 
@@ -147,6 +148,77 @@ goatui server          # run the daemon in the foreground (debugging)
 Config: `~/.config/goatui/config.toml` with `resume = "manual" | "auto"`, so
 `goatui` alone can default to auto mode.
 
+### 2.4 Orchestrator and specialists (skills per session)
+
+**Goal:** one **orchestrator** agent delegates work to **specialist** agents.
+Each specialist runs in its own session, with its own skills loaded from the
+start.
+
+```
+ orchestrator session (S1)                          skills: orchestration
+   │  spawn_agent(specialist="go-tester", task="add tests for pane.Resize")
+   ├──────────────► specialist session (S2)          skills: go-testing, bubbletea
+   │  spawn_agent(specialist="docs-writer", task="document the protocol")
+   └──────────────► specialist session (S3)          skills: docs-style
+            ▲                    │
+            └── report_result ───┘   (or wait_for_idle + read_pane)
+```
+
+**Specialist profiles.** A specialist is a reusable recipe, stored as
+`~/.config/goatui/specialists/<name>.md` (YAML frontmatter + a role prompt,
+the same style as skills):
+
+```markdown
+---
+name: go-tester
+description: Writes and fixes Go tests; table-driven, -race clean.
+agent: claude                 # which agent command to run (from config)
+skills: [go-testing, bubbletea]   # loaded by default in the new session
+---
+You are the Go testing specialist. Write tests first, keep them table-driven,
+run `go test -race ./...` before reporting back.
+```
+
+**Which skills does a new specialist get?** Resolved in this order:
+
+1. `skills` passed explicitly in the `spawn_agent` call (the orchestrator chose);
+2. otherwise the specialist profile's default `skills`;
+3. otherwise **ask**: GoATUI shows a multi-select skill picker
+   (*"Which skills should this agent load?"*) before the agent starts.
+
+The picker can also be forced on every spawn (`skills_prompt = "always"` in
+config), so the human reviews what each specialist gets. Options:
+`"never"` (trust the orchestrator/profile), `"missing"` (default: ask only when
+nothing was specified), `"always"`.
+
+**Where the picker appears.** In Hyprland mode the new specialist session opens
+as a **new window**, and the picker is the first thing that window shows.
+After you confirm, the agent starts with those skills. Headless spawns (no
+window) fall back to the profile defaults and are flagged `⚠ skills unconfirmed`
+in the status line.
+
+**How skills reach the agent** (agent-agnostic, works for Claude Code, Codex…):
+
+- Each session stores its `skills` list. The MCP tools `list_skills` and
+  `read_skill` are **scoped to the calling session** (identified via
+  `GOATUI_SESSION`/`GOATUI_PANE_ID`), so a specialist only sees *its* skills.
+- The first prompt GoATUI sends is built from the profile: role prompt + task +
+  *"Your skills: go-testing, bubbletea. Read them with `read_skill` before
+  starting."*
+- Optional Claude-native adapter (later): start Claude Code in a per-session
+  config so the skills are also loaded natively (to be researched; don't write
+  into the project's own `.claude/skills/`, since other agents share it).
+
+**Session metadata gains:** `role` (`orchestrator` | `specialist` | `plain`),
+`specialist`, `skills`, `parent` (session id), `task`. The picker shows sessions
+as a **tree**: orchestrators with their specialists nested underneath, each
+with its state.
+
+**Reporting back.** Specialists call `report_result(summary, status)`, which
+marks them `done` and sends a message to the parent session. This is more
+reliable than scraping the screen; `wait_for_idle` + `read_pane` remain as a
+fallback for agents that don't call it.
+
 ---
 
 ## 3. Design rules
@@ -167,6 +239,8 @@ client/server split:
    screen. That keeps `tea.Program` out of the daemon.
 5. **Compact first.** Every UI element must justify its rows; the default
    view is content + one status line.
+6. **Skills are scoped per session.** An agent sees only the skills its
+   session was given; orchestrators decide, the human can always review.
 
 ---
 
@@ -217,7 +291,7 @@ that has to pass before the next version starts.
 | v0.3    | **Homecoming**| session resume: picker + auto mode, Hyprland | `SUPER+Enter` twice gives two different sessions; closing and reopening resumes the right one |
 | v0.4    | **Pasture**   | optional splits and tabs (non-Hyprland) | a 4-pane layout by keyboard in a plain TTY         |
 | v0.5    | **Bleat**     | MCP server and agent bridge             | Claude Code in a pane opens a new session and runs a command in it |
-| v0.6    | **Shepherd**  | skills, agent state, spawn/wait         | one agent spawns two subagents, waits, reads their output |
+| v0.6    | **Shepherd**  | orchestrator + specialists, per-session skills | orchestrator spawns two specialists with different skills; both report back |
 | v0.7    | **Hibernate** | cold resume across reboots              | reboot; `goatui --auto` brings back cwd, scrollback and the Claude conversation |
 | v1.0    | **GOAT**      | polish, config, packaging               | AUR package installs and passes the full run-through twice |
 
@@ -342,16 +416,31 @@ For a plain TTY, SSH, or desktops without tiling. Off in Hyprland mode by defaul
 
 - [ ] **6.1** Skills at `~/.config/goatui/skills/<name>/SKILL.md` (Claude Code
   format), YAML frontmatter, hot reload with fsnotify.
-- [ ] **6.2** MCP `list_skills`, `read_skill`, resource `skill://{name}`.
-- [ ] **6.3** Skills viewer (Bubbles list + Glamour in a viewport).
-- [ ] **6.4** Agent state detection: foreground process (`TIOCGPGRP` →
+- [ ] **6.2** Per-session skills: `skills` in session metadata; MCP
+  `list_skills`, `read_skill` and resource `skill://{name}` scoped to the
+  caller's session. *Done when:* two sessions see different skill lists.
+- [ ] **6.3** Skills viewer (Bubbles list + Glamour in a viewport), showing
+  the current session's skills and all available ones.
+- [ ] **6.4** Specialist profiles at `~/.config/goatui/specialists/<name>.md`
+  (`agent`, `skills`, role prompt); MCP `list_specialists`.
+- [ ] **6.5** Skill picker for new sessions: multi-select, pre-checked with the
+  resolved defaults; `skills_prompt = "never" | "missing" | "always"`.
+  *Done when:* spawning a specialist with no skills opens the picker in its window.
+- [ ] **6.6** `spawn_agent(specialist, task, skills?, where?)`: new session
+  (new Hyprland window in Hyprland mode), records `role`, `parent`, `task`,
+  sends the first prompt (role + task + skill list). Returns the session id.
+- [ ] **6.7** `report_result(summary, status)` from specialist to parent;
+  `agent_status` and `wait_for_idle` as fallbacks.
+- [ ] **6.8** Agent state detection: foreground process (`TIOCGPGRP` →
   `/proc/<pid>/comm`) + screen heuristics → `working` / `idle` / `blocked` / `done`.
-- [ ] **6.5** State in the status line and in the picker; desktop notification
-  (`notify-send`) when an agent becomes `blocked`.
-- [ ] **6.6** `spawn_agent`, `agent_status`, `wait_for_idle` tools; ship an
-  orchestration skill.
-- [ ] **6.7** 🚦 **Gate:** one agent reads a skill, spawns two subagents,
-  waits for both and reports back.
+- [ ] **6.9** State in the status line; session **tree** in the picker
+  (orchestrator → specialists); `notify-send` when an agent becomes `blocked`.
+- [ ] **6.10** Ship an `orchestration` skill (when to delegate, how to pick a
+  specialist and skills, how to wait and collect results) and two example
+  specialists.
+- [ ] **6.11** 🚦 **Gate:** the orchestrator spawns two specialists with
+  different skills (one confirmed in the picker), each sees only its own
+  skills, both `report_result`, and the orchestrator summarises their work.
 
 ### v0.7 Hibernate: cold resume across reboots
 
@@ -398,8 +487,15 @@ For a plain TTY, SSH, or desktops without tiling. Off in Hyprland mode by defaul
 - **Resize with several clients:** smallest client wins (tmux default) or the
   most recently active client wins?
 - **Session naming:** auto names from cwd + command, or prompt on create?
-- **Auto mode when every session is attached:** create a new one (current
-  plan) or fall back to the picker?
+- ~~**Auto mode when every session is attached:** create a new one or fall
+  back to the picker?~~ **Decided (2026-11-20):** create a new session (see the
+  worked example in §2.3).
+- **Specialists spawning specialists:** allow nesting (a tree), or only one
+  orchestrator level? Nesting needs a depth limit.
+- **Skill picker timing:** block the agent until the human confirms, or start
+  with defaults and let the human add skills later (`prefix+k`)?
+- **Specialist profile format:** Markdown + frontmatter (like skills) or a
+  `[specialists]` table in `config.toml`?
 - **Security:** the Unix socket is user-only (`0600`); the MCP port listens on
   localhost only. Is a token on the MCP endpoint needed?
 
