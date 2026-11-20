@@ -1,4 +1,4 @@
-module github.com/gecarval/GoATUI
+module github.com/gecarval/GoaTTY
 
 go 1.27.4
 

@@ -1,4 +1,4 @@
-# GoATUI
+# GoaTTY
 
 A terminal workspace for running and managing coding agents, written in Go with [Bubble Tea v2](https://github.com/charmbracelet/bubbletea).
 
@@ -11,8 +11,8 @@ A terminal workspace for running and managing coding agents, written in Go with 
 ## Build and run
 
 ```sh
-go build -o GoATUI .
-./GoATUI
+go build -o goatty .
+./goatty
 ```
 
 Or run it directly:
@@ -36,7 +36,7 @@ go run .
 ├── simplepage.go   # under-construction page (tea.Model)
 ├── CONTRIBUTING.md # how to contribute
 └── docs/
-    ├── CHARM_API_GUIDE.md # the Charm APIs GoATUI uses, with recipes
+    ├── CHARM_API_GUIDE.md # the Charm APIs GoaTTY uses, with recipes
     ├── SERVER_API_GUIDE.md # PTY, emulator, MCP, socket, config, Hyprland APIs
     ├── VISION.md          # vision, milestones and tasks
     └── LEARNING.md        # Bubble Tea, Bubbles and Lip Gloss resources
@@ -44,8 +44,8 @@ go run .
 
 ## Docs
 
-- [Vision and roadmap](docs/VISION.md): where GoATUI is going, versions, milestones and tasks
-- [Charm API guide](docs/CHARM_API_GUIDE.md): the Bubble Tea, Bubbles, Lip Gloss and Glamour APIs GoATUI uses (client)
+- [Vision and roadmap](docs/VISION.md): where GoaTTY is going, versions, milestones and tasks
+- [Charm API guide](docs/CHARM_API_GUIDE.md): the Bubble Tea, Bubbles, Lip Gloss and Glamour APIs GoaTTY uses (client)
 - [Server API guide](docs/SERVER_API_GUIDE.md): PTY, terminal emulator, MCP, socket, config, skills, Hyprland and notifications (server)
 - [Learning resources](docs/LEARNING.md)
 

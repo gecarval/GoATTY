@@ -1,4 +1,4 @@
-# GoATUI Vision
+# GoaTTY Vision
 
 > One Go binary: a **session server** that keeps terminals and coding agents
 > alive, and a **compact client** that attaches to them, built to live inside
@@ -10,9 +10,9 @@ Status: pre-alpha (`v0.0`). Last updated: 2026-11-20.
 
 ---
 
-## 1. What GoATUI is
+## 1. What GoaTTY is
 
-GoATUI is a terminal workspace for running and managing coding agents (Claude
+GoaTTY is a terminal workspace for running and managing coding agents (Claude
 Code, Codex, AGY, Pi, OpenCode). It has four jobs:
 
 1. **Keep sessions alive.** A background server owns the shells and agents, so
@@ -30,9 +30,9 @@ Code, Codex, AGY, Pi, OpenCode). It has four jobs:
 
 Most multiplexers (tmux, zellij) assume they **are** the window manager: they
 split one big terminal into panes. On Arch + Hyprland the compositor already
-tiles windows, and does it better. GoATUI flips this around:
+tiles windows, and does it better. GoaTTY flips this around:
 
-| Multiplexer way                    | GoATUI way (Hyprland mode)                          |
+| Multiplexer way                    | GoaTTY way (Hyprland mode)                          |
 | ---------------------------------- | --------------------------------------------------- |
 | One terminal window, many panes    | Many Hyprland windows, **one session each**         |
 | Split with a prefix key            | Split with Hyprland (`SUPER+Enter`, dwindle/master) |
@@ -45,7 +45,7 @@ tiles windows, and does it better. GoATUI flips this around:
 ## 2. Concepts
 
 ```
-goatui server
+goatty server
 ├── ★ session "api-work"              orchestrator · agent: claude   (Hyprland WS 1)
 │   ├── ◆ sub-session "ui-builder"     specialist · agent: codex      (own window, WS 1)
 │   │   └── ▫ pane: sudo pacman -S go  helper input pane
@@ -56,21 +56,21 @@ goatui server
 
 | Term            | Meaning |
 | --------------- | ------- |
-| **Server**      | The `goatui server` daemon. Owns every terminal, agent, transcript and the MCP server. One per user. |
+| **Server**      | The `goatty server` daemon. Owns every terminal, agent, transcript and the MCP server. One per user. |
 | **Session**     | A top-level unit you can attach to. It **starts as a terminal** (`$SHELL`), not an agent, and holds **at most one agent**. Two kinds: the **orchestrator session** (its agent is the orchestrator, and it owns sub-sessions) and **plain sessions** (nvim, tmux, a shell, or an agent that isn't orchestrating). |
 | **Sub-session** | A specialist's terminal, a child of the orchestrator session. Runs exactly one specialist agent. **Not attachable on its own**: it opens, resumes and closes with its parent. In Hyprland mode it gets its own window. |
 | **Pane**        | A helper terminal inside a session or sub-session, **only for interactive input**: `sudo` passwords, SSH passwords, y/n prompts. Panes never host agents. |
 | **Agent**       | A coding agent process: Claude Code, Codex, AGY, Pi or OpenCode. |
 | **Orchestrator**| The single agent allowed to spawn specialists. Zero or one per server. |
 | **Specialist**  | An agent in a sub-session, started from a specialist profile, with skills from its subtag. Cannot spawn agents. |
-| **Skill**       | A `SKILL.md` folder in plain Claude Code format; GoATUI gives it subtags in `skills.yaml`. |
+| **Skill**       | A `SKILL.md` folder in plain Claude Code format; GoaTTY gives it subtags in `skills.yaml`. |
 | **Transcript**  | The `<prompt>`/`<result>` log each session and sub-session writes. |
 
 **Rules:**
 
-- Sessions open terminals, not agents: `goatui new` gives you a shell. A
+- Sessions open terminals, not agents: `goatty new` gives you a shell. A
   session becomes an **agent session** when you type `claude`, `codex`, `agy`,
-  `pi` or `opencode` in it (GoATUI detects the agent from the terminal's
+  `pi` or `opencode` in it (GoaTTY detects the agent from the terminal's
   foreground process), and goes back to a plain shell when the agent exits.
   Only sub-sessions start with an agent directly, launched by the orchestrator.
 - One agent per session or sub-session.
@@ -82,32 +82,32 @@ goatui server
 
 ### 3.1 Compact and Hyprland-native
 
-**Goal:** a GoATUI window should feel like a plain terminal that happens to
+**Goal:** a GoaTTY window should feel like a plain terminal that happens to
 never lose its state.
 
 - **Compact mode is the default:** no borders, no tab bar, no sidebar. The
   session fills the window, plus **one status line** (session name, agent
   state, attached clients). Toggle extra UI with a key.
 - **One client per window, one session (or sub-session) per window.**
-  Hyprland tiles the windows; GoATUI only splits a window for a helper pane.
+  Hyprland tiles the windows; GoaTTY only splits a window for a helper pane.
 - **Window titles** name what's inside, so Hyprland window rules and
-  `hyprctl clients` can identify it: `goatui: api-work` and
-  `goatui: api-work › go-tester`.
+  `hyprctl clients` can identify it: `goatty: api-work` and
+  `goatty: api-work › go-tester`.
 - **Sub-sessions open on the orchestrator's workspace, not the focused one.**
   If you're watching a video on workspace 2 while the orchestrator works on
   workspace 1, a new specialist window opens on **workspace 1**, silently (no
-  focus change). GoATUI finds the orchestrator window's workspace through
+  focus change). GoaTTY finds the orchestrator window's workspace through
   Hyprland IPC (`hyprctl clients -j`, matched by PID or title) and launches with
   an exec rule:
   ```sh
-  hyprctl dispatch exec "[workspace 1 silent] kitty -e goatui attach api-work --sub go-tester"
+  hyprctl dispatch exec "[workspace 1 silent] kitty -e goatty attach api-work --sub go-tester"
   ```
 - **Hyprland keybinds** (documented, not required; hyprlang syntax, adapt for
   a Lua config):
   ```ini
-  bind = SUPER, Return,       exec, kitty -e goatui --auto   # resume last session
-  bind = SUPER SHIFT, Return, exec, kitty -e goatui          # pick a session
-  bind = SUPER ALT, Return,   exec, kitty -e goatui new      # always a new session
+  bind = SUPER, Return,       exec, kitty -e goatty --auto   # resume last session
+  bind = SUPER SHIFT, Return, exec, kitty -e goatty          # pick a session
+  bind = SUPER ALT, Return,   exec, kitty -e goatty new      # always a new session
   ```
 
 ### 3.2 Terminal session resume
@@ -132,9 +132,9 @@ whenever one opens or closes), and neither do agent output or prompts sent by
 the orchestrator.
 
 **Cold resume brings back shells, not programs** *(decided 2026-11-20)*.
-GoATUI does not try to restore a program's live state. After a reboot:
+GoaTTY does not try to restore a program's live state. After a reboot:
 
-| What was running        | What GoATUI does                                                        |
+| What was running        | What GoaTTY does                                                        |
 | ----------------------- | ----------------------------------------------------------------------- |
 | a plain shell           | starts a fresh shell in the same cwd, with the old **scrollback** above a `── resumed <date> ──` divider, so you can scroll up through every `ls` and its output, plus the session's command **history** |
 | a coding agent          | relaunches it with **the agent's own resume command** (e.g. `claude --resume <id>`), so the conversation continues; the task is not re-sent |
@@ -162,12 +162,12 @@ orchestrator's workspace. Sub-sessions are never picked on their own.
 ```
  Hyprland window 1        Hyprland window 2        an agent in any session
  ┌────────────────┐       ┌────────────────┐       ┌──────────────────┐
- │ goatui client  │       │ goatui client  │       │  MCP tool calls  │
+ │ goatty client  │       │ goatty client  │       │  MCP tool calls  │
  └───────┬────────┘       └───────┬────────┘       └────────┬─────────┘
          │ Unix socket (JSON)     │                         │ HTTP (MCP)
          ▼                        ▼                         ▼
  ┌──────────────────────────────────────────────────────────────────────┐
- │ goatui server (daemon)                                                │
+ │ goatty server (daemon)                                                │
  │  sessions ─► sub-sessions ─► panes ─► PTY + terminal emulator         │
  │  MCP server · skills · agent state detection · transcripts · resume  │
  └──────────────────────────────────────────────────────────────────────┘
@@ -176,9 +176,9 @@ orchestrator's workspace. Sub-sessions are never picked on their own.
 **Startup flow:**
 
 ```
-$ goatui
-  ├─ connect to $XDG_RUNTIME_DIR/goatui/goatui.sock
-  │    └─ not running? → start `goatui server` in the background, retry
+$ goatty
+  ├─ connect to $XDG_RUNTIME_DIR/goatty/goatty.sock
+  │    └─ not running? → start `goatty server` in the background, retry
   ├─ request: list_sessions
   ├─ no sessions        → create one (a shell), attach
   ├─ --auto             → attach to the most recently touched session
@@ -207,7 +207,7 @@ they come with their parent) and `●` a session already open in another window.
 
 **Worked example** (one existing session, `S1`, with no window open):
 
-| Step | Action                       | Auto mode (`goatui --auto`)                       | Manual mode (`goatui`)                                   |
+| Step | Action                       | Auto mode (`goatty --auto`)                       | Manual mode (`goatty`)                                   |
 | ---- | ---------------------------- | ------------------------------------------------- | -------------------------------------------------------- |
 | 1    | Open terminal **A**          | A resumes `S1` (last touched, unattached)         | Picker: `S1`, `+ new session` → pick `S1`; A shows `S1`   |
 | 2    | Open terminal **B**          | `S1` is attached to A → B **creates `S2`**        | Picker: `S1 ● attached`, `+ new session`                 |
@@ -222,21 +222,21 @@ orchestrator session, steps 1 and 3 would also reopen its specialists' windows.
 **CLI shape:**
 
 ```
-goatui                 # picker (manual mode)
-goatui --auto, -a      # resume last touched, unattached session
-goatui new [name]      # new session (a shell), attach
-goatui attach <name>   # attach by name or id
-goatui ls              # list sessions as a tree (for scripts and Hyprland binds)
-goatui log <name>      # print a transcript (--sub, --tail N, --grep PATTERN)
-goatui kill <name>     # end a session (and its sub-sessions)
-goatui server          # run the daemon in the foreground (debugging)
+goatty                 # picker (manual mode)
+goatty --auto, -a      # resume last touched, unattached session
+goatty new [name]      # new session (a shell), attach
+goatty attach <name>   # attach by name or id
+goatty ls              # list sessions as a tree (for scripts and Hyprland binds)
+goatty log <name>      # print a transcript (--sub, --tail N, --grep PATTERN)
+goatty kill <name>     # end a session (and its sub-sessions)
+goatty server          # run the daemon in the foreground (debugging)
 ```
 
-`goatui attach <session> --sub <name>` exists only for GoATUI itself, to open
+`goatty attach <session> --sub <name>` exists only for GoaTTY itself, to open
 a specialist's window; the picker never offers it.
 
-Config: `~/.config/goatui/config.toml` with `resume = "manual" | "auto"`, so
-`goatui` alone can default to auto mode.
+Config: `~/.config/goatty/config.toml` with `resume = "manual" | "auto"`, so
+`goatty` alone can default to auto mode.
 
 ### 3.4 Orchestrator and specialists
 
@@ -255,11 +255,11 @@ the start.
 ```
 
 **Who is the orchestrator** *(decided 2026-11-20)*. The first agent you
-launch in GoATUI (by typing `claude`, `codex`… in any session, while there is
+launch in GoaTTY (by typing `claude`, `codex`… in any session, while there is
 no orchestrator) becomes the orchestrator, and its session becomes the
 orchestrator session. To change it, focus another agent's
 session and press `prefix+O`. When that agent wasn't started with the
-orchestration skills, GoATUI warns first:
+orchestration skills, GoaTTY warns first:
 
 ```
 Make "infra · claude" the orchestrator?
@@ -275,10 +275,10 @@ error (`specialists cannot spawn agents`).
 
 **Specialist profiles are Markdown**: one folder per specialist with a
 `SPECIALIST.md` (YAML frontmatter + role prompt), mirroring the skills layout.
-They are GoATUI's own files, so their frontmatter carries GoATUI fields:
+They are GoaTTY's own files, so their frontmatter carries GoaTTY fields:
 
 ```
-~/.config/goatui/
+~/.config/goatty/
 ├── tags.yaml                      # tags → subtags (the taxonomy)
 ├── skills.yaml                    # which subtags each skill has
 ├── skills/
@@ -316,10 +316,10 @@ two-level taxonomy: **tags** (e.g. `frontend`) group **subtags** (e.g. `ui`,
 - A skill can have several subtags (an accessibility skill can be both `ui`
   and `ux`). Subtag names are unique across tags, so `ui` always means the
   same team.
-- GoATUI ships a default list, and you can add your own tags and subtags:
+- GoaTTY ships a default list, and you can add your own tags and subtags:
 
 ```yaml
-# ~/.config/goatui/tags.yaml  (built-in defaults; add your own)
+# ~/.config/goatty/tags.yaml  (built-in defaults; add your own)
 frontend: [ui, ux, accessibility, web, tui]
 backend:  [api, database, auth, performance]
 testing:  [unit, integration, e2e]
@@ -330,15 +330,15 @@ data:     [ml, analytics]
 meta:     [orchestration]
 ```
 
-**GoATUI's skill metadata lives in YAML, never in `SKILL.md`** *(decided
+**GoaTTY's skill metadata lives in YAML, never in `SKILL.md`** *(decided
 2026-11-20)*. `SKILL.md` stays exactly in Claude Code's format, so one skill
-folder works in both tools, and Claude Code never reads GoATUI's files.
+folder works in both tools, and Claude Code never reads GoaTTY's files.
 Subtags are assigned in `skills.yaml`, which also covers skills in
 `~/.claude/skills` or a project's `.claude/skills` without writing into those
 folders:
 
 ```yaml
-# ~/.config/goatui/skills.yaml
+# ~/.config/goatty/skills.yaml
 bubbletea:       [ui]
 lipgloss-layout: [ui, ux]
 go-testing:      [unit]
@@ -346,7 +346,7 @@ orchestration:   [orchestration]
 ```
 
 A skill with no entry is **untagged**: the skills viewer shows it and offers to
-tag it, but no specialist can load it until it has a subtag. GoATUI enforces
+tag it, but no specialist can load it until it has a subtag. GoaTTY enforces
 subtags on every path (orchestrator choice, user choice, profile defaults) and
 rejects a skill outside the specialist's subtag with an error that lists the
 valid ones. The orchestrator loads the `orchestration` subtag and can search
@@ -364,12 +364,12 @@ folders agents may load from:
 
 ```toml
 [skills]
-sources = ["goatui"]   # add "claude-global" and/or "claude-project" to opt in
+sources = ["goatty"]   # add "claude-global" and/or "claude-project" to opt in
 ```
 
 | Source           | Folder                         |
 | ---------------- | ------------------------------ |
-| `goatui`         | `~/.config/goatui/skills`      |
+| `goatty`         | `~/.config/goatty/skills`      |
 | `claude-global`  | `~/.claude/skills`             |
 | `claude-project` | `<project>/.claude/skills`     |
 
@@ -382,8 +382,8 @@ research task (task 7.11).
 
 - Each sub-session stores its `skills` list. The MCP tools `list_skills` and
   `read_skill` are **scoped to the calling session** (identified via
-  `GOATUI_SESSION`/`GOATUI_PANE_ID`), so a specialist only sees *its* skills.
-- The first prompt GoATUI sends is built from the profile: role prompt + task +
+  `GOATTY_SESSION`/`GOATTY_PANE_ID`), so a specialist only sees *its* skills.
+- The first prompt GoaTTY sends is built from the profile: role prompt + task +
   *"Your skills: bubbletea, lipgloss-layout. Read them with `read_skill`
   before starting."*
 
@@ -396,10 +396,10 @@ and its transcript stays live). You can always close it yourself.
 
 **Knowing when an agent is working.** Each agent has a state: `working`,
 `idle`, `blocked` (waiting on an approval or a question), `done` or `unknown`.
-GoATUI combines three signals, most trusted first:
+GoaTTY combines three signals, most trusted first:
 
 1. **Agent integrations:** hooks installed into each agent that call
-   `goatui report-state <state>` (e.g. Claude Code hooks on prompt submit,
+   `goatty report-state <state>` (e.g. Claude Code hooks on prompt submit,
    stop and notification).
 2. **Screen detection:** per-agent patterns on the plain-text bottom of the
    screen (approval dialogs → `blocked`, spinners → `working`, an empty input
@@ -411,7 +411,7 @@ When the signals disagree or are missing, the state is `unknown`, never a
 guessed `done`.
 
 **Agent states drive notifications** *(decided 2026-11-20)*. When an agent
-becomes `blocked` or `done`, GoATUI sends a desktop notification (`notify-send`,
+becomes `blocked` or `done`, GoaTTY sends a desktop notification (`notify-send`,
 shown by swaync on Hyprland; normal urgency, hides by itself) naming the
 session and agent, e.g. *"api-work · claude is waiting for approval"*. It stays
 quiet when that agent's window is already focused. Clicking the notification
@@ -439,10 +439,10 @@ Agents can't type passwords. When one needs `sudo`, an SSH password or any
 interactive prompt:
 
 1. The agent calls `open_input_pane(command, reason)`.
-2. GoATUI opens a helper pane in that agent's window, runs the command there
+2. GoaTTY opens a helper pane in that agent's window, runs the command there
    and notifies you (`notify-send`, normal urgency, hides by itself).
 3. You type the password into the pane.
-4. GoATUI waits for the command to exit, returns the **exit code and the last
+4. GoaTTY waits for the command to exit, returns the **exit code and the last
    lines of output** to the agent, and closes the pane.
 
 **What you type in a helper pane is never logged.** Transcripts record only the
@@ -459,7 +459,7 @@ read.
 Each session and sub-session appends to its own transcript:
 
 ```
-~/.local/state/goatui/sessions/
+~/.local/state/goatty/sessions/
 ├── api-work/
 │   ├── session.json            # metadata (name, kind, cwd, agent, timestamps, workspace)
 │   ├── transcript.log          # <prompt>/<result> entries
@@ -473,7 +473,7 @@ Each session and sub-session appends to its own transcript:
 turn:
 
 ```
-<entry n="17" ts="2026-11-20T21:52:03Z" by="user" cwd="~/Projects/GoATUI" exit="0">
+<entry n="17" ts="2026-11-20T21:52:03Z" by="user" cwd="~/Projects/GoaTTY" exit="0">
 <prompt>ls -la</prompt>
 <result>
 drwxr-xr-x  4 kazekura kazekura    4096 Nov 20 21:52 .
@@ -488,7 +488,7 @@ Why this format:
   orchestrator is the main reader.
 - **Cheap:** plain text, append-only, no quoting on every line (unlike JSON),
   so tailing the last few entries costs few tokens.
-- **Searchable:** `rg -A8 '<prompt>.*go test' transcript.log`, `goatui log
+- **Searchable:** `rg -A8 '<prompt>.*go test' transcript.log`, `goatty log
   api-work --grep 'go test'`, or the last N entries with `--tail N`.
 
 Rules: ANSI codes are stripped; a literal `</result>` inside output is written
@@ -499,8 +499,8 @@ snapshot). `by` is `user`, `orchestrator` or `agent`.
 Where entries come from:
 
 - **Shell commands:** shell integration marks (OSC 133 "semantic prompt"
-  sequences, from zsh/bash scripts GoATUI injects into the shells it starts)
-  tell GoATUI where each prompt, command and output starts and ends, and the
+  sequences, from zsh/bash scripts GoaTTY injects into the shells it starts)
+  tell GoaTTY where each prompt, command and output starts and ends, and the
   exit code.
 - **Agent turns:** `<prompt>` is the text submitted to the agent (by you or
   the orchestrator); `<result>` is the agent's answer once its state settles,
@@ -543,8 +543,8 @@ resume  = "claude --resume {id}"   # {id} = the agent's own session id, if known
 2. **The terminal emulator sits behind our own interface** (`Write`, `Resize`,
    `Render`, `SendKey`, `Paste`, `Snapshot`), so swapping `tuios.dev/vt` for
    `charmbracelet/x/vt` is one adapter file.
-3. **Every terminal gets `GOATUI_SESSION`, `GOATUI_PANE_ID` and
-   `GOATUI_MCP_URL`** in its environment, so agents know where they are and
+3. **Every terminal gets `GOATTY_SESSION`, `GOATTY_PANE_ID` and
+   `GOATTY_MCP_URL`** in its environment, so agents know where they are and
    where to call.
 4. **The client is a Bubble Tea v2 program.** The server isn't one: it has no
    screen.
@@ -553,7 +553,7 @@ resume  = "claude --resume {id}"   # {id} = the agent's own session id, if known
 6. **Sessions start as terminals; one agent per session or sub-session; one
    orchestrator per server.**
 7. **Skills are scoped per sub-session** and limited to the specialist's
-   subtag. GoATUI's metadata never goes into `SKILL.md`.
+   subtag. GoaTTY's metadata never goes into `SKILL.md`.
 8. **Secrets never reach a log.** Helper-pane input is never written anywhere.
 
 ---
@@ -580,7 +580,7 @@ API notes for the Charm libraries: [CHARM_API_GUIDE.md](CHARM_API_GUIDE.md).
 ### Target layout
 
 ```
-cmd/goatui/main.go     # CLI: picker, --auto, new, attach, ls, log, kill, server
+cmd/goatty/main.go     # CLI: picker, --auto, new, attach, ls, log, kill, server
 internal/server        # daemon: event loop, sessions, socket listener
 internal/protocol      # client⇄server messages (JSON)
 internal/session       # sessions, sub-sessions, last_touched, persistence
@@ -603,12 +603,12 @@ that has to pass before the next version starts.
 
 | Version | Codename       | Theme                                        | Gate                                               |
 | ------- | -------------- | -------------------------------------------- | -------------------------------------------------- |
-| v0.1    | **Kid**        | one real terminal, single process            | `vim`, `htop`, `claude` run correctly in GoATUI    |
+| v0.1    | **Kid**        | one real terminal, single process            | `vim`, `htop`, `claude` run correctly in GoaTTY    |
 | v0.2    | **Herd**       | server + client, detach/attach               | close the window, reopen, the same `htop` is still running |
 | v0.3    | **Homecoming** | session resume, picker, auto mode, Hyprland  | three `SUPER+Enter` windows come back as the same three sessions |
 | v0.4    | **Bleat**      | MCP server                                   | an agent reads another session's screen and sends it a command |
 | v0.5    | **Pasture**    | helper panes for interactive input           | an agent runs `sudo`, you type the password, the agent gets exit 0, the password is logged nowhere |
-| v0.6    | **Scribe**     | transcripts and agent state detection        | `goatui log` shows correct entries; states are right during a real Claude Code turn |
+| v0.6    | **Scribe**     | transcripts and agent state detection        | `goatty log` shows correct entries; states are right during a real Claude Code turn |
 | v0.7    | **Shepherd**   | orchestrator + specialists, skills, subtags    | the orchestrator runs two specialists in their own windows on its workspace; both report back |
 | v0.8    | **Hibernate**  | cold resume across reboots                   | reboot; shells come back with scrollback, agents and editors relaunch, nothing else restarts |
 | v1.0    | **GOAT**       | polish, config, packaging                    | AUR package installs and passes the full run-through twice |
@@ -629,15 +629,15 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - [x] **0.1** Go module, Bubble Tea v2 + Lip Gloss v2, builds clean.
 - [x] **0.2** Under-construction page (`View() tea.View`, quit key).
 - [x] **0.3** README, CONTRIBUTING, Charm API guide, learning resources, vision.
-- [ ] **0.4** Move to the target layout (`cmd/goatui`, `internal/…`).
-  *Done when:* `go build ./...` and `go vet ./...` pass and `go run ./cmd/goatui` shows the page.
+- [ ] **0.4** Move to the target layout (`cmd/goatty`, `internal/…`).
+  *Done when:* `go build ./...` and `go vet ./...` pass and `go run ./cmd/goatty` shows the page.
 
 ### v0.1 Kid: one real terminal
 
 - [ ] **1.1** Compact client skeleton: alt screen, `WindowSizeMsg`, one status
   line, window title. *Done when:* an empty full-screen app opens and quits.
 - [ ] **1.2** `pane.New(cmd, cols, rows)` spawns `$SHELL` with
-  `pty.StartWithSize` and the `GOATUI_*` env vars. *Done when:* code can write
+  `pty.StartWithSize` and the `GOATTY_*` env vars. *Done when:* code can write
   `ls\n` and read the output.
 - [ ] **1.3** Emulator interface + `tuios.dev/vt` adapter; emulator replies
   (cursor position, device attributes) go back to the PTY. *Done when:* a test
@@ -647,7 +647,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - [ ] **1.5** Render the emulator screen; place the real cursor via
   `tea.View.Cursor`. *Done when:* prompt and colours look right.
 - [ ] **1.6** Forward keys and bracketed paste; a prefix key (`ctrl+a`) is
-  reserved for GoATUI. *Done when:* arrows, `ctrl+c`, `tab` and paste work in bash.
+  reserved for GoaTTY. *Done when:* arrows, `ctrl+c`, `tab` and paste work in bash.
 - [ ] **1.7** Resize PTY and emulator together. *Done when:* `tput cols`
   matches after resizing the Hyprland window.
 - [ ] **1.8** Shell exit ends the session cleanly. *Done when:* `exit` quits
@@ -661,28 +661,28 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - [ ] **2.1** `internal/protocol`: messages `hello`, `list_sessions`,
   `create_session`, `attach`, `detach`, `input`, `resize`, `frame`,
   `session_event`. Versioned (`proto: 1`). *Done when:* round-trip unit tests pass.
-- [ ] **2.2** `goatui server`: Unix socket at `$XDG_RUNTIME_DIR/goatui/goatui.sock`
-  (mode `0600`), single event loop owning sessions. *Done when:* `goatui server`
+- [ ] **2.2** `goatty server`: Unix socket at `$XDG_RUNTIME_DIR/goatty/goatty.sock`
+  (mode `0600`), single event loop owning sessions. *Done when:* `goatty server`
   runs and accepts connections.
 - [ ] **2.3** Move terminals from the client into the server; the server sends
   frames (full snapshot on attach, then throttled full frames or diffs).
   *Done when:* the client renders a terminal it doesn't own.
 - [ ] **2.4** The client starts the server if the socket is missing (`setsid`,
-  logs to `$XDG_STATE_HOME/goatui/server.log`). *Done when:* the first
-  `goatui` after a fresh boot just works.
+  logs to `$XDG_STATE_HOME/goatty/server.log`). *Done when:* the first
+  `goatty` after a fresh boot just works.
 - [ ] **2.5** Detach on window close (SIGHUP to the client ≠ SIGHUP to the
-  shell). *Done when:* closing the Hyprland window leaves `htop` running in `goatui ls`.
+  shell). *Done when:* closing the Hyprland window leaves `htop` running in `goatty ls`.
 - [ ] **2.6** Multiple clients per session: input from any, resize policy =
   smallest attached client. *Done when:* two windows mirror one session.
 - [ ] **2.7** 🚦 **Gate:** run `htop`, close the window, reopen with
-  `goatui attach <name>`: same process (same PID), screen restored.
+  `goatty attach <name>`: same process (same PID), screen restored.
 
 ### v0.3 Homecoming: session resume and Hyprland
 
 - [ ] **3.1** Session metadata: `name` (auto: cwd basename + command, e.g.
   `api·claude`), `kind`, `created_at`, `last_touched_at`, `attached_clients`.
   `last_touched_at` counts only human keystrokes, pastes and Enter.
-  *Done when:* `goatui ls` sorts by last touched, and re-tiling Hyprland
+  *Done when:* `goatty ls` sorts by last touched, and re-tiling Hyprland
   changes no `last_touched_at`.
 - [ ] **3.2** Session picker (Bubbles `list`): tree with `★` orchestrator and
   nested `◆` specialists (not selectable on their own), `● attached` marker,
@@ -690,20 +690,20 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   *"Which session do you want to resume?"* *Done when:* picking attaches;
   Enter on `+ new` creates a session.
 - [ ] **3.3** `--auto` mode: most recently touched **unattached** session,
-  else create a new one. *Done when:* `goatui -a` in two windows gives two sessions.
+  else create a new one. *Done when:* `goatty -a` in two windows gives two sessions.
 - [ ] **3.4** CLI: `new`, `attach`, `ls`, `kill`; `config.toml` `resume = "auto"`.
   *Done when:* each command works from a script.
 - [ ] **3.5** Compact status line: session · agent state · clients · prefix
   hint; `prefix+?` toggles help; `prefix+s` opens the picker to **switch**
   session in the same window. *Done when:* switching keeps both sessions running.
-- [ ] **3.6** Window titles (`goatui: <session>`, `goatui: <session> › <sub>`);
+- [ ] **3.6** Window titles (`goatty: <session>`, `goatty: <session> › <sub>`);
   document Hyprland binds and a window rule example in the README.
   *Done when:* `hyprctl clients` shows the names.
 - [ ] **3.7** `internal/hypr`: find a window's workspace (`hyprctl clients -j`,
   by PID or title) and open a window on a given workspace without focusing it
   (`[workspace N silent]`). *Done when:* from a script, a window opens on
   workspace 1 while you stay on workspace 2.
-- [ ] **3.8** 🚦 **Gate:** with `SUPER+Enter` bound to `goatui --auto`: open
+- [ ] **3.8** 🚦 **Gate:** with `SUPER+Enter` bound to `goatty --auto`: open
   three windows (three sessions), close all, press `SUPER+Enter` three times,
   get the same three sessions back, most recent first.
 
@@ -714,11 +714,11 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - [ ] **4.2** Bridge: handlers send `{action, args, reply chan}` to the event
   loop and `select` on reply / `ctx.Done()` / a 5 s timeout.
 - [ ] **4.3** Caller identity from a `caller` argument (filled from
-  `$GOATUI_SESSION` / `$GOATUI_PANE_ID`).
+  `$GOATTY_SESSION` / `$GOATTY_PANE_ID`).
 - [ ] **4.4** Tools: `list_sessions`, `new_session`, `read_pane` (last N lines,
   ANSI stripped), `send_text` (bracketed paste + optional submit).
 - [ ] **4.5** 🚦 **Gate:** Claude Code (added with `claude mcp add --transport
-  http goatui …`) reads another session's screen and runs a command there.
+  http goatty …`) reads another session's screen and runs a command there.
 
 ### v0.5 Pasture: helper panes
 
@@ -730,7 +730,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   code + last lines, close the pane.
 - [ ] **5.3** Helper-pane input is never logged; transcripts get only the
   command, `by` and the exit code. *Done when:* a test types a fake password
-  and `rg` over `~/.local/state/goatui` doesn't find it.
+  and `rg` over `~/.local/state/goatty` doesn't find it.
 - [ ] **5.4** `prefix+p` opens a helper pane by hand; `prefix+x` closes it.
 - [ ] **5.5** 🚦 **Gate:** an agent runs `sudo true` through
   `open_input_pane`, you type your password, the agent receives exit code 0,
@@ -742,14 +742,14 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   escaping, truncation, one file per session and sub-session. *Done when:*
   golden-file tests pass.
 - [ ] **6.2** Shell integration (OSC 133) injected into zsh and bash started by
-  GoATUI; marks become entries with cwd and exit code. *Done when:* `ls -la`
+  GoaTTY; marks become entries with cwd and exit code. *Done when:* `ls -la`
   produces the example entry from §3.6.
 - [ ] **6.3** Agent turns: `<prompt>` = submitted text, `<result>` = the
   answer once the state settles. *Done when:* one Claude Code turn appears as
   one entry.
-- [ ] **6.4** `goatui log <session> [--sub NAME] [--tail N] [--grep PATTERN]`
+- [ ] **6.4** `goatty log <session> [--sub NAME] [--tail N] [--grep PATTERN]`
   and MCP `read_transcript(session, sub?, tail?, grep?)`.
-- [ ] **6.5** Agent state detection for Claude Code: hooks calling `goatui
+- [ ] **6.5** Agent state detection for Claude Code: hooks calling `goatty
   report-state`, screen patterns, foreground process; states `working` /
   `idle` / `blocked` / `done` / `unknown`. *Done when:* the status line follows
   a real turn and an approval prompt shows `blocked`.
@@ -760,7 +760,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   focused; `[notify] on` setting. *Done when:* a Claude Code turn finishing in
   a background window shows exactly one notification.
 - [ ] **6.8** 🚦 **Gate:** a shell session and a Claude Code session run for
-  ten minutes; `goatui log --tail 5` shows the right entries and the states
+  ten minutes; `goatty log --tail 5` shows the right entries and the states
   were correct throughout.
 
 ### v0.7 Shepherd: orchestrator and specialists
@@ -794,7 +794,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - [ ] **7.9** `list_subsessions` with state, last report and transcript path.
 - [ ] **7.10** Resuming the orchestrator session reopens every sub-session
   window on its workspace. *Done when:* closing all windows and running
-  `goatui --auto` brings back the orchestrator and both specialists.
+  `goatty --auto` brings back the orchestrator and both specialists.
 - [ ] **7.11** Research per-agent skill isolation, so `[skills] sources` also
   holds for agents that load skill folders natively.
 - [ ] **7.12** Ship an `orchestration` skill (when to delegate, choosing a
@@ -828,10 +828,10 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   as a shell with the note, and one that ran `nvim main.go` reopens `main.go`.
 - [ ] **8.6** An orchestrator session comes back with its specialists in their
   windows, each agent resumed with its own resume command.
-- [ ] **8.7** Optional systemd user unit (`goatui.service`) or Hyprland
-  `exec-once = goatui server`.
+- [ ] **8.7** Optional systemd user unit (`goatty.service`) or Hyprland
+  `exec-once = goatty server`.
 - [ ] **8.8** Restore each window to its saved Hyprland workspace.
-- [ ] **8.9** 🚦 **Gate:** reboot; `goatui --auto` brings back the last
+- [ ] **8.9** 🚦 **Gate:** reboot; `goatty --auto` brings back the last
   session tree: shells with their scrollback and history, Claude Code
   conversations resumed, `nvim` reopened, and `htop` **not** restarted.
 
@@ -842,16 +842,16 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - [ ] **R.2** Clean shutdown: SIGHUP every process group, close PTYs,
   `http.Server.Shutdown`, restore the terminal; no orphans.
 - [ ] **R.3** CI on GitHub Actions: `go vet`, `gofmt`, `go test -race`.
-- [ ] **R.4** Releases with GoReleaser; AUR package `goatui-bin`.
+- [ ] **R.4** Releases with GoReleaser; AUR package `goatty-bin`.
 - [ ] **R.5** Docs: README with Hyprland setup, a GIF, and a man page.
-- [ ] **R.6** 🚦 **Gate:** fresh Arch install → `yay -S goatui-bin` → the full
+- [ ] **R.6** 🚦 **Gate:** fresh Arch install → `yay -S goatty-bin` → the full
   run-through passes twice.
 
 ### Later (unscheduled)
 
 - Git worktree per specialist (`spawn_agent --worktree`).
 - Remote sessions over SSH (Wish v2): attach to a server on another machine.
-- Search across every transcript (`goatui log --all --grep`).
+- Search across every transcript (`goatty log --all --grep`).
 - A non-Hyprland "full" mode with splits and tabs, for plain TTYs and SSH.
 
 ---
@@ -899,10 +899,10 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - Two-level taxonomy, tags → subtags, with built-in defaults you can extend;
   specialists use subtags, tags are only for search; a specialist loads any
   number of skills with its subtag (§3.4).
-- GoATUI's skill metadata lives in YAML (`tags.yaml`, `skills.yaml`);
+- GoaTTY's skill metadata lives in YAML (`tags.yaml`, `skills.yaml`);
   `SKILL.md` stays in plain Claude Code format (§3.4).
 - Specialist profiles are Markdown folders in Claude Code skill format (§3.4).
-- Skill sources (GoATUI, Claude global, Claude project) are a setting (§3.4).
+- Skill sources (GoaTTY, Claude global, Claude project) are a setting (§3.4).
 - A specialist stays open after reporting; closing it is the orchestrator's
   call and discouraged; catching up goes report → transcript → screen (§3.4).
 - Transcripts use `<entry>`/`<prompt>`/`<result>` tags (§3.6).

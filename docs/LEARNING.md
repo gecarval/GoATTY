@@ -1,6 +1,6 @@
 # Learning Bubble Tea, Bubbles & Lip Gloss
 
-A starter kit for building GoATUI with Charm's Go TUI stack. Collected 2026-11-18.
+A starter kit for building GoaTTY with Charm's Go TUI stack. Collected 2026-11-18.
 
 ## ⚠️ Read this first: v1 vs v2
 
@@ -12,7 +12,7 @@ Bubble Tea, Bubbles and Lip Gloss **v2** came out in **February 2026**, with new
 | Bubbles    | `github.com/charmbracelet/bubbles`   | `charm.land/bubbles/v2`   |
 | Lip Gloss  | `github.com/charmbracelet/lipgloss`  | `charm.land/lipgloss/v2`  |
 
-Most videos and older articles use **v1**. The concepts are the same, but copied code often won't compile on v2. Start GoATUI on v2:
+Most videos and older articles use **v1**. The concepts are the same, but copied code often won't compile on v2. Start GoaTTY on v2:
 
 ```sh
 go get charm.land/bubbletea/v2 charm.land/bubbles/v2 charm.land/lipgloss/v2
@@ -65,7 +65,7 @@ Once this clicks, everything else is easy.
 
 *(Not link-checked, but well-known projects in the Charm ecosystem.)*
 
-- **Crush** (`github.com/charmbracelet/crush`): Charm's own AI coding agent, built on Bubble Tea. It's essentially what GoATUI is, so study its chat view, streaming and input handling.
+- **Crush** (`github.com/charmbracelet/crush`): Charm's own AI coding agent, built on Bubble Tea. It's essentially what GoaTTY is, so study its chat view, streaming and input handling.
 - **gh-dash** (`github.com/dlvhdr/gh-dash`) and **Glow** (`github.com/charmbracelet/glow`): good examples of layout, lists and keybindings.
 
 ---
@@ -76,9 +76,9 @@ Once this clicks, everything else is easy.
 2. Follow the Bubble Tea README tutorial on **v2**.
 3. Run `examples/chat` and `examples/textarea` from the Bubble Tea repo and change them.
 4. Watch the GopherCon 2023 talk (and translate v1 to v2 as you go).
-5. Read `tutorials/commands`; this is how GoATUI will stream model replies.
+5. Read `tutorials/commands`; this is how GoaTTY will stream model replies.
 6. Look at how Crush is structured when you start the agent part.
 
-## Next step for GoATUI
+## Next step for GoaTTY
 
 Scaffold on v2: panes that each run an agent in a pseudo-terminal, a Lip Gloss layout with a status bar, and per-agent state tracking (`idle`/`working`/`blocked`).

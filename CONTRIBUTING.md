@@ -1,6 +1,6 @@
-# Contributing to GoATUI
+# Contributing to GoaTTY
 
-Thanks for wanting to make GoATUI better. Contributions are expected to keep the
+Thanks for wanting to make GoaTTY better. Contributions are expected to keep the
 tree building, formatted, vetted and tested at every commit. The golden rule:
 
 > **A pull request must solve more than it breaks.** If you can't prove your

@@ -1,9 +1,9 @@
-# GoATUI: the Charm API you'll actually use
+# GoaTTY: the Charm API you'll actually use
 
 A focused guide to **Bubble Tea**, **Bubbles**, **Lip Gloss** and **Glamour**
-for GoATUI, a terminal workspace that runs and manages coding agents. It covers
+for GoaTTY, a terminal workspace that runs and manages coding agents. It covers
 only the functions, types and components this project needs, each with what the
-API does and a GoATUI use case.
+API does and a GoaTTY use case.
 
 This guide is the **client** side. Terminals (PTY, emulator), the MCP server,
 the socket, config and skill files, Hyprland and notifications are in
@@ -164,8 +164,8 @@ Terminal modes are **declared per frame** in the View, not set with options:
 ```go
 func (m model) View() tea.View {
     v := tea.NewView(m.render())
-    v.AltScreen = true                  // GoATUI is a full-screen app
-    v.WindowTitle = "GoATUI"
+    v.AltScreen = true                  // GoaTTY is a full-screen app
+    v.WindowTitle = "GoaTTY"
     v.MouseMode = tea.MouseModeCellMotion // click a pane to focus it
     return v
 }
@@ -198,7 +198,7 @@ k := msg.Key()
 if k.Code == tea.KeyEnter && k.Mod == tea.ModAlt { /* alt+enter: newline */ }
 ```
 
-In GoATUI, prefer `key.Matches` from Bubbles (§3.3) over raw strings, so the
+In GoaTTY, prefer `key.Matches` from Bubbles (§3.3) over raw strings, so the
 same bindings drive the help bar.
 
 ### Terminal size: `tea.WindowSizeMsg`
@@ -216,9 +216,9 @@ case tea.WindowSizeMsg:
     m.resizePanes()
 ```
 
-### Other messages GoATUI needs
+### Other messages GoaTTY needs
 
-| Message                        | When                                                    | GoATUI use                                                                   |
+| Message                        | When                                                    | GoaTTY use                                                                   |
 | ------------------------------ | ------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `tea.PasteMsg{Content}`        | the user pastes text                                    | paste a long prompt in one go (`textarea` handles it if you forward the msg) |
 | `tea.BackgroundColorMsg`       | after `tea.RequestBackgroundColor`                      | `msg.IsDark()` picks light/dark styles                                       |
@@ -256,7 +256,7 @@ return m, tea.ExecProcess(c, func(err error) tea.Msg { return editorDoneMsg{err}
 
 ### Getting data from goroutines into the UI
 
-GoATUI's agents produce output **outside** the event loop. There are two
+GoaTTY's agents produce output **outside** the event loop. There are two
 patterns.
 
 **A. Channel + "wait" command (keeps everything inside Update):**
@@ -307,7 +307,7 @@ return m, tea.Batch(cmds...)
 
 ---
 
-## 3. Bubbles (only the six GoATUI uses)
+## 3. Bubbles (only the six GoaTTY uses)
 
 All v2 components: `New()` constructor, `Update(msg) (Model, tea.Cmd)`,
 `View() string`. Sizes use **setters/getters** (`SetWidth(w)` / `Width()`), not
@@ -459,7 +459,7 @@ each spinner ignores ticks that aren't its own.
 
 `import "charm.land/bubbles/v2/list"`
 
-A scrollable, filterable list. GoATUI uses it twice: the session picker
+A scrollable, filterable list. GoaTTY uses it twice: the session picker
 (*"Which session do you want to resume?"*, VISION task 3.2) and the
 multi-select skill picker (task 7.5).
 
@@ -600,7 +600,7 @@ m.output.SetHeight(paneHeight - fy)
 
 ### Layout functions
 
-| Function                                      | What it does                                                                                      | GoATUI use                              |
+| Function                                      | What it does                                                                                      | GoaTTY use                              |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------- |
 | `lipgloss.JoinHorizontal(pos, a, b, …)`       | put blocks side by side; `pos` aligns them vertically (`Top`/`Center`/`Bottom`)                   | panes left/right                        |
 | `lipgloss.JoinVertical(pos, a, b, …)`         | stack blocks; `pos` aligns horizontally (`Left`/`Center`/`Right`)                                 | output / input / status bar             |
@@ -623,7 +623,7 @@ ui := lipgloss.JoinVertical(lipgloss.Left,
 
 ```go
 // Status bar with left and right parts
-leftPart  := statusBar.Render("GoATUI")
+leftPart  := statusBar.Render("GoaTTY")
 rightPart := statusBar.Render(time.Now().Format("15:04"))
 gap := m.width - lipgloss.Width(leftPart) - lipgloss.Width(rightPart)
 bar := leftPart + strings.Repeat(" ", max(gap, 0)) + rightPart
@@ -644,7 +644,7 @@ case tea.BackgroundColorMsg:
 
 ---
 
-## 5. GoATUI recipes
+## 5. GoaTTY recipes
 
 ### Agent state in the model
 
@@ -887,7 +887,7 @@ func (m model) View() tea.View {
     )
     v := tea.NewView(ui)
     v.AltScreen = true
-    v.WindowTitle = "GoATUI"
+    v.WindowTitle = "GoaTTY"
     return v
 }
 

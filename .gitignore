@@ -1,5 +1,6 @@
 # Build output
-/GoATUI
+/goatty
+/GoaTTY
 *.exe
 *.test
 *.out

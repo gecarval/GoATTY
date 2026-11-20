@@ -1,10 +1,10 @@
-# GoATUI: the server-side APIs you'll actually use
+# GoaTTY: the server-side APIs you'll actually use
 
 The companion to [CHARM_API_GUIDE.md](CHARM_API_GUIDE.md). That guide covers
 the client (Bubble Tea, Bubbles, Lip Gloss, Glamour); this one covers
-everything else GoATUI needs: real terminals, terminal emulation, the MCP
+everything else GoaTTY needs: real terminals, terminal emulation, the MCP
 server, the client/server socket, config and skill files, file watching,
-Hyprland and notifications. Only the parts GoATUI uses are here, each tied to
+Hyprland and notifications. Only the parts GoaTTY uses are here, each tied to
 the task in [VISION.md](VISION.md) that needs it.
 
 Versions documented (read from the source with `go doc`, Nov 2026):
@@ -30,7 +30,7 @@ Versions documented (read from the source with `go doc`, Nov 2026):
 
 ---
 
-## 0. The shape of a terminal in GoATUI
+## 0. The shape of a terminal in GoaTTY
 
 Every session, sub-session and helper pane is the same three-part machine:
 
@@ -74,16 +74,16 @@ snapshots) reads the emulator under the same lock.
 controlling terminal** (it sets `Setsid` and `Setctty`), so `ctrl+c`, job
 control and `TIOCGPGRP` (§3) work without extra setup.
 
-✅ Start a shell with GoATUI's environment:
+✅ Start a shell with GoaTTY's environment:
 
 ```go
 cmd := exec.Command(os.Getenv("SHELL"))
 cmd.Dir = cwd
 cmd.Env = append(os.Environ(),
     "TERM=xterm-256color",
-    "GOATUI_SESSION="+sessionID,
-    "GOATUI_PANE_ID="+paneID,
-    "GOATUI_MCP_URL=http://127.0.0.1:7777/mcp",
+    "GOATTY_SESSION="+sessionID,
+    "GOATTY_PANE_ID="+paneID,
+    "GOATTY_MCP_URL=http://127.0.0.1:7777/mcp",
 )
 ptmx, err := pty.StartWithSize(cmd, &pty.Winsize{Rows: uint16(rows), Cols: uint16(cols)})
 if err != nil {
@@ -160,7 +160,7 @@ Keep reads of the screen under the same mutex as `Write`.
 
 ### 2.2 Reading the screen
 
-| API | Returns | GoATUI use |
+| API | Returns | GoaTTY use |
 | --- | ------- | ---------- |
 | `term.String()` | the screen as plain text (trailing spaces trimmed) | tests, transcripts |
 | `term.Render()` | the screen with styles as escape sequences | the client view (put it in `tea.NewView`) |
@@ -289,7 +289,7 @@ D(line=3 exit=0  text="")         ← ExitCode
 
 A transcript entry (VISION §3.6) is: `<prompt>` = `CapturedText` of `C`;
 `<result>` = the text from the `C` line to the `D` line (scrollback + screen);
-`exit` = `D.ExitCode`. GoATUI must make its shells **print** the marks (task
+`exit` = `D.ExitCode`. GoaTTY must make its shells **print** the marks (task
 6.2): inject a small zsh/bash snippet that emits `\e]133;A\a` in the prompt,
 `\e]133;C\a` before a command runs and `\e]133;D;$?\a` after it.
 
@@ -320,7 +320,7 @@ snapshot.Apply(dst, &back) // dst.String() == src.String()
 
 ### 2.7 The adapter (design rule 2)
 
-Keep `tuios.dev/vt` behind GoATUI's own interface so it can be swapped for
+Keep `tuios.dev/vt` behind GoaTTY's own interface so it can be swapped for
 `github.com/charmbracelet/x/vt` (which has its own `SendKey`/`Paste`) in one
 file:
 
@@ -344,7 +344,7 @@ type Emulator interface {
 
 `import "golang.org/x/sys/unix"`
 
-The foreground process group of a terminal tells GoATUI which agent (or
+The foreground process group of a terminal tells GoaTTY which agent (or
 editor) is running, for agent detection (task 6.5) and the cold-resume policy
 (task 8.5).
 
@@ -401,14 +401,14 @@ type readPaneOut struct {
     Text string `json:"text"`
 }
 
-srv := mcp.NewServer(&mcp.Implementation{Name: "goatui", Version: version},
-    &mcp.ServerOptions{Instructions: "GoATUI: sessions, panes, specialists and skills."})
+srv := mcp.NewServer(&mcp.Implementation{Name: "goatty", Version: version},
+    &mcp.ServerOptions{Instructions: "GoaTTY: sessions, panes, specialists and skills."})
 
 mcp.AddTool(srv, &mcp.Tool{Name: "read_pane", Description: "Last lines of a session's screen."},
     func(ctx context.Context, req *mcp.CallToolRequest, in readPaneIn) (*mcp.CallToolResult, readPaneOut, error) {
         caller := ""
         if req.Extra != nil {
-            caller = req.Extra.Header.Get("X-GoATUI-Session") // who is calling (see 4.3)
+            caller = req.Extra.Header.Get("X-GoaTTY-Session") // who is calling (see 4.3)
         }
         text, err := ask(ctx, loop, func(s *State) (string, error) { // the bridge (4.2)
             return s.readPane(caller, in.Session, in.Lines)
@@ -464,7 +464,7 @@ func ask[T any](ctx context.Context, loop chan<- request, do func(*State) (T, er
     case <-ctx.Done():
         return zero, ctx.Err()
     case <-time.After(5 * time.Second):
-        return zero, errors.New("goatui: event loop timeout")
+        return zero, errors.New("goatty: event loop timeout")
     }
 }
 ```
@@ -475,11 +475,11 @@ Two ways, both available:
 
 - **A header**: `req.Extra.Header` holds the HTTP request headers ✅. If an
   agent's MCP config can send a custom header with an environment variable in
-  it (`X-GoATUI-Session: ${GOATUI_SESSION}`), the server knows the caller
+  it (`X-GoaTTY-Session: ${GOATTY_SESSION}`), the server knows the caller
   without any argument. *Not verified yet: check each agent's MCP config
   (task 6.6).*
 - **An argument**: every tool takes an optional `caller` filled from
-  `$GOATUI_SESSION` / `$GOATUI_PANE_ID`. It works with every agent, so make it
+  `$GOATTY_SESSION` / `$GOATTY_PANE_ID`. It works with every agent, so make it
   the fallback.
 
 ### 4.4 Testing
@@ -507,9 +507,9 @@ type Msg struct {
 }
 
 // server
-dir := filepath.Join(os.Getenv("XDG_RUNTIME_DIR"), "goatui")
+dir := filepath.Join(os.Getenv("XDG_RUNTIME_DIR"), "goatty")
 os.MkdirAll(dir, 0o700)
-path := filepath.Join(dir, "goatui.sock")
+path := filepath.Join(dir, "goatty.sock")
 os.Remove(path) // a stale socket from a crash blocks Listen
 ln, err := net.Listen("unix", path)
 os.Chmod(path, 0o600) // only this user
@@ -572,7 +572,7 @@ for _, k := range md.Undecoded() {
 }
 ```
 
-`configDir`: `os.UserConfigDir()` + `/goatui` (respects `$XDG_CONFIG_HOME`).
+`configDir`: `os.UserConfigDir()` + `/goatty` (respects `$XDG_CONFIG_HOME`).
 
 ---
 
@@ -645,8 +645,8 @@ rolePrompt := string(body)
 ```
 
 Use the same splitter to read `name`/`description` from `SKILL.md` files, but
-**not** `KnownFields(true)` there: Claude Code skills may carry fields GoATUI
-doesn't know, and GoATUI never writes to them.
+**not** `KnownFields(true)` there: Claude Code skills may carry fields GoaTTY
+doesn't know, and GoaTTY never writes to them.
 
 ---
 
@@ -699,7 +699,7 @@ for {
 
 ## 9. Starting the server in the background
 
-The client starts `goatui server` when the socket is missing (task 2.4). It must
+The client starts `goatty server` when the socket is missing (task 2.4). It must
 outlive the client's window:
 
 ```go
@@ -721,13 +721,13 @@ ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall
 defer stop()
 ```
 
-`stateDir`: `$XDG_STATE_HOME/goatui` (default `~/.local/state/goatui`).
+`stateDir`: `$XDG_STATE_HOME/goatty` (default `~/.local/state/goatty`).
 
 ---
 
 ## 10. Hyprland: workspaces and silent windows
 
-There's no Go package; GoATUI runs `hyprctl` with `-j` (JSON) and decodes it.
+There's no Go package; GoaTTY runs `hyprctl` with `-j` (JSON) and decodes it.
 
 ✅ The struct below decodes `hyprctl clients -j` on **Hyprland v0.57.2**:
 
@@ -754,15 +754,15 @@ err = json.Unmarshal(out, &clients)
 > Skip `type == "special"`.
 
 **Find the orchestrator's workspace** (task 3.7): match by **title**
-(`goatui: <session>`, which the client sets through `tea.View.WindowTitle`), or
+(`goatty: <session>`, which the client sets through `tea.View.WindowTitle`), or
 by **PID**: Hyprland reports the terminal emulator's PID (kitty), which is the
-**parent** of the GoATUI client, so compare with the client's `os.Getppid()`.
+**parent** of the GoaTTY client, so compare with the client's `os.Getppid()`.
 
 **Open a window there, without stealing focus** ⚠️ *(not run here, since it
 opens a window; verify in task 3.7)*:
 
 ```go
-rule := fmt.Sprintf("[workspace %d silent] kitty -e goatui attach %s --sub %s", wsID, session, sub)
+rule := fmt.Sprintf("[workspace %d silent] kitty -e goatty attach %s --sub %s", wsID, session, sub)
 exec.Command("hyprctl", "dispatch", "exec", rule).Run()
 ```
 
@@ -784,7 +784,7 @@ v0.8.9) talks to it.
 
 ```go
 exec.Command("notify-send",
-    "-a", "GoATUI",     // app name
+    "-a", "GoaTTY",     // app name
     "-u", "normal",     // never "critical": swaync never auto-hides critical ones
     "-t", "10000",      // hide after 10 s
     "api-work · claude", "is waiting for approval",
@@ -797,7 +797,7 @@ goroutine:
 
 ```go
 go func() {
-    out, err := exec.Command("notify-send", "-a", "GoATUI", "-u", "normal", "-t", "10000",
+    out, err := exec.Command("notify-send", "-a", "GoaTTY", "-u", "normal", "-t", "10000",
         "-A", "focus=Open", title, body).Output()
     if err == nil && strings.TrimSpace(string(out)) == "focus" {
         exec.Command("hyprctl", "dispatch", "focuswindow", "address:"+addr).Run()
