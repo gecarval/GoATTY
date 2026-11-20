@@ -4,7 +4,8 @@
 > alive, and a **compact client** that attaches to them, built to live inside
 > a Hyprland tile rather than to replace one. One **orchestrator** agent
 > delegates work to **specialist** agents, each with its own skills, and every
-> terminal keeps a searchable transcript.
+> terminal keeps a searchable transcript. Later, GoaTTY becomes **its own
+> terminal**: a native window instead of a program running inside kitty.
 
 Status: pre-alpha (`v0.0`). Last updated: 2026-11-20.
 
@@ -25,6 +26,12 @@ Code, Codex, AGY, Pi, OpenCode). It has four jobs:
 4. **Remember everything.** Every session writes a transcript of
    `<prompt>`/`<result>` entries, so agents can catch up on what happened and
    sessions can come back after a reboot.
+
+**Where it's heading:** first, GoaTTY's client is a TUI that runs inside an
+existing terminal (kitty). Later (v2.0), GoaTTY becomes **its own terminal**:
+a native Wayland window that draws the cells itself, connected to the same
+server. Everything built before v2.0 carries over, because the native window
+is just another client (§3.9).
 
 ### What makes it different
 
@@ -532,6 +539,95 @@ resume  = "claude --resume {id}"   # {id} = the agent's own session id, if known
                                    # fallback when unknown: "claude --continue"
 ```
 
+### 3.8 Selection, copy and paste
+
+**Goal:** copy and paste work like in a good terminal, and GoaTTY never takes
+a key that a program needs. *(Decided 2026-11-20.)*
+
+| Action | Key or gesture | What GoaTTY does |
+| ------ | -------------- | ---------------- |
+| Select | drag with the mouse (**Shift+drag** when the program uses the mouse itself, e.g. vim or htop) | highlights the text; double-click selects a word, triple-click a line |
+| Copy on select (**on by default**) | release the mouse | copies the selection to the clipboard and shows `copied 42 chars` in the status line |
+| Copy | **Ctrl+Shift+C** | copies the current selection (the way to copy when copy on select is off) |
+| Paste | **Ctrl+Shift+V** | pastes the clipboard into the program, safely (below) |
+| Ctrl+C, Ctrl+V | (not GoaTTY's) | **always go to the program**: Ctrl+C interrupts; Ctrl+V is the program's own key (literal next character in shells, block select in vim, image paste in Claude Code) |
+
+**Safe paste.** Pasted text can hide escape sequences that a program would run
+as keystrokes. A classic trick is a hidden `ESC[201~` that ends bracketed paste
+early, followed by a command. Before anything reaches the program, GoaTTY:
+
+- strips control characters (escape, other C0/C1 controls; tab and newlines
+  stay) with `vt.SanitizePaste`;
+- wraps the text in bracketed paste when the program enabled it, so shells and
+  agents treat it as one paste, not as typed commands;
+- optionally asks before pasting several lines into a program that did **not**
+  enable bracketed paste.
+
+**Where the text comes from and goes.** The selection is read from the
+emulator's cells (screen and scrollback): trailing spaces are trimmed and
+soft-wrapped rows are joined, so copying a long wrapped command gives one line.
+Copying uses OSC 52 (`tea.SetClipboard`, and `tea.SetPrimaryClipboard` for the
+middle-click selection), so it works inside kitty and over SSH.
+
+**Inside kitty (until v2.0).** By default kitty keeps Ctrl+Shift+C/V for its
+own copy and paste (`kitty_mod` is `ctrl+shift`):
+
+- **Ctrl+Shift+V works as is:** kitty pastes, GoaTTY receives a paste
+  (`tea.PasteMsg`) and applies the safe-paste rules.
+- **Ctrl+Shift+C has to reach GoaTTY,** because the selection is GoaTTY's
+  (kitty can't see it while GoaTTY handles the mouse). The README will ship a
+  kitty.conf line that hands the key to GoaTTY (e.g.
+  `map ctrl+shift+c no_op`; to verify in task 1.12). GoaTTY can tell it apart
+  from Ctrl+C because Bubble Tea v2 asks the terminal for key disambiguation by
+  default.
+- **From v2.0** GoaTTY is its own terminal window, so it owns these keys and the
+  Wayland clipboard directly, with no kitty.conf lines and no OSC 52 (§3.9).
+
+```toml
+[clipboard]
+copy_on_select = true            # false: copy only with Ctrl+Shift+C
+copy_key       = "ctrl+shift+c"
+paste_key      = "ctrl+shift+v"
+target         = "clipboard"     # "clipboard" | "primary" | "both"
+confirm_multiline_paste = false  # ask before pasting several lines without bracketed paste
+```
+
+### 3.9 Later: GoaTTY becomes its own terminal
+
+**Goal:** a native GoaTTY window, with no other terminal in between.
+*(Decided 2026-11-20: after v1.0.)*
+
+Until v1.0, GoaTTY's client is a TUI that runs inside an existing terminal
+(kitty). From v2.0, GoaTTY also ships its own terminal window, as a second
+client of the same server:
+
+```
+                    goatty server (unchanged)
+              ┌────────────────┴────────────────┐
+   TUI client (kitty, SSH, a TTY)      GUI client: native Wayland window
+   kept as the remote/fallback          that draws the cells itself (v2.0)
+```
+
+What its own window changes:
+
+- **Keys and clipboard are GoaTTY's directly:** Ctrl+Shift+C/V, copy on select
+  and the Wayland clipboard (and primary selection) need no kitty.conf lines
+  and no OSC 52.
+- **Rendering:** GoaTTY draws the emulator's cells itself (fonts, colours,
+  cursor shapes, wide characters, optionally ligatures and images) at the
+  window's real pixel size.
+- **Hyprland:** one GoaTTY window per session with its own window class
+  (`goatty`), so binds become `exec, goatty --auto` and window rules can match
+  the class.
+- **Same server, same protocol:** sessions, sub-sessions, transcripts, MCP,
+  skills and resume don't change.
+
+**Why later:** a terminal window is a big project of its own (font shaping and
+fallback, GPU rendering, input methods, accessibility). Building the server and
+the TUI client first gives a working product and a protocol the native window
+then reuses. To keep that door open, frames on the socket carry **cell data**
+(the emulator's state), not only a pre-rendered ANSI string (design rule 10).
+
 ---
 
 ## 4. Design rules
@@ -555,6 +651,12 @@ resume  = "claude --resume {id}"   # {id} = the agent's own session id, if known
 7. **Skills are scoped per sub-session** and limited to the specialist's
    subtag. GoaTTY's metadata never goes into `SKILL.md`.
 8. **Secrets never reach a log.** Helper-pane input is never written anywhere.
+9. **Never take a program's keys.** GoaTTY binds only its prefix key and
+   Ctrl+Shift combinations; Ctrl+C, Ctrl+V and everything else go to the
+   program.
+10. **Frames carry cells, not just ANSI.** The socket protocol sends the
+    emulator's state (cells, cursor, modes), so a native window can render it
+    in v2.0; the TUI client may still render it as ANSI.
 
 ---
 
@@ -612,10 +714,11 @@ that has to pass before the next version starts.
 | v0.7    | **Shepherd**   | orchestrator + specialists, skills, subtags    | the orchestrator runs two specialists in their own windows on its workspace; both report back |
 | v0.8    | **Hibernate**  | cold resume across reboots                   | reboot; shells come back with scrollback, agents and editors relaunch, nothing else restarts |
 | v1.0    | **GOAT**       | polish, config, packaging                    | AUR package installs and passes the full run-through twice |
+| v2.0    | **Summit**     | GoaTTY's own terminal window (native Wayland) | a week of daily use without kitty; the TUI client still works over SSH |
 
 Milestones (for GitHub): **M1 Usable terminal** = v0.1 · **M2 Never lose a
 session** = v0.2 + v0.3 · **M3 Agents drive** = v0.4 to v0.7 · **M4 Survives
-reboots** = v0.8 · **M5 Release** = v1.0.
+reboots** = v0.8 · **M5 Release** = v1.0 · **M6 Own terminal** = v2.0.
 
 ---
 
@@ -652,9 +755,29 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   matches after resizing the Hyprland window.
 - [ ] **1.8** Shell exit ends the session cleanly. *Done when:* `exit` quits
   with no orphan processes.
-- [ ] **1.9** 🚦 **Gate:** `vim`, `htop`, `less`, `claude`, `codex` all render
-  and accept input. If Claude Code's input line is wrong, switch to the x/vt
-  adapter before going further.
+- [ ] **1.9** Mouse selection: drag (Shift+drag when the program enabled mouse
+  reporting, `term.HasMouseMode()`), double-click word, triple-click line,
+  reverse-video highlight, selection into the scrollback; text taken from the
+  cells with trailing spaces trimmed and soft wraps joined. *Done when:*
+  selecting a long wrapped command gives one line.
+- [ ] **1.10** Copy: copy on select (default on, `[clipboard] copy_on_select`),
+  `ctrl+shift+c`, OSC 52 through `tea.SetClipboard` / `SetPrimaryClipboard`
+  per `target`; `copied N chars` in the status line. *Done when:* `wl-paste`
+  prints the selection, with copy on select both on and off.
+- [ ] **1.11** Paste: `ctrl+shift+v` and terminal pastes (`tea.PasteMsg`) go
+  through `vt.SanitizePaste` and bracketed paste; optional multi-line
+  confirmation; `ctrl+c` and `ctrl+v` always reach the program. *Done when:*
+  pasting text that contains `ESC[201~; echo injected` into bash runs nothing
+  until you press Enter, and `ctrl+v` in bash still inserts the next
+  character literally.
+- [ ] **1.12** kitty: check that `ctrl+shift+c` reaches GoaTTY (kitty.conf
+  mapping), that kitty's Ctrl+Shift+V arrives as one bracketed paste, and that
+  kitty allows OSC 52 writes (`clipboard_control`); document the kitty.conf
+  lines in the README.
+- [ ] **1.13** 🚦 **Gate:** `vim`, `htop`, `less`, `claude`, `codex` all render
+  and accept input, and copy/paste work (a selection lands in the clipboard,
+  Ctrl+Shift+V pastes safely, Ctrl+V reaches the program). If Claude Code's
+  input line is wrong, switch to the x/vt adapter before going further.
 
 ### v0.2 Herd: server and client
 
@@ -838,7 +961,8 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 ### v1.0 GOAT: release
 
 - [ ] **R.1** Config file complete with defaults: prefix key, shell, resume
-  mode, skills chooser and sources, MCP port, agent commands.
+  mode, skills chooser and sources, MCP port, agent commands, clipboard,
+  notifications.
 - [ ] **R.2** Clean shutdown: SIGHUP every process group, close PTYs,
   `http.Server.Shutdown`, restore the terminal; no orphans.
 - [ ] **R.3** CI on GitHub Actions: `go vet`, `gofmt`, `go test -race`.
@@ -846,6 +970,29 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - [ ] **R.5** Docs: README with Hyprland setup, a GIF, and a man page.
 - [ ] **R.6** 🚦 **Gate:** fresh Arch install → `yay -S goatty-bin` → the full
   run-through passes twice.
+
+### v2.0 Summit: GoaTTY's own terminal
+
+- [ ] **G.1** Research and decide: a Go GUI toolkit (candidates: Gio, pure Go
+  with native Wayland; Ebitengine), font shaping and fallback, GPU or CPU
+  rendering, Wayland clipboard and input methods. Write the decision into this
+  document.
+- [ ] **G.2** The GUI client renders a session from the same frames the TUI
+  client gets (cells, cursor, modes). *Done when:* both clients attach to one
+  session and show the same screen.
+- [ ] **G.3** Window: one session per window, class `goatty`, title
+  `goatty: <session>`; `goatty --auto` opens a window when launched outside a
+  terminal. *Done when:* Hyprland binds work with no kitty.
+- [ ] **G.4** Rendering: colours, bold/italic, cursor shapes, wide characters,
+  font configuration; ligatures and images optional.
+- [ ] **G.5** Input: keys (including the kitty keyboard protocol towards
+  programs), input methods, mouse, selection, copy on select, Ctrl+Shift+C/V,
+  native clipboard and primary selection.
+- [ ] **G.6** `[window]` settings: font, size, padding, theme, in the same
+  `config.toml`.
+- [ ] **G.7** 🚦 **Gate:** a week of daily use without kitty: Hyprland binds
+  open GoaTTY windows, everything from v1.0 works, and the TUI client still
+  works over SSH.
 
 ### Later (unscheduled)
 
@@ -878,6 +1025,11 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   where one exists (Claude Code keeps per-session JSONL files)?
 - **Transcript retention:** how long are transcripts kept, and how big can one
   get before rotating?
+- **GUI toolkit for v2.0:** Gio, Ebitengine or something else? Decide after
+  research (task G.1).
+- **The TUI client after v2.0:** keep it first-class (SSH, plain TTYs, other
+  compositors) or maintenance-only? Proposal: keep it, since it's the remote
+  and fallback client.
 - **Security:** the Unix socket is user-only (`0600`) and the MCP port listens
   on localhost only. Is a token on the MCP endpoint needed?
 
@@ -907,6 +1059,11 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   call and discouraged; catching up goes report → transcript → screen (§3.4).
 - Transcripts use `<entry>`/`<prompt>`/`<result>` tags (§3.6).
 - Supported agents: Claude Code, Codex, AGY, Pi and OpenCode (§3.7).
+- GoaTTY becomes its own terminal (a native window) in v2.0; until then its
+  client runs inside kitty (§3.9).
+- Copy on select is on by default and can be turned off; Ctrl+Shift+C copies
+  and Ctrl+Shift+V pastes (sanitized, bracketed); Ctrl+C and Ctrl+V always go
+  to the program (§3.8).
 - Cold resume restores shells (scrollback + history); it relaunches only
   agents (with their own resume command, task not re-sent) and editors;
   nothing else is restarted (§3.2).
