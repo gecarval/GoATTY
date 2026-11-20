@@ -180,11 +180,11 @@ case tea.KeyPressMsg:
 
 For finer checks, `msg.Key()` returns a `tea.Key`:
 
-| Field       | Meaning                                                   |
-| ----------- | --------------------------------------------------------- |
+| Field       | Meaning                                                          |
+| ----------- | ---------------------------------------------------------------- |
 | `Code rune` | the key: `tea.KeyEnter`, `tea.KeyTab`, `tea.KeyEscape`, or `'a'` |
-| `Text`      | the printable text typed (empty for Enter, Tab, ctrl combos) |
-| `Mod`       | modifiers: `tea.ModCtrl`, `tea.ModAlt`, `tea.ModShift`    |
+| `Text`      | the printable text typed (empty for Enter, Tab, ctrl combos)     |
+| `Mod`       | modifiers: `tea.ModCtrl`, `tea.ModAlt`, `tea.ModShift`           |
 
 ```go
 k := msg.Key()
@@ -211,26 +211,26 @@ case tea.WindowSizeMsg:
 
 ### Other messages GoATUI needs
 
-| Message                  | When                          | GoATUI use                         |
-| ------------------------ | ----------------------------- | ---------------------------------- |
-| `tea.PasteMsg{Content}`  | the user pastes text          | paste a long prompt in one go (`textarea` handles it if you forward the msg) |
-| `tea.BackgroundColorMsg` | after `tea.RequestBackgroundColor` | `msg.IsDark()` picks light/dark styles |
-| `tea.MouseClickMsg`      | click (needs `MouseMode`)     | `msg.X`, `msg.Y` decide which pane gets focus |
-| `tea.FocusMsg` / `tea.BlurMsg` | terminal window gains/loses focus (needs `ReportFocus`) | pause the spinners |
-| `tea.QuitMsg`            | program is quitting           | rarely needed                      |
+| Message                        | When                                                    | GoATUI use                                                                   |
+| ------------------------------ | ------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `tea.PasteMsg{Content}`        | the user pastes text                                    | paste a long prompt in one go (`textarea` handles it if you forward the msg) |
+| `tea.BackgroundColorMsg`       | after `tea.RequestBackgroundColor`                      | `msg.IsDark()` picks light/dark styles                                       |
+| `tea.MouseClickMsg`            | click (needs `MouseMode`)                               | `msg.X`, `msg.Y` decide which pane gets focus                                |
+| `tea.FocusMsg` / `tea.BlurMsg` | terminal window gains/loses focus (needs `ReportFocus`) | pause the spinners                                                           |
+| `tea.QuitMsg`                  | program is quitting                                     | rarely needed                                                                |
 
 ### Built-in commands
 
-| Command                            | What it does                                             |
-| ---------------------------------- | -------------------------------------------------------- |
-| `tea.Quit`                         | exit cleanly (it is a `Cmd`: `return m, tea.Quit`)       |
-| `tea.Batch(cmds...)`               | run several commands **concurrently**; nil ones are ignored |
-| `tea.Sequence(cmds...)`            | run commands **one after another**, in order             |
-| `tea.Tick(d, fn)`                  | wait `d`, then send `fn(time)`. **Once only**: return it again to loop |
-| `tea.Every(d, fn)`                 | like Tick but aligned to the system clock                |
-| `tea.ClearScreen`                  | clear and redraw                                         |
-| `tea.RequestBackgroundColor`       | ask the terminal; replies with `BackgroundColorMsg`      |
-| `tea.ExecProcess(cmd, fn)`         | suspend the TUI and run an interactive program (e.g. `$EDITOR`) |
+| Command                      | What it does                                                           |
+| ---------------------------- | ---------------------------------------------------------------------- |
+| `tea.Quit`                   | exit cleanly (it is a `Cmd`: `return m, tea.Quit`)                     |
+| `tea.Batch(cmds...)`         | run several commands **concurrently**; nil ones are ignored            |
+| `tea.Sequence(cmds...)`      | run commands **one after another**, in order                           |
+| `tea.Tick(d, fn)`            | wait `d`, then send `fn(time)`. **Once only**: return it again to loop |
+| `tea.Every(d, fn)`           | like Tick but aligned to the system clock                              |
+| `tea.ClearScreen`            | clear and redraw                                                       |
+| `tea.RequestBackgroundColor` | ask the terminal; replies with `BackgroundColorMsg`                    |
+| `tea.ExecProcess(cmd, fn)`   | suspend the TUI and run an interactive program (e.g. `$EDITOR`)        |
 
 ```go
 // Poll agent status every second
@@ -310,16 +310,16 @@ the exported fields from v1.
 
 `import "charm.land/bubbles/v2/textarea"`
 
-| API                         | What it does                                       |
-| --------------------------- | -------------------------------------------------- |
-| `textarea.New()`            | new multi-line input                               |
-| `.Focus() tea.Cmd` / `.Blur()` | only a focused textarea accepts keys            |
-| `.Value() string`           | the current text                                   |
-| `.SetValue(s)` / `.Reset()` | replace / clear the text                           |
-| `.InsertString(s)`          | insert at the cursor (e.g. a file path)            |
-| `.SetWidth(w)` / `.SetHeight(h)` | size (call on every resize)                   |
-| `.Placeholder`, `.Prompt`, `.ShowLineNumbers`, `.CharLimit`, `.MaxHeight` | fields to configure |
-| `textarea.Blink`            | command that starts the cursor blinking            |
+| API                                                                       | What it does                            |
+| ------------------------------------------------------------------------- | --------------------------------------- |
+| `textarea.New()`                                                          | new multi-line input                    |
+| `.Focus() tea.Cmd` / `.Blur()`                                            | only a focused textarea accepts keys    |
+| `.Value() string`                                                         | the current text                        |
+| `.SetValue(s)` / `.Reset()`                                               | replace / clear the text                |
+| `.InsertString(s)`                                                        | insert at the cursor (e.g. a file path) |
+| `.SetWidth(w)` / `.SetHeight(h)`                                          | size (call on every resize)             |
+| `.Placeholder`, `.Prompt`, `.ShowLineNumbers`, `.CharLimit`, `.MaxHeight` | fields to configure                     |
+| `textarea.Blink`                                                          | command that starts the cursor blinking |
 
 ```go
 ta := textarea.New()
@@ -340,16 +340,16 @@ Enter inserts a newline by default, so bind **send** to another key (e.g.
 
 `import "charm.land/bubbles/v2/viewport"`
 
-| API                                        | What it does                       |
-| ------------------------------------------ | ---------------------------------- |
-| `viewport.New(viewport.WithWidth(w), viewport.WithHeight(h))` or `viewport.New()` + setters | create |
-| `.SetContent(s)`                           | replace the whole text             |
-| `.GotoBottom()` / `.GotoTop()`             | jump (use GotoBottom for "follow output") |
-| `.AtBottom() bool`                         | is the user already at the end?    |
-| `.ScrollUp(n)` / `.ScrollDown(n)` / `.PageUp()` / `.HalfPageDown()` | manual scrolling |
-| `.SetWidth(w)` / `.SetHeight(h)`           | size                               |
-| `.SoftWrap`, `.MouseWheelEnabled`          | wrap long lines; scroll with the mouse wheel |
-| `.TotalLineCount()`, `.ScrollPercent()`    | for a scroll indicator             |
+| API                                                                                         | What it does                                 |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `viewport.New(viewport.WithWidth(w), viewport.WithHeight(h))` or `viewport.New()` + setters | create                                       |
+| `.SetContent(s)`                                                                            | replace the whole text                       |
+| `.GotoBottom()` / `.GotoTop()`                                                              | jump (use GotoBottom for "follow output")    |
+| `.AtBottom() bool`                                                                          | is the user already at the end?              |
+| `.ScrollUp(n)` / `.ScrollDown(n)` / `.PageUp()` / `.HalfPageDown()`                         | manual scrolling                             |
+| `.SetWidth(w)` / `.SetHeight(h)`                                                            | size                                         |
+| `.SoftWrap`, `.MouseWheelEnabled`                                                           | wrap long lines; scroll with the mouse wheel |
+| `.TotalLineCount()`, `.ScrollPercent()`                                                     | for a scroll indicator                       |
 
 **Follow-the-output pattern**: only auto-scroll if the user hasn't scrolled up:
 
@@ -370,12 +370,12 @@ as long as you forward messages to it.
 
 `import "charm.land/bubbles/v2/key"`
 
-| API                                          | What it does                     |
-| -------------------------------------------- | -------------------------------- |
-| `key.NewBinding(key.WithKeys("ctrl+s"), key.WithHelp("ctrl+s", "send"))` | define a binding |
-| `key.Matches(msg, b1, b2…) bool`             | does this key event match any binding? |
-| `b.SetEnabled(false)` / `b.Enabled()`        | disable it (also hides it in help) |
-| `b.SetKeys(...)`                             | rebind at runtime (config file)  |
+| API                                                                      | What it does                           |
+| ------------------------------------------------------------------------ | -------------------------------------- |
+| `key.NewBinding(key.WithKeys("ctrl+s"), key.WithHelp("ctrl+s", "send"))` | define a binding                       |
+| `key.Matches(msg, b1, b2…) bool`                                         | does this key event match any binding? |
+| `b.SetEnabled(false)` / `b.Enabled()`                                    | disable it (also hides it in help)     |
+| `b.SetKeys(...)`                                                         | rebind at runtime (config file)        |
 
 ```go
 type keyMap struct{ Send, Quit, NextPane, Split key.Binding }
@@ -409,12 +409,12 @@ func (k keyMap) ShortHelp() []key.Binding  { return []key.Binding{k.Send, k.Next
 func (k keyMap) FullHelp() [][]key.Binding { return [][]key.Binding{{k.Send, k.Split}, {k.NextPane, k.Quit}} }
 ```
 
-| API                       | What it does                                        |
-| ------------------------- | --------------------------------------------------- |
-| `help.New()`              | new help model                                      |
-| `.View(keys) string`      | renders `ShortHelp`, or `FullHelp` when `.ShowAll = true` |
-| `.SetWidth(w)`            | truncates to fit                                    |
-| `.Styles = help.DefaultStyles(isDark)` | light/dark styles (v2 doesn't auto-detect) |
+| API                                    | What it does                                              |
+| -------------------------------------- | --------------------------------------------------------- |
+| `help.New()`                           | new help model                                            |
+| `.View(keys) string`                   | renders `ShortHelp`, or `FullHelp` when `.ShowAll = true` |
+| `.SetWidth(w)`                         | truncates to fit                                          |
+| `.Styles = help.DefaultStyles(isDark)` | light/dark styles (v2 doesn't auto-detect)                |
 
 Toggle full help with `?`: `m.help.ShowAll = !m.help.ShowAll`.
 
@@ -422,12 +422,12 @@ Toggle full help with `?`: `m.help.ShowAll = !m.help.ShowAll`.
 
 `import "charm.land/bubbles/v2/spinner"`
 
-| API                                         | What it does                      |
-| ------------------------------------------- | --------------------------------- |
-| `spinner.New(spinner.WithSpinner(spinner.Dot), spinner.WithStyle(st))` | create |
-| `.Tick` (a `tea.Cmd`)                       | start animating                   |
-| `.Update(msg)` on `spinner.TickMsg`         | advance a frame; returns the next tick |
-| `.View()`                                   | current frame                     |
+| API                                                                    | What it does                           |
+| ---------------------------------------------------------------------- | -------------------------------------- |
+| `spinner.New(spinner.WithSpinner(spinner.Dot), spinner.WithStyle(st))` | create                                 |
+| `.Tick` (a `tea.Cmd`)                                                  | start animating                        |
+| `.Update(msg)` on `spinner.TickMsg`                                    | advance a frame; returns the next tick |
+| `.View()`                                                              | current frame                          |
 
 Styles include `Line`, `Dot`, `MiniDot`, `Jump`, `Pulse`, `Points`, `Globe`,
 `Moon`, `Meter` and `Ellipsis`.
@@ -478,15 +478,15 @@ var (
 out := focusedPane.Width(40).Height(10).Render(content)  // Render(strs ...string) string
 ```
 
-| Method group | Methods |
-| ------------ | ------- |
-| Color        | `Foreground(c)`, `Background(c)`, with `lipgloss.Color("63")` (ANSI 256) or `lipgloss.Color("#7D56F4")` (hex) |
-| Text         | `Bold`, `Italic`, `Faint`, `Underline`, `Reverse`, `Strikethrough` |
-| Box          | `Padding(v, h)` / `Padding(t, r, b, l)`, `Margin(...)`, `Width(n)`, `Height(n)`, `MaxWidth(n)`, `MaxHeight(n)` |
+| Method group | Methods                                                                                                                                                               |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Color        | `Foreground(c)`, `Background(c)`, with `lipgloss.Color("63")` (ANSI 256) or `lipgloss.Color("#7D56F4")` (hex)                                                         |
+| Text         | `Bold`, `Italic`, `Faint`, `Underline`, `Reverse`, `Strikethrough`                                                                                                    |
+| Box          | `Padding(v, h)` / `Padding(t, r, b, l)`, `Margin(...)`, `Width(n)`, `Height(n)`, `MaxWidth(n)`, `MaxHeight(n)`                                                        |
 | Border       | `Border(lipgloss.RoundedBorder())`, `NormalBorder()`, `ThickBorder()`, `DoubleBorder()`, `HiddenBorder()`; `BorderForeground(c)`; `BorderTop(false)` to drop one side |
-| Alignment    | `Align(lipgloss.Center)`, `AlignVertical(lipgloss.Bottom)` |
-| Measuring    | `GetFrameSize() (x, y int)`: border + padding + margin, used to size content inside a box |
-| Output       | `Render(s...) string` |
+| Alignment    | `Align(lipgloss.Center)`, `AlignVertical(lipgloss.Bottom)`                                                                                                            |
+| Measuring    | `GetFrameSize() (x, y int)`: border + padding + margin, used to size content inside a box                                                                             |
+| Output       | `Render(s...) string`                                                                                                                                                 |
 
 **`GetFrameSize` is the key to correct pane sizes.** Subtract the frame from the
 space you give a component, or the borders push the layout off-screen:
@@ -499,13 +499,13 @@ m.output.SetHeight(paneHeight - fy)
 
 ### Layout functions
 
-| Function | What it does | GoATUI use |
-| -------- | ------------ | ---------- |
-| `lipgloss.JoinHorizontal(pos, a, b, …)` | put blocks side by side; `pos` aligns them vertically (`Top`/`Center`/`Bottom`) | panes left/right |
-| `lipgloss.JoinVertical(pos, a, b, …)` | stack blocks; `pos` aligns horizontally (`Left`/`Center`/`Right`) | output / input / status bar |
-| `lipgloss.Place(w, h, hPos, vPos, s)` | center (or align) `s` in a `w×h` box | "no agents yet" splash, dialogs |
-| `lipgloss.PlaceHorizontal(w, pos, s)` | align in a width | right-align the clock in the status bar |
-| `lipgloss.Width(s)` / `Height(s)` / `Size(s)` | **visible** size of a rendered string, ignoring ANSI codes and counting wide characters correctly | always use these, never `len()` |
+| Function                                      | What it does                                                                                      | GoATUI use                              |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `lipgloss.JoinHorizontal(pos, a, b, …)`       | put blocks side by side; `pos` aligns them vertically (`Top`/`Center`/`Bottom`)                   | panes left/right                        |
+| `lipgloss.JoinVertical(pos, a, b, …)`         | stack blocks; `pos` aligns horizontally (`Left`/`Center`/`Right`)                                 | output / input / status bar             |
+| `lipgloss.Place(w, h, hPos, vPos, s)`         | center (or align) `s` in a `w×h` box                                                              | "no agents yet" splash, dialogs         |
+| `lipgloss.PlaceHorizontal(w, pos, s)`         | align in a width                                                                                  | right-align the clock in the status bar |
+| `lipgloss.Width(s)` / `Height(s)` / `Size(s)` | **visible** size of a rendered string, ignoring ANSI codes and counting wide characters correctly | always use these, never `len()`         |
 
 `Position` is a float: `0` is left/top, `0.5` is center and `1` is right/bottom.
 The constants `lipgloss.Left`, `Center`, `Right`, `Top` and `Bottom` name them.
@@ -627,30 +627,30 @@ process.
 package main
 
 import (
-	"fmt"
-	"os"
-	"strings"
-	"time"
+    "fmt"
+    "os"
+    "strings"
+    "time"
 
-	"charm.land/bubbles/v2/help"
-	"charm.land/bubbles/v2/key"
-	"charm.land/bubbles/v2/spinner"
-	"charm.land/bubbles/v2/textarea"
-	"charm.land/bubbles/v2/viewport"
-	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
+    "charm.land/bubbles/v2/help"
+    "charm.land/bubbles/v2/key"
+    "charm.land/bubbles/v2/spinner"
+    "charm.land/bubbles/v2/textarea"
+    "charm.land/bubbles/v2/viewport"
+    tea "charm.land/bubbletea/v2"
+    "charm.land/lipgloss/v2"
 )
 
 type agentState int
 
 const (
-	stateIdle agentState = iota
-	stateWorking
-	stateBlocked
+    stateIdle agentState = iota
+    stateWorking
+    stateBlocked
 )
 
 func (s agentState) String() string {
-	return [...]string{"idle", "working", "blocked"}[s]
+    return [...]string{"idle", "working", "blocked"}[s]
 }
 
 // Messages: the only way data enters Update.
@@ -658,143 +658,143 @@ type agentChunkMsg string // a piece of streamed agent output
 type agentDoneMsg struct{ err error }
 
 type keyMap struct {
-	Send, Quit, NextPane key.Binding
+    Send, Quit, NextPane key.Binding
 }
 
 func (k keyMap) ShortHelp() []key.Binding  { return []key.Binding{k.Send, k.NextPane, k.Quit} }
 func (k keyMap) FullHelp() [][]key.Binding { return [][]key.Binding{k.ShortHelp()} }
 
 var keys = keyMap{
-	Send:     key.NewBinding(key.WithKeys("ctrl+s"), key.WithHelp("ctrl+s", "send")),
-	Quit:     key.NewBinding(key.WithKeys("ctrl+c"), key.WithHelp("ctrl+c", "quit")),
-	NextPane: key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "next pane")),
+    Send:     key.NewBinding(key.WithKeys("ctrl+s"), key.WithHelp("ctrl+s", "send")),
+    Quit:     key.NewBinding(key.WithKeys("ctrl+c"), key.WithHelp("ctrl+c", "quit")),
+    NextPane: key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "next pane")),
 }
 
 type model struct {
-	width, height int
-	output        viewport.Model
-	input         textarea.Model
-	spin          spinner.Model
-	help          help.Model
-	state         agentState
-	log           *strings.Builder // pointer: the model is copied on every Update
-	stream        chan tea.Msg
+    width, height int
+    output        viewport.Model
+    input         textarea.Model
+    spin          spinner.Model
+    help          help.Model
+    state         agentState
+    log           *strings.Builder // pointer: the model is copied on every Update
+    stream        chan tea.Msg
 }
 
 var (
-	paneStyle   = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("63"))
-	statusStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#FAFAFA")).Background(lipgloss.Color("#7D56F4")).Padding(0, 1)
+    paneStyle   = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("63"))
+    statusStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#FAFAFA")).Background(lipgloss.Color("#7D56F4")).Padding(0, 1)
 )
 
 func newModel() model {
-	ta := textarea.New()
-	ta.Placeholder = "Ask the agent…"
-	ta.ShowLineNumbers = false
-	ta.SetHeight(3)
-	ta.Focus() // focus HERE: changes made in Init are lost (value receiver)
-	return model{
-		output: viewport.New(),
-		input:  ta,
-		spin:   spinner.New(spinner.WithSpinner(spinner.Dot)),
-		help:   help.New(),
-		log:    &strings.Builder{},
-	}
+    ta := textarea.New()
+    ta.Placeholder = "Ask the agent…"
+    ta.ShowLineNumbers = false
+    ta.SetHeight(3)
+    ta.Focus() // focus HERE: changes made in Init are lost (value receiver)
+    return model{
+        output: viewport.New(),
+        input:  ta,
+        spin:   spinner.New(spinner.WithSpinner(spinner.Dot)),
+        help:   help.New(),
+        log:    &strings.Builder{},
+    }
 }
 
 func (m model) Init() tea.Cmd {
-	return tea.Batch(textarea.Blink, tea.RequestBackgroundColor)
+    return tea.Batch(textarea.Blink, tea.RequestBackgroundColor)
 }
 
 // fakeAgent streams chunks into a channel; a real one would read a PTY.
 func fakeAgent(prompt string, out chan<- tea.Msg) {
-	for _, w := range strings.Fields("echo: " + prompt) {
-		time.Sleep(150 * time.Millisecond)
-		out <- agentChunkMsg(w + " ")
-	}
-	out <- agentDoneMsg{}
+    for _, w := range strings.Fields("echo: " + prompt) {
+        time.Sleep(150 * time.Millisecond)
+        out <- agentChunkMsg(w + " ")
+    }
+    out <- agentDoneMsg{}
 }
 
 // waitFor turns "receive one message from the channel" into a Cmd.
 func waitFor(ch <-chan tea.Msg) tea.Cmd {
-	return func() tea.Msg { return <-ch }
+    return func() tea.Msg { return <-ch }
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	var cmds []tea.Cmd
-	switch msg := msg.(type) {
-	case tea.WindowSizeMsg:
-		m.width, m.height = msg.Width, msg.Height
-		frameW, frameH := paneStyle.GetFrameSize()
-		m.input.SetWidth(msg.Width - frameW)
-		m.output.SetWidth(msg.Width - frameW)
-		m.output.SetHeight(msg.Height - frameH*2 - m.input.Height() - 2)
-		m.help.SetWidth(msg.Width)
-	case tea.BackgroundColorMsg:
-		m.help.Styles = help.DefaultStyles(msg.IsDark())
-	case tea.KeyPressMsg:
-		switch {
-		case key.Matches(msg, keys.Quit):
-			return m, tea.Quit
-		case key.Matches(msg, keys.Send):
-			prompt := strings.TrimSpace(m.input.Value())
-			if prompt == "" || m.state == stateWorking {
-				return m, nil
-			}
-			m.input.Reset()
-			m.log.WriteString("> " + prompt + "\n")
-			m.output.SetContent(m.log.String())
-			m.state = stateWorking
-			m.stream = make(chan tea.Msg)
-			go fakeAgent(prompt, m.stream)
-			return m, tea.Batch(waitFor(m.stream), m.spin.Tick)
-		}
-	case agentChunkMsg:
-		m.log.WriteString(string(msg))
-		m.output.SetContent(m.log.String())
-		m.output.GotoBottom()
-		return m, waitFor(m.stream) // keep listening
-	case agentDoneMsg:
-		m.log.WriteString("\n")
-		m.state = stateIdle
-		return m, nil
-	case spinner.TickMsg:
-		if m.state != stateWorking {
-			return m, nil // stop the spinner loop
-		}
-		var cmd tea.Cmd
-		m.spin, cmd = m.spin.Update(msg)
-		return m, cmd
-	}
-	var cmd tea.Cmd
-	m.input, cmd = m.input.Update(msg)
-	cmds = append(cmds, cmd)
-	m.output, cmd = m.output.Update(msg)
-	cmds = append(cmds, cmd)
-	return m, tea.Batch(cmds...)
+    var cmds []tea.Cmd
+    switch msg := msg.(type) {
+    case tea.WindowSizeMsg:
+        m.width, m.height = msg.Width, msg.Height
+        frameW, frameH := paneStyle.GetFrameSize()
+        m.input.SetWidth(msg.Width - frameW)
+        m.output.SetWidth(msg.Width - frameW)
+        m.output.SetHeight(msg.Height - frameH*2 - m.input.Height() - 2)
+        m.help.SetWidth(msg.Width)
+    case tea.BackgroundColorMsg:
+        m.help.Styles = help.DefaultStyles(msg.IsDark())
+    case tea.KeyPressMsg:
+        switch {
+        case key.Matches(msg, keys.Quit):
+            return m, tea.Quit
+        case key.Matches(msg, keys.Send):
+            prompt := strings.TrimSpace(m.input.Value())
+            if prompt == "" || m.state == stateWorking {
+                return m, nil
+            }
+            m.input.Reset()
+            m.log.WriteString("> " + prompt + "\n")
+            m.output.SetContent(m.log.String())
+            m.state = stateWorking
+            m.stream = make(chan tea.Msg)
+            go fakeAgent(prompt, m.stream)
+            return m, tea.Batch(waitFor(m.stream), m.spin.Tick)
+        }
+    case agentChunkMsg:
+        m.log.WriteString(string(msg))
+        m.output.SetContent(m.log.String())
+        m.output.GotoBottom()
+        return m, waitFor(m.stream) // keep listening
+    case agentDoneMsg:
+        m.log.WriteString("\n")
+        m.state = stateIdle
+        return m, nil
+    case spinner.TickMsg:
+        if m.state != stateWorking {
+            return m, nil // stop the spinner loop
+        }
+        var cmd tea.Cmd
+        m.spin, cmd = m.spin.Update(msg)
+        return m, cmd
+    }
+    var cmd tea.Cmd
+    m.input, cmd = m.input.Update(msg)
+    cmds = append(cmds, cmd)
+    m.output, cmd = m.output.Update(msg)
+    cmds = append(cmds, cmd)
+    return m, tea.Batch(cmds...)
 }
 
 func (m model) View() tea.View {
-	status := m.state.String()
-	if m.state == stateWorking {
-		status = m.spin.View() + " " + status
-	}
-	ui := lipgloss.JoinVertical(lipgloss.Left,
-		paneStyle.Render(m.output.View()),
-		paneStyle.Render(m.input.View()),
-		statusStyle.Render("agent: "+status),
-		m.help.View(keys),
-	)
-	v := tea.NewView(ui)
-	v.AltScreen = true
-	v.WindowTitle = "GoATUI"
-	return v
+    status := m.state.String()
+    if m.state == stateWorking {
+        status = m.spin.View() + " " + status
+    }
+    ui := lipgloss.JoinVertical(lipgloss.Left,
+        paneStyle.Render(m.output.View()),
+        paneStyle.Render(m.input.View()),
+        statusStyle.Render("agent: "+status),
+        m.help.View(keys),
+    )
+    v := tea.NewView(ui)
+    v.AltScreen = true
+    v.WindowTitle = "GoATUI"
+    return v
 }
 
 func main() {
-	if _, err := tea.NewProgram(newModel()).Run(); err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
-		os.Exit(1)
-	}
+    if _, err := tea.NewProgram(newModel()).Run(); err != nil {
+        fmt.Fprintln(os.Stderr, "error:", err)
+        os.Exit(1)
+    }
 }
 ```
 
@@ -833,16 +833,16 @@ inside a Lip Gloss box. Key presses for the focused pane are written to its PTY.
 
 ## 8. Gotchas cheat sheet
 
-| Symptom | Cause | Fix |
-| ------- | ----- | --- |
-| `have View() string, want View() tea.View` | v1 code | `func (m model) View() tea.View { return tea.NewView(s) }` |
-| Typing does nothing | textarea not focused, or focused inside `Init` | `ta.Focus()` in the constructor; forward msgs to the textarea |
-| Component frozen (no blink/scroll) | message not forwarded | `m.x, cmd = m.x.Update(msg)` for unhandled msgs |
-| Spinner/tick runs once | `Tick` is one-shot | return the tick command again from `Update` |
-| Keys fire on release too | `tea.KeyMsg` matches press **and** release (releases arrive when keyboard enhancements are on) | match `tea.KeyPressMsg` |
-| Layout overflows by 2 columns | forgot borders/padding | subtract `style.GetFrameSize()` |
-| Box misaligned with accents/emoji | `len()` counts bytes | `lipgloss.Width(s)` |
-| UI freezes | blocking work in `Update` | move it into a `tea.Cmd` or goroutine + `p.Send` |
-| `vp.Width = 80` doesn't compile | v2 uses setters | `vp.SetWidth(80)`, `vp.Width()` |
-| Panic: `illegal use of non-zero Builder copied by value` | `strings.Builder` (or a mutex) stored by value in a model that gets copied | store a pointer: `log *strings.Builder` |
-| No alt screen | v2 removed `tea.WithAltScreen()` | `v.AltScreen = true` in `View` |
+| Symptom                                                  | Cause                                                                                          | Fix                                                           |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `have View() string, want View() tea.View`               | v1 code                                                                                        | `func (m model) View() tea.View { return tea.NewView(s) }`    |
+| Typing does nothing                                      | textarea not focused, or focused inside `Init`                                                 | `ta.Focus()` in the constructor; forward msgs to the textarea |
+| Component frozen (no blink/scroll)                       | message not forwarded                                                                          | `m.x, cmd = m.x.Update(msg)` for unhandled msgs               |
+| Spinner/tick runs once                                   | `Tick` is one-shot                                                                             | return the tick command again from `Update`                   |
+| Keys fire on release too                                 | `tea.KeyMsg` matches press **and** release (releases arrive when keyboard enhancements are on) | match `tea.KeyPressMsg`                                       |
+| Layout overflows by 2 columns                            | forgot borders/padding                                                                         | subtract `style.GetFrameSize()`                               |
+| Box misaligned with accents/emoji                        | `len()` counts bytes                                                                           | `lipgloss.Width(s)`                                           |
+| UI freezes                                               | blocking work in `Update`                                                                      | move it into a `tea.Cmd` or goroutine + `p.Send`              |
+| `vp.Width = 80` doesn't compile                          | v2 uses setters                                                                                | `vp.SetWidth(80)`, `vp.Width()`                               |
+| Panic: `illegal use of non-zero Builder copied by value` | `strings.Builder` (or a mutex) stored by value in a model that gets copied                     | store a pointer: `log *strings.Builder`                       |
+| No alt screen                                            | v2 removed `tea.WithAltScreen()`                                                               | `v.AltScreen = true` in `View`                                |
