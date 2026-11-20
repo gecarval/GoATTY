@@ -1,6 +1,6 @@
 # GoaTTY
 
-A terminal workspace for running and managing coding agents, written in Go with [Bubble Tea v2](https://github.com/charmbracelet/bubbletea).
+A terminal emulator for running and managing coding agents, written in Go. Its own screens are built with [Bubble Tea v2](https://github.com/charmbracelet/bubbletea).
 
 > 🚧 Early stage: right now it only shows an "under construction" page.
 

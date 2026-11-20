@@ -5,9 +5,11 @@ for GoaTTY, a terminal workspace that runs and manages coding agents. It covers
 only the functions, types and components this project needs, each with what the
 API does and a GoaTTY use case.
 
-This guide is the **client** side. Terminals (PTY, emulator), the MCP server,
-the socket, config and skill files, Hyprland and notifications are in
-[SERVER_API_GUIDE.md](SERVER_API_GUIDE.md).
+GoaTTY is its own terminal emulator; this guide covers **GoaTTY's own
+screens** (session picker, skill picker, skills viewer, prompts, status line),
+which are Bubble Tea programs drawn inside GoaTTY windows (VISION §3.1).
+Terminals (PTY, emulator), the MCP server, the socket, config and skill files,
+Hyprland and notifications are in [SERVER_API_GUIDE.md](SERVER_API_GUIDE.md).
 
 Versions documented (read from the source with `go doc`, Nov 2026):
 

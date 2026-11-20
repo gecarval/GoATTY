@@ -163,11 +163,11 @@ Keep reads of the screen under the same mutex as `Write`.
 | API | Returns | GoaTTY use |
 | --- | ------- | ---------- |
 | `term.String()` | the screen as plain text (trailing spaces trimmed) | tests, transcripts |
-| `term.Render()` | the screen with styles as escape sequences | the client view (put it in `tea.NewView`) |
+| `term.Render()` | the screen with styles as escape sequences | a text-mode client, debugging (the window draws cells instead) |
 | `term.TailText(n)` | the last `n` rows **of the screen** that have text, blank rows skipped | MCP `read_pane`, screen-based state detection |
 | `term.CellAt(x, y)` | one cell (`.Content`, style) | fine-grained checks |
-| `term.CursorPosition()` | cursor column/row | `tea.View.Cursor = tea.NewCursor(x, y)` |
-| `term.IsCursorHidden()` | is the cursor hidden | `v.Cursor = nil` when hidden |
+| `term.CursorPosition()` | cursor column/row | where the window draws the cursor |
+| `term.IsCursorHidden()` | is the cursor hidden | don't draw it |
 | `term.IsAltScreen()` | is a full-screen app (vim, htop, claude) running | alt-screen rows don't enter scrollback |
 | `term.ScrollbackLen()` | lines in scrollback | scroll position |
 | `term.ScrollbackText(from, end, fn)` | scrollback lines as text, via a callback | `read_pane` with history, cold-resume text |
@@ -287,7 +287,7 @@ D(line=3 exit=0  text="")         ← ExitCode
 | `.Markers() []vt.SemanticMarker` | all markers: `Type` (`'A'`…`'D'`), `AbsLine`, `Col`, `ExitCode` (`-1` unknown), `CapturedText` |
 | `.Last(vt.MarkerPromptStart)` | the latest marker of a type |
 
-A transcript entry (VISION §3.6) is: `<prompt>` = `CapturedText` of `C`;
+A transcript entry (VISION §3.7) is: `<prompt>` = `CapturedText` of `C`;
 `<result>` = the text from the `C` line to the `D` line (scrollback + screen);
 `exit` = `D.ExitCode`. GoaTTY must make its shells **print** the marks (task
 6.2): inject a small zsh/bash snippet that emits `\e]133;A\a` in the prompt,
@@ -755,14 +755,14 @@ err = json.Unmarshal(out, &clients)
 
 **Find the orchestrator's workspace** (task 3.7): match by **title**
 (`goatty: <session>`, which the client sets through `tea.View.WindowTitle`), or
-by **PID**: Hyprland reports the terminal emulator's PID (kitty), which is the
-**parent** of the GoaTTY client, so compare with the client's `os.Getppid()`.
+by **PID**: GoaTTY is the terminal, so Hyprland reports the GoaTTY window
+process itself; compare with that window's `os.Getpid()`.
 
 **Open a window there, without stealing focus** ⚠️ *(not run here, since it
 opens a window; verify in task 3.7)*:
 
 ```go
-rule := fmt.Sprintf("[workspace %d silent] kitty -e goatty attach %s --sub %s", wsID, session, sub)
+rule := fmt.Sprintf("[workspace %d silent] goatty attach %s --sub %s", wsID, session, sub)
 exec.Command("hyprctl", "dispatch", "exec", rule).Run()
 ```
 
