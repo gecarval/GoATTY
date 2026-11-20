@@ -119,6 +119,19 @@ $ goatui
 > attached sessions; the manual picker shows them (marked `● attached`) in
 > case you *want* to mirror.
 
+**Worked example** (one existing session, `S1`, with no window open):
+
+| Step | Action                       | Auto mode (`goatui --auto`)                       | Manual mode (`goatui`)                                   |
+| ---- | ---------------------------- | ------------------------------------------------- | -------------------------------------------------------- |
+| 1    | Open terminal **A**          | A resumes `S1` (last touched, unattached)         | Picker: `S1`, `+ new session` → pick `S1`; A shows `S1`   |
+| 2    | Open terminal **B**          | `S1` is attached to A → B **creates `S2`**        | Picker: `S1 ● attached`, `+ new session`                 |
+| 2a   | (manual) pick `S1`           | n/a                                               | A and B are **linked**: both show `S1`, typing in either reaches the same shell |
+| 2b   | (manual) pick `+ new session`| n/a                                               | B gets a new `S2`, independent of A                      |
+| 3    | Close A, then open **C**     | `S1` is unattached again and was touched last → C resumes `S1` | Picker lists `S1` and `S2` (`S2` marked attached if B is still open) |
+
+Rule of thumb: **auto mode never links two windows to one session; manual
+mode lets you choose to link or to create a new session.**
+
 **CLI shape:**
 
 ```
