@@ -34,6 +34,7 @@ go run .
 .
 ├── main.go         # program entry point
 ├── simplepage.go   # under-construction page (tea.Model)
+├── CONTRIBUTING.md # how to contribute
 └── docs/
     └── LEARNING.md # Bubble Tea, Bubbles and Lip Gloss resources
 ```
@@ -41,3 +42,7 @@ go run .
 ## Docs
 
 - [Learning resources](docs/LEARNING.md)
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, commit format and the pre-PR checklist.
