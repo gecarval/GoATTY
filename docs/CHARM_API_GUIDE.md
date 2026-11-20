@@ -1,9 +1,13 @@
 # GoATUI: the Charm API you'll actually use
 
-A focused guide to **Bubble Tea**, **Bubbles** and **Lip Gloss** for GoATUI, a
-terminal workspace that runs and manages coding agents. It covers only the
-functions, types and components this project needs, each with what the API does
-and a GoATUI use case.
+A focused guide to **Bubble Tea**, **Bubbles**, **Lip Gloss** and **Glamour**
+for GoATUI, a terminal workspace that runs and manages coding agents. It covers
+only the functions, types and components this project needs, each with what the
+API does and a GoATUI use case.
+
+This guide is the **client** side. Terminals (PTY, emulator), the MCP server,
+the socket, config and skill files, Hyprland and notifications are in
+[SERVER_API_GUIDE.md](SERVER_API_GUIDE.md).
 
 Versions documented (read from the source with `go doc`, Nov 2026):
 
@@ -12,6 +16,7 @@ Versions documented (read from the source with `go doc`, Nov 2026):
 | Bubble Tea | `charm.land/bubbletea/v2` | v2.1.2  |
 | Bubbles    | `charm.land/bubbles/v2`   | v2.2.1  |
 | Lip Gloss  | `charm.land/lipgloss/v2`  | v2.1.1  |
+| Glamour    | `charm.land/glamour/v2`   | v2.0.1  |
 
 Sources: [Bubble Tea](https://github.com/charmbracelet/bubbletea),
 [Bubbles](https://github.com/charmbracelet/bubbles) (and its `UPGRADE_GUIDE_V2.md`),
@@ -28,16 +33,18 @@ locally with `go doc charm.land/bubbletea/v2.Model` (add `-all` or `-src` for mo
 - **Bubble Tea:** `Model`, `Msg`, `Cmd`, `Program`, `View`, `KeyPressMsg`,
   `WindowSizeMsg`, `PasteMsg`, `BackgroundColorMsg`, `MouseClickMsg`, `Quit`,
   `Batch`, `Sequence`, `Tick`, `RequestBackgroundColor`, `Program.Send`
-- **Bubbles:** `textarea` (prompt input), `viewport` (scrolling agent output),
-  `key` + `help` (keybindings and the help bar), `spinner` ("working" indicator)
+- **Bubbles:** `textarea` (prompt input), `viewport` (scrolling output and
+  the skills viewer), `key` + `help` (keybindings and the help bar), `spinner`
+  ("working" indicator), `list` (the session picker and the skill picker)
 - **Lip Gloss:** `NewStyle`, `Color`, borders, padding, `Width`/`Height`,
   `Render`, `GetFrameSize`, `JoinHorizontal`/`JoinVertical`, `Place`,
   `lipgloss.Width`, `LightDark`
+- **Glamour:** `NewTermRenderer`, `WithStandardStyle`, `WithWordWrap`,
+  `Render` (skills viewer)
 
-**Skip for now:** `list`, `table`, `tree`, `filepicker`, `paginator`,
-`progress`, `timer`, `stopwatch`, `textinput` (`textarea` covers prompts),
-Lip Gloss `Canvas`/`Compositor`/`Layer`, clipboard and terminal-query extras.
-Come back to `list` if you build an agent picker.
+**Skip for now:** `table`, `tree`, `filepicker`, `paginator`, `progress`,
+`timer`, `stopwatch`, `textinput` (`textarea` covers prompts), Lip Gloss
+`Canvas`/`Compositor`/`Layer`, clipboard and terminal-query extras.
 
 ---
 
@@ -300,7 +307,7 @@ return m, tea.Batch(cmds...)
 
 ---
 
-## 3. Bubbles (only the five GoATUI uses)
+## 3. Bubbles (only the six GoATUI uses)
 
 All v2 components: `New()` constructor, `Update(msg) (Model, tea.Cmd)`,
 `View() string`. Sizes use **setters/getters** (`SetWidth(w)` / `Width()`), not
@@ -447,6 +454,100 @@ case spinner.TickMsg:
 
 With several agent panes, give each its own spinner. `TickMsg` carries an ID, and
 each spinner ignores ticks that aren't its own.
+
+### 3.6 `list`: the session picker and the skill picker
+
+`import "charm.land/bubbles/v2/list"`
+
+A scrollable, filterable list. GoATUI uses it twice: the session picker
+(*"Which session do you want to resume?"*, VISION task 3.2) and the
+multi-select skill picker (task 7.5).
+
+| API | What it does |
+| --- | ------------ |
+| `list.Item` interface: `FilterValue() string` | what typing `/` filters on |
+| `list.DefaultItem`: `Item` + `Title()` + `Description()` | the two lines the default delegate draws |
+| `list.New(items, list.NewDefaultDelegate(), w, h)` | create |
+| `l.Title = "…"` | the header line |
+| `l.SelectedItem() Item` / `l.Index() int` | the highlighted row |
+| `l.Items()` / `l.SetItems(items) tea.Cmd` | read / replace all rows |
+| `l.SetItem(i, item) tea.Cmd` | replace one row (toggle a checkbox) |
+| `l.SetSize(w, h)` | size (call on every resize) |
+| `l.SettingFilter() bool` | the user is typing in the filter box |
+| `l.SetFilteringEnabled`, `SetShowHelp`, `SetShowStatusBar`, `SetShowTitle` | trim the chrome (compact mode) |
+| `l.Styles = list.DefaultStyles(isDark)` | light/dark styles |
+
+**Two rules:** forward unhandled messages to `l.Update`, and **don't
+intercept keys while `l.SettingFilter()` is true**, or the user can't type a
+filter containing `j`, `k` or a space.
+
+✅ The multi-select skill picker. Driven headlessly with the keys
+<kbd>j</kbd> <kbd>space</kbd> <kbd>enter</kbd> (`tea.WithInput`), it returned
+`[bubbletea lipgloss-layout]`:
+
+```go
+type skillItem struct {
+    name, desc string
+    checked    bool
+}
+
+func (i skillItem) Title() string {
+    if i.checked {
+        return "[x] " + i.name
+    }
+    return "[ ] " + i.name
+}
+func (i skillItem) Description() string { return i.desc }
+func (i skillItem) FilterValue() string { return i.name }
+
+type skillPicker struct {
+    list     list.Model
+    selected []string
+}
+
+func newSkillPicker(subtag string, items []list.Item) skillPicker {
+    l := list.New(items, list.NewDefaultDelegate(), 60, 14)
+    l.Title = "Which skills should this agent load? (" + subtag + ")"
+    return skillPicker{list: l}
+}
+
+func (m skillPicker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+    switch msg := msg.(type) {
+    case tea.WindowSizeMsg:
+        m.list.SetSize(msg.Width, msg.Height)
+    case tea.KeyPressMsg:
+        if m.list.SettingFilter() {
+            break // typing a filter: the list gets every key
+        }
+        switch msg.String() {
+        case "space": // in v2 the space bar is "space", not " "
+            if it, ok := m.list.SelectedItem().(skillItem); ok {
+                it.checked = !it.checked
+                return m, m.list.SetItem(m.list.Index(), it)
+            }
+        case "enter":
+            for _, li := range m.list.Items() {
+                if it := li.(skillItem); it.checked {
+                    m.selected = append(m.selected, it.name)
+                }
+            }
+            return m, tea.Quit
+        }
+    }
+    var cmd tea.Cmd
+    m.list, cmd = m.list.Update(msg)
+    return m, cmd
+}
+```
+
+**The session picker** uses the same pieces: one item per session, with the
+tree drawn into `Title()` (`★ api-work`, `  ├ ◆ ui-builder`) and a
+`selectable bool` field; on `enter`, ignore rows that aren't selectable (the
+specialists come with their orchestrator).
+
+> Testing tip: `tea.NewProgram(m, tea.WithInput(strings.NewReader("j \r")),
+> tea.WithOutput(io.Discard), tea.WithWindowSize(80, 20))`, then inspect the
+> model `Run()` returns. That's how the picker above was checked.
 
 ---
 
@@ -810,24 +911,50 @@ yet), then paste it into `main.go`.
 
 ---
 
-## 7. Beyond Charm: real agent panes
+## 7. Glamour: rendering skills (Markdown)
 
-The Charm libraries draw the UI. They **don't** run programs in a terminal. To
-host a real agent CLI (Claude Code, aider…) inside a pane, you need:
+`import "charm.land/glamour/v2"`
 
-- **a pseudo-terminal**: [`github.com/creack/pty`](https://github.com/creack/pty)
-  (v1.1.24) starts the process with a PTY and gives you its output stream;
-- **a terminal emulator** that turns that output (escape codes, cursor moves)
-  into a screen grid you can render in a viewport:
-  [`github.com/charmbracelet/x/vt`](https://github.com/charmbracelet/x) (v0.1.0)
-  is Charm's experimental one.
+The skills viewer shows `SKILL.md` and `SPECIALIST.md` files as styled
+Markdown inside a `viewport`.
 
-*Both module versions were checked to exist. Their APIs are not covered here
-yet: study them when you build the pane system.*
+| API | What it does |
+| --- | ------------ |
+| `glamour.NewTermRenderer(opts...) (*TermRenderer, error)` | a renderer |
+| `glamour.WithStandardStyle("dark")` | built-in style: `dark`, `light`, `notty`, `ascii`, `dracula`, `tokyo-night`, `pink` |
+| `glamour.WithWordWrap(width)` | wrap at the viewport's width |
+| `r.Render(markdown) (string, error)` | the styled text |
 
-The flow per pane: PTY output → `vt` emulator → a goroutine sends
-`paneUpdatedMsg{pane: i}` with `p.Send` → `View` renders that pane's screen
-inside a Lip Gloss box. Key presses for the focused pane are written to its PTY.
+✅ Rendered a heading and bold text at width 60:
+
+```go
+func renderSkill(md string, width int, dark bool) tea.Cmd {
+    return func() tea.Msg { // rendering is slow-ish: do it in a Cmd, not in View
+        style := "light"
+        if dark {
+            style = "dark"
+        }
+        r, err := glamour.NewTermRenderer(glamour.WithStandardStyle(style), glamour.WithWordWrap(width))
+        if err != nil {
+            return skillRenderedMsg{err: err}
+        }
+        out, err := r.Render(md)
+        return skillRenderedMsg{text: out, err: err}
+    }
+}
+
+// in Update:
+case skillRenderedMsg:
+    m.viewer.SetContent(msg.text) // a viewport.Model
+```
+
+- Pass only the Markdown **body** (strip the YAML frontmatter first; the
+  splitter is in SERVER_API_GUIDE §7).
+- Re-render on `tea.WindowSizeMsg` (the wrap width changed) and on
+  `tea.BackgroundColorMsg` (dark/light); cache the result per width.
+
+The terminal side (PTY, emulator, keys, OSC 133, snapshots) is in
+[SERVER_API_GUIDE.md](SERVER_API_GUIDE.md).
 
 ---
 
@@ -845,4 +972,6 @@ inside a Lip Gloss box. Key presses for the focused pane are written to its PTY.
 | UI freezes                                               | blocking work in `Update`                                                                      | move it into a `tea.Cmd` or goroutine + `p.Send`              |
 | `vp.Width = 80` doesn't compile                          | v2 uses setters                                                                                | `vp.SetWidth(80)`, `vp.Width()`                               |
 | Panic: `illegal use of non-zero Builder copied by value` | `strings.Builder` (or a mutex) stored by value in a model that gets copied                     | store a pointer: `log *strings.Builder`                       |
+| Can't type `j`/space in the list filter | intercepting keys while filtering | skip your key handling when `l.SettingFilter()` |
+| Space bar does nothing | matched `" "` | in v2 the key string is `"space"` |
 | No alt screen                                            | v2 removed `tea.WithAltScreen()`                                                               | `v.AltScreen = true` in `View`                                |
