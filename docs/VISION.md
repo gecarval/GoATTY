@@ -2,7 +2,9 @@
 
 > One Go binary: a **session server** that keeps terminals and coding agents
 > alive, and a **compact client** that attaches to them, built to live inside
-> a Hyprland tile rather than to replace one.
+> a Hyprland tile rather than to replace one. One **orchestrator** agent
+> delegates work to **specialist** agents, each with its own skills, and every
+> terminal keeps a searchable transcript.
 
 Status: pre-alpha (`v0.0`). Last updated: 2026-11-20.
 
@@ -10,17 +12,19 @@ Status: pre-alpha (`v0.0`). Last updated: 2026-11-20.
 
 ## 1. What GoATUI is
 
-GoATUI is a terminal workspace for running and managing coding agents
-(Claude Code, Codex, aider…). It has three jobs:
+GoATUI is a terminal workspace for running and managing coding agents (Claude
+Code, Codex, AGY, Pi, OpenCode). It has four jobs:
 
 1. **Keep sessions alive.** A background server owns the shells and agents, so
    closing a window never kills an agent mid-task.
 2. **Resume anywhere.** Opening a terminal asks the server what's running and
    lets you pick up any session, the way `claude --resume` picks up a
    conversation.
-3. **Orchestrate specialists.** An orchestrator agent delegates tasks to
-   specialist agents, each in its own session with its own skills, through an
-   MCP server (open sessions, send text, read output, report results).
+3. **Orchestrate specialists.** One orchestrator agent delegates tasks to
+   specialist agents, each in its own sub-session with its own skills.
+4. **Remember everything.** Every session writes a transcript of
+   `<prompt>`/`<result>` entries, so agents can catch up on what happened and
+   sessions can come back after a reboot.
 
 ### What makes it different
 
@@ -34,15 +38,46 @@ tiles windows, and does it better. GoATUI flips this around:
 | Split with a prefix key            | Split with Hyprland (`SUPER+Enter`, dwindle/master) |
 | Chrome: tab bar, sidebar, borders  | **Compact**: content plus one status line           |
 | Detach is an advanced feature      | Detach is the default: closing a window detaches    |
-
-Built-in splits and tabs still exist (for a plain TTY, SSH, or other desktops),
-but they are optional, not the core.
+| Panes for everything               | Panes only for **interactive input** (passwords)    |
 
 ---
 
-## 2. The four pillars
+## 2. Concepts
 
-### 2.1 Compact and Hyprland-native
+```
+goatui server
+├── ★ session "api-work"              orchestrator · agent: claude   (Hyprland WS 1)
+│   ├── ◆ sub-session "ui-builder"     specialist · agent: codex      (own window, WS 1)
+│   │   └── ▫ pane: sudo pacman -S go  helper input pane
+│   └── ◆ sub-session "go-tester"      specialist · agent: claude     (own window, WS 1)
+├── session "notes"                    plain · nvim
+└── session "infra"                    plain · zsh
+```
+
+| Term            | Meaning |
+| --------------- | ------- |
+| **Server**      | The `goatui server` daemon. Owns every terminal, agent, transcript and the MCP server. One per user. |
+| **Session**     | A top-level unit you can attach to. It **starts as a terminal** (`$SHELL`), not an agent, and holds **at most one agent**. Two kinds: the **orchestrator session** (its agent is the orchestrator, and it owns sub-sessions) and **plain sessions** (nvim, tmux, a shell, or an agent that isn't orchestrating). |
+| **Sub-session** | A specialist's terminal, a child of the orchestrator session. Runs exactly one specialist agent. **Not attachable on its own**: it opens, resumes and closes with its parent. In Hyprland mode it gets its own window. |
+| **Pane**        | A helper terminal inside a session or sub-session, **only for interactive input**: `sudo` passwords, SSH passwords, y/n prompts. Panes never host agents. |
+| **Agent**       | A coding agent process: Claude Code, Codex, AGY, Pi or OpenCode. |
+| **Orchestrator**| The single agent allowed to spawn specialists. Zero or one per server. |
+| **Specialist**  | An agent in a sub-session, started from a specialist profile, with skills from one category. Cannot spawn agents. |
+| **Skill**       | A `SKILL.md` folder in Claude Code format, with a `category`. |
+| **Transcript**  | The `<prompt>`/`<result>` log each session and sub-session writes. |
+
+**Rules:**
+
+- Sessions open terminals, not agents: `goatui new` gives you a shell, and you
+  (or the orchestrator) start an agent in it.
+- One agent per session or sub-session.
+- One orchestrator per server.
+
+---
+
+## 3. The pillars
+
+### 3.1 Compact and Hyprland-native
 
 **Goal:** a GoATUI window should feel like a plain terminal that happens to
 never lose its state.
@@ -50,22 +85,29 @@ never lose its state.
 - **Compact mode is the default:** no borders, no tab bar, no sidebar. The
   session fills the window, plus **one status line** (session name, agent
   state, attached clients). Toggle extra UI with a key.
-- **One client per window, one session per client.** Hyprland tiles the
-  windows; GoATUI never splits inside one unless asked.
-- **Window title = session name** (`tea.View.WindowTitle`, e.g.
-  `goatui: api-refactor`), so Hyprland window rules and `hyprctl clients` can
-  identify sessions.
-- **Hyprland keybinds** (documented, not required):
+- **One client per window, one session (or sub-session) per window.**
+  Hyprland tiles the windows; GoATUI only splits a window for a helper pane.
+- **Window titles** name what's inside, so Hyprland window rules and
+  `hyprctl clients` can identify it: `goatui: api-work` and
+  `goatui: api-work › go-tester`.
+- **Sub-sessions open on the orchestrator's workspace, not the focused one.**
+  If you're watching a video on workspace 2 while the orchestrator works on
+  workspace 1, a new specialist window opens on **workspace 1**, silently (no
+  focus change). GoATUI finds the orchestrator window's workspace through
+  Hyprland IPC (`hyprctl clients -j`, matched by PID or title) and launches with
+  an exec rule:
+  ```sh
+  hyprctl dispatch exec "[workspace 1 silent] kitty -e goatui attach api-work --sub go-tester"
+  ```
+- **Hyprland keybinds** (documented, not required; hyprlang syntax, adapt for
+  a Lua config):
   ```ini
   bind = SUPER, Return,       exec, kitty -e goatui --auto   # resume last session
   bind = SUPER SHIFT, Return, exec, kitty -e goatui          # pick a session
   bind = SUPER ALT, Return,   exec, kitty -e goatui new      # always a new session
   ```
-- **Optional Hyprland IPC (later):** read `$HYPRLAND_INSTANCE_SIGNATURE` and the
-  Hyprland socket to restore *which workspace* each session lived on, so a
-  session can reopen on its workspace after a reboot.
 
-### 2.2 Terminal session resume
+### 3.2 Terminal session resume
 
 **Goal:** `claude --resume`, but for terminals.
 
@@ -73,19 +115,49 @@ What "resume" means, in two levels:
 
 | Level                          | When                                          | What comes back                                     |
 | ------------------------------ | --------------------------------------------- | --------------------------------------------------- |
-| **Live resume** (v0.3)         | server still running (window closed, crash of the client, Hyprland restart) | everything: the same processes, screen, scrollback and agent mid-task |
-| **Cold resume** (v0.7)         | after a reboot or server restart              | name, cwd, command, layout, saved scrollback; the shell/agent is **restarted** in the same place (and `claude --resume` / `--continue` is used for Claude Code panes) |
+| **Live resume** (v0.3)         | server still running (window closed, client crashed, Hyprland restarted) | everything: the same processes, screen, scrollback and agents mid-task |
+| **Cold resume** (v0.8)         | after a reboot or a server restart            | the session tree, names, cwd, Hyprland workspace, transcripts and **the shell's scrollback**; only agents and editors are relaunched (see the policy below) |
 
-Each session records: `id`, `name`, `cwd`, `command`, `created_at`,
-**`last_touched_at`** (last keystroke or resize from a client), agent state,
-and the number of attached clients.
+Each session records: `id`, `name`, `kind` (`orchestrator` | `plain`), `cwd`,
+`command`, `agent`, `created_at`, **`last_touched_at`**, agent state, attached
+clients, and its sub-sessions.
 
-### 2.3 Client/server architecture
+**"Last touched" means the last human activity** *(decided 2026-11-20)*.
+`last_touched_at` updates only on **keystrokes, pastes and Enter from a human**
+that reach the session. Resizes don't count (Hyprland re-tiles every window
+whenever one opens or closes), and neither do agent output or prompts sent by
+the orchestrator.
+
+**Cold resume brings back shells, not programs** *(decided 2026-11-20)*.
+GoATUI does not try to restore a program's live state. After a reboot:
+
+| What was running        | What GoATUI does                                                        |
+| ----------------------- | ----------------------------------------------------------------------- |
+| a plain shell           | starts a fresh shell in the same cwd, with the old **scrollback** above a `── resumed <date> ──` divider, so you can scroll up through every `ls` and its output, plus the session's command **history** |
+| a coding agent          | relaunches it with **the agent's own resume command** (e.g. `claude --resume <id>`), so the conversation continues; the task is not re-sent |
+| an editor (vim, nvim…)  | relaunches it with the same command line and cwd (the same files open)  |
+| anything else           | **not restarted.** The shell shows its scrollback and a note: `── "htop" was running before the reboot; not restarted ──` |
+
+Why not restart everything: the program running before the reboot may be the
+reason you rebooted (it crashed or froze the system). Agents and editors are
+safe to relaunch; for everything else you decide. The editors list is a
+setting:
+
+```toml
+[resume]
+relaunch_editors = ["nvim", "vim", "hx", "nano"]
+```
+
+**An orchestrator session resumes as a whole.** Attaching to it (manually or
+in auto mode) reopens every specialist sub-session in its own window on the
+orchestrator's workspace. Sub-sessions are never picked on their own.
+
+### 3.3 Client/server architecture
 
 **Goal:** the server owns state; clients are thin and disposable.
 
 ```
- Hyprland window 1        Hyprland window 2        Claude Code in a pane
+ Hyprland window 1        Hyprland window 2        an agent in any session
  ┌────────────────┐       ┌────────────────┐       ┌──────────────────┐
  │ goatui client  │       │ goatui client  │       │  MCP tool calls  │
  └───────┬────────┘       └───────┬────────┘       └────────┬─────────┘
@@ -93,8 +165,8 @@ and the number of attached clients.
          ▼                        ▼                         ▼
  ┌──────────────────────────────────────────────────────────────────────┐
  │ goatui server (daemon)                                                │
- │  sessions ─► panes ─► PTY + terminal emulator (scrollback, snapshot)  │
- │  MCP server · skills loader · agent state detection · persistence    │
+ │  sessions ─► sub-sessions ─► panes ─► PTY + terminal emulator         │
+ │  MCP server · skills · agent state detection · transcripts · resume  │
  └──────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -105,14 +177,24 @@ $ goatui
   ├─ connect to $XDG_RUNTIME_DIR/goatui/goatui.sock
   │    └─ not running? → start `goatui server` in the background, retry
   ├─ request: list_sessions
-  ├─ no sessions        → create one, attach
+  ├─ no sessions        → create one (a shell), attach
   ├─ --auto             → attach to the most recently touched session
   │                       that has NO client attached; none? → create one
-  └─ manual (default)   → picker: "Which session do you want to resume?"
-                            ▸ api-refactor   claude   working   2 min ago
-                              notes          zsh      idle      1 h ago
-                              + new session
+  └─ manual (default)   → picker
 ```
+
+```
+Which session do you want to resume?
+▸ ★ api-work        claude   working   2 min ago
+      ├ ◆ ui-builder   codex    idle
+      └ ◆ go-tester    claude   working
+  ● notes           nvim     idle      1 h ago    attached
+    infra           zsh      idle      3 h ago
+  + new session
+```
+
+`★` is the orchestrator session, `◆` its specialists (listed for information;
+they come with their parent) and `●` a session already open in another window.
 
 > **Why "no client attached" in auto mode:** in Hyprland you open a *second*
 > window to work on something *else*. If auto mode picked a session that's
@@ -131,47 +213,65 @@ $ goatui
 | 3    | Close A, then open **C**     | `S1` is unattached again and was touched last → C resumes `S1` | Picker lists `S1` and `S2` (`S2` marked attached if B is still open) |
 
 Rule of thumb: **auto mode never links two windows to one session; manual
-mode lets you choose to link or to create a new session.**
+mode lets you choose to link or to create a new session.** If `S1` were the
+orchestrator session, steps 1 and 3 would also reopen its specialists' windows.
 
 **CLI shape:**
 
 ```
 goatui                 # picker (manual mode)
 goatui --auto, -a      # resume last touched, unattached session
-goatui new [name]      # new session, attach
+goatui new [name]      # new session (a shell), attach
 goatui attach <name>   # attach by name or id
-goatui ls              # list sessions (for scripts and Hyprland binds)
-goatui kill <name>     # end a session
+goatui ls              # list sessions as a tree (for scripts and Hyprland binds)
+goatui log <name>      # print a transcript (--sub, --tail N, --grep PATTERN)
+goatui kill <name>     # end a session (and its sub-sessions)
 goatui server          # run the daemon in the foreground (debugging)
 ```
+
+`goatui attach <session> --sub <name>` exists only for GoATUI itself, to open
+a specialist's window; the picker never offers it.
 
 Config: `~/.config/goatui/config.toml` with `resume = "manual" | "auto"`, so
 `goatui` alone can default to auto mode.
 
-### 2.4 Orchestrator and specialists (skills per session)
+### 3.4 Orchestrator and specialists
 
 **Goal:** one **orchestrator** agent delegates work to **specialist** agents.
-Each specialist runs in its own session, with its own skills loaded from the
-start.
+Each specialist runs in its own sub-session, with its own skills loaded from
+the start.
 
 ```
- orchestrator session (S1)                          skills: orchestration
+ ★ orchestrator session "api-work"                  skills: orchestration
    │  spawn_agent(specialist="go-tester", task="add tests for pane.Resize")
-   ├──────────────► specialist session (S2)          skills: go-testing, bubbletea
-   │  spawn_agent(specialist="docs-writer", task="document the protocol")
-   └──────────────► specialist session (S3)          skills: docs-style
+   ├──────────────► ◆ sub-session "go-tester"        skills: go-testing, go-race
+   │  spawn_agent(specialist="ui-builder", task="build the session picker")
+   └──────────────► ◆ sub-session "ui-builder"       skills: bubbletea, lipgloss-layout
             ▲                    │
-            └── report_result ───┘   (or wait_for_idle + read_pane)
+            └── report_result ───┘
 ```
 
-**Only the orchestrator delegates.** Delegation is exactly one level deep:
-the orchestrator spawns specialists; a specialist calling `spawn_agent` gets an
-error (`specialists cannot spawn agents`). *(Decided 2026-11-20.)*
+**Who is the orchestrator** *(decided 2026-11-20)*. The first agent started
+in GoATUI (while there is no orchestrator) becomes the orchestrator, and its
+session becomes the orchestrator session. To change it, focus another agent's
+session and press `prefix+O`. When that agent wasn't started with the
+orchestration skills, GoATUI warns first:
 
-**Specialist profiles are Markdown, in the same format as Claude Code skills**
-*(decided 2026-11-20)*: one folder per specialist with a `SPECIALIST.md`
-(YAML frontmatter + body), and extra files allowed, mirroring
-`skills/<name>/SKILL.md`:
+```
+Make "infra · claude" the orchestrator?
+It was not started with the orchestration skills, so it may not know how to
+delegate. [y/N]
+```
+
+There is never more than one orchestrator.
+
+**Only the orchestrator delegates.** Delegation is exactly one level deep: the
+orchestrator spawns specialists, and a specialist calling `spawn_agent` gets an
+error (`specialists cannot spawn agents`).
+
+**Specialist profiles are Markdown, in the same format as Claude Code
+skills**: one folder per specialist with a `SPECIALIST.md` (YAML frontmatter +
+body), with extra files allowed, mirroring `skills/<name>/SKILL.md`:
 
 ```
 ~/.config/goatui/
@@ -189,7 +289,7 @@ error (`specialists cannot spawn agents`). *(Decided 2026-11-20.)*
 name: ui-builder
 description: Builds Bubble Tea views and Lip Gloss layouts.
 category: ui                        # the team this specialist belongs to
-agent: claude                       # which agent command to run (from config)
+agent: codex                        # claude | codex | agy | pi | opencode
 skills: [bubbletea, lipgloss-layout]  # defaults when nobody chooses
 ---
 You are the UI specialist. Keep views compact; one status line max.
@@ -200,67 +300,204 @@ Report back with report_result when done.
 its frontmatter (`ui`, `ux`, `testing`, `docs`…). A specialist can load **as
 many skills as it wants, but only from its own category**: a `ui` specialist
 can't load a `testing` skill. GoATUI enforces this on every path (orchestrator
-choice, user choice, defaults) and rejects out-of-category skills with an error
-that lists the valid ones. *(Decided 2026-11-20.)*
+choice, user choice, defaults) and rejects out-of-category skills with an
+error that lists the valid ones.
 
-**Who chooses a specialist's skills?** *(decided 2026-11-20)*
+**Who chooses a specialist's skills?**
 
-| Mode (`skills_chooser`) | Who picks                                   | Picker shown? |
-| ----------------------- | ------------------------------------------- | ------------- |
+| Mode (`skills_chooser`)    | Who picks                                   | Picker shown? |
+| -------------------------- | ------------------------------------------- | ------------- |
 | `"orchestrator"` (default) | the orchestrator passes `skills` in `spawn_agent` (it can browse them with `list_skills(category)`); if it passes none, the profile defaults apply | no |
-| `"user"`                | the human, in a multi-select picker (*"Which skills should this agent load?"*), pre-checked with the orchestrator's choice or the defaults and limited to the specialist's category | yes, before the agent starts |
+| `"user"`                   | the human, in a multi-select picker (*"Which skills should this agent load?"*), pre-checked with the orchestrator's choice or the defaults and limited to the specialist's category | yes, in the specialist's new window, before the agent starts |
 
-In `"user"` mode under Hyprland, the specialist's new window shows the picker
-first and the agent starts once you confirm.
+**Skill sources are a setting** *(decided 2026-11-20)*. You choose which skill
+folders agents may load from:
 
-**How skills reach the agent** (agent-agnostic, works for Claude Code, Codex…):
+```toml
+[skills]
+sources = ["goatui"]   # add "claude-global" and/or "claude-project" to opt in
+```
 
-- Each session stores its `skills` list. The MCP tools `list_skills` and
+| Source           | Folder                         |
+| ---------------- | ------------------------------ |
+| `goatui`         | `~/.config/goatui/skills`      |
+| `claude-global`  | `~/.claude/skills`             |
+| `claude-project` | `<project>/.claude/skills`     |
+
+Some agents load their own skill folders natively (Claude Code reads
+`~/.claude/skills` and the project's `.claude/skills` by itself). Making the
+setting hold for every agent may need a per-agent isolated config; that's a
+research task (task 7.11).
+
+**How skills reach the agent** (works for every supported agent):
+
+- Each sub-session stores its `skills` list. The MCP tools `list_skills` and
   `read_skill` are **scoped to the calling session** (identified via
   `GOATUI_SESSION`/`GOATUI_PANE_ID`), so a specialist only sees *its* skills.
 - The first prompt GoATUI sends is built from the profile: role prompt + task +
-  *"Your skills: go-testing, bubbletea. Read them with `read_skill` before
-  starting."*
-- Optional Claude-native adapter (later): start Claude Code in a per-session
-  config so the skills are also loaded natively (to be researched; don't write
-  into the project's own `.claude/skills/`, since other agents share it).
+  *"Your skills: bubbletea, lipgloss-layout. Read them with `read_skill`
+  before starting."*
 
-**Session metadata gains:** `role` (`orchestrator` | `specialist` | `plain`),
-`specialist`, `skills`, `parent` (session id), `task`. The picker shows sessions
-as a **tree**: orchestrators with their specialists nested underneath, each
-with its state.
+**After a specialist reports back, it stays open.** `report_result(summary,
+status)` marks the specialist `done` and delivers the report to the
+orchestrator, but the sub-session keeps running and can take a follow-up task
+(`send_task`). It closes only if the orchestrator calls `close_subsession`, and
+the orchestration skill discourages that (an open specialist keeps its context
+and its transcript stays live). You can always close it yourself.
 
-**Reporting back.** Specialists call `report_result(summary, status)`, which
-marks them `done` and sends a message to the parent session. This is more
-reliable than scraping the screen; `wait_for_idle` + `read_pane` remain as a
-fallback for agents that don't call it.
+**Knowing when an agent is working.** Each agent has a state: `working`,
+`idle`, `blocked` (waiting on an approval or a question), `done` or `unknown`.
+GoATUI combines three signals, most trusted first:
+
+1. **Agent integrations:** hooks installed into each agent that call
+   `goatui report-state <state>` (e.g. Claude Code hooks on prompt submit,
+   stop and notification).
+2. **Screen detection:** per-agent patterns on the plain-text bottom of the
+   screen (approval dialogs → `blocked`, spinners → `working`, an empty input
+   box → `idle`).
+3. **Foreground process** of the terminal (`TIOCGPGRP` → `/proc/<pid>/comm`),
+   to know which agent is running at all.
+
+When the signals disagree or are missing, the state is `unknown`, never a
+guessed `done`.
+
+**How the orchestrator catches up** on a specialist, in this order:
+
+1. its **report** (`report_result`), if it sent one;
+2. the **tail of its transcript** (`read_transcript`; every sub-session's
+   transcript path is returned by `spawn_agent` and listed by
+   `list_subsessions`);
+3. its **live screen** (`read_pane`), as a last resort.
+
+### 3.5 Helper panes for interactive input
+
+**Goal:** agents can run commands that need a human to type something, without
+ever seeing what was typed.
+
+Agents can't type passwords. When one needs `sudo`, an SSH password or any
+interactive prompt:
+
+1. The agent calls `open_input_pane(command, reason)`.
+2. GoATUI opens a helper pane in that agent's window, runs the command there
+   and notifies you (`notify-send`, normal urgency, hides by itself).
+3. You type the password into the pane.
+4. GoATUI waits for the command to exit, returns the **exit code and the last
+   lines of output** to the agent, and closes the pane.
+
+**What you type in a helper pane is never logged.** Transcripts record only the
+command, who asked for it and the exit code.
+
+You can also open a helper pane yourself (`prefix+p`) and close it
+(`prefix+x`).
+
+### 3.6 Transcripts
+
+**Goal:** every terminal leaves a cheap, searchable record that agents can
+read.
+
+Each session and sub-session appends to its own transcript:
+
+```
+~/.local/state/goatui/sessions/
+├── api-work/
+│   ├── session.json            # metadata (name, kind, cwd, agent, timestamps, workspace)
+│   ├── transcript.log          # <prompt>/<result> entries
+│   ├── scrollback.snap         # rendered screen + scrollback, for cold resume
+│   └── subs/
+│       └── go-tester/          # same three files per sub-session
+└── notes/
+```
+
+**Format** *(decided 2026-11-20)*: tagged entries, one per command or agent
+turn:
+
+```
+<entry n="17" ts="2026-11-20T21:52:03Z" by="user" cwd="~/Projects/GoATUI" exit="0">
+<prompt>ls -la</prompt>
+<result>
+drwxr-xr-x  4 kazekura kazekura    4096 Nov 20 21:52 .
+drwxr-xr-x  9 kazekura kazekura    4096 Nov 18 17:28 ..
+</result>
+</entry>
+```
+
+Why this format:
+
+- **Easy for agents to read:** they parse XML-style tags reliably, and the
+  orchestrator is the main reader.
+- **Cheap:** plain text, append-only, no quoting on every line (unlike JSON),
+  so tailing the last few entries costs few tokens.
+- **Searchable:** `rg -A8 '<prompt>.*go test' transcript.log`, `goatui log
+  api-work --grep 'go test'`, or the last N entries with `--tail N`.
+
+Rules: ANSI codes are stripped; a literal `</result>` inside output is written
+as `&lt;/result>`; long results keep the first and last 100 lines around a
+`<truncated lines="1234"/>` marker (the full output stays in the scrollback
+snapshot). `by` is `user`, `orchestrator` or `agent`.
+
+Where entries come from:
+
+- **Shell commands:** shell integration marks (OSC 133 "semantic prompt"
+  sequences, from zsh/bash scripts GoATUI injects into the shells it starts)
+  tell GoATUI where each prompt, command and output starts and ends, and the
+  exit code.
+- **Agent turns:** `<prompt>` is the text submitted to the agent (by you or
+  the orchestrator); `<result>` is the agent's answer once its state settles,
+  read from the rendered screen (agents are full-screen apps, so the raw byte
+  stream isn't readable text) or, where an agent keeps its own conversation
+  log, from that log.
+- **Helper panes:** only the command and exit code (§3.5).
+
+Cold resume (v0.8) uses `session.json`, `scrollback.snap` and the transcripts
+to rebuild the session tree after a reboot.
+
+### 3.7 Supported agents
+
+*(Decided 2026-11-20.)* Agent commands live in `config.toml`, so each can be
+adjusted:
+
+| Agent        | Command    | Resume command after a reboot     | State integration |
+| ------------ | ---------- | --------------------------------- | ----------------- |
+| Claude Code  | `claude`   | `claude --resume <id>` (fallback `claude --continue`) | hooks (to build) |
+| Codex        | `codex`    | to research                       | to research       |
+| AGY          | `agy`      | to research                       | to research       |
+| Pi           | `pi`       | to research                       | to research       |
+| OpenCode     | `opencode` | to research                       | to research       |
+
+```toml
+[agents.claude]
+command = "claude"
+resume  = "claude --resume {id}"   # {id} = the agent's own session id, if known
+                                   # fallback when unknown: "claude --continue"
+```
 
 ---
 
-## 3. Design rules
-
-These replace the three rules of the original 3-day roadmap, updated for the
-client/server split:
+## 4. Design rules
 
 1. **The server owns all state; clients only render and send input.** Inside
    the server, one goroutine (an event loop) changes sessions and panes; PTY
    readers, socket handlers and MCP handlers send it requests with a reply
-   channel, and never touch panes directly.
+   channel, and never touch sessions directly.
 2. **The terminal emulator sits behind our own interface** (`Write`, `Resize`,
    `Render`, `SendKey`, `Paste`, `Snapshot`), so swapping `tuios.dev/vt` for
    `charmbracelet/x/vt` is one adapter file.
-3. **Every pane gets `GOATUI_SESSION`, `GOATUI_PANE_ID` and `GOATUI_MCP_URL`**
-   in its environment, so agents know where they are and where to call.
+3. **Every terminal gets `GOATUI_SESSION`, `GOATUI_PANE_ID` and
+   `GOATUI_MCP_URL`** in its environment, so agents know where they are and
+   where to call.
 4. **The client is a Bubble Tea v2 program.** The server isn't one: it has no
-   screen. That keeps `tea.Program` out of the daemon.
+   screen.
 5. **Compact first.** Every UI element must justify its rows; the default
    view is content + one status line.
-6. **Skills are scoped per session.** An agent sees only the skills its
-   session was given; orchestrators decide, the human can always review.
+6. **Sessions start as terminals; one agent per session or sub-session; one
+   orchestrator per server.**
+7. **Skills are scoped per sub-session** and limited to the specialist's
+   category.
+8. **Secrets never reach a log.** Helper-pane input is never written anywhere.
 
 ---
 
-## 4. Tech stack
+## 5. Tech stack
 
 | Need                         | Library                                   |
 | ---------------------------- | ----------------------------------------- |
@@ -268,75 +505,79 @@ client/server split:
 | Styling, layout              | `charm.land/lipgloss/v2`                  |
 | Widgets (picker, viewport)   | `charm.land/bubbles/v2`                   |
 | Real shells                  | `github.com/creack/pty`                   |
-| Terminal emulator per pane   | `tuios.dev/vt` (fallback `github.com/charmbracelet/x/vt`) |
+| Terminal emulator            | `tuios.dev/vt` (fallback `github.com/charmbracelet/x/vt`) |
 | Client/server transport      | `net` Unix socket, newline-delimited JSON |
 | MCP server                   | `github.com/modelcontextprotocol/go-sdk/mcp` |
 | Markdown (skills viewer)     | `charm.land/glamour/v2`                   |
 | Skills hot reload            | `github.com/fsnotify/fsnotify`            |
 | Skill frontmatter            | `go.yaml.in/yaml/v3`                      |
 | Config                       | `github.com/BurntSushi/toml`              |
+| Hyprland IPC                 | `hyprctl -j` (or the Hyprland socket directly) |
 
 API notes for the Charm libraries: [CHARM_API_GUIDE.md](CHARM_API_GUIDE.md).
 
 ### Target layout
 
 ```
-cmd/goatui/main.go     # CLI: picker, --auto, new, attach, ls, kill, server
+cmd/goatui/main.go     # CLI: picker, --auto, new, attach, ls, log, kill, server
 internal/server        # daemon: event loop, sessions, socket listener
 internal/protocol      # client⇄server messages (JSON)
-internal/session       # session model, last_touched, persistence
-internal/pane          # PTY + emulator adapter
+internal/session       # sessions, sub-sessions, last_touched, persistence
+internal/pane          # PTY + emulator adapter, helper panes
 internal/client        # Bubble Tea client: compact view, picker
-internal/layout        # optional split tree (non-Hyprland mode)
+internal/transcript    # <entry>/<prompt>/<result> writer, reader, search
+internal/agents        # per-agent commands, state detection, integrations
+internal/hypr          # Hyprland IPC: find workspaces, open windows silently
 internal/mcpserver     # MCP tools and the bridge to the event loop
-internal/skills        # skills loader and hot reload
+internal/skills        # skills and specialist profiles, categories, sources
 internal/config        # config.toml
 ```
 
 ---
 
-## 5. Milestones and versions
+## 6. Milestones and versions
 
 Each version is shippable on its own and ends with a **gate**: a concrete test
 that has to pass before the next version starts.
 
-| Version | Codename      | Theme                                   | Gate                                               |
-| ------- | ------------- | --------------------------------------- | -------------------------------------------------- |
-| v0.1    | **Kid**       | one real terminal, single process       | `vim`, `htop`, `claude` run correctly in GoATUI    |
-| v0.2    | **Herd**      | server + client, detach/attach          | close the window, reopen, the same `htop` is still running |
-| v0.3    | **Homecoming**| session resume: picker + auto mode, Hyprland | `SUPER+Enter` twice gives two different sessions; closing and reopening resumes the right one |
-| v0.4    | **Pasture**   | optional splits and tabs (non-Hyprland) | a 4-pane layout by keyboard in a plain TTY         |
-| v0.5    | **Bleat**     | MCP server and agent bridge             | Claude Code in a pane opens a new session and runs a command in it |
-| v0.6    | **Shepherd**  | orchestrator + specialists, per-session skills | orchestrator spawns two specialists with different skills; both report back |
-| v0.7    | **Hibernate** | cold resume across reboots              | reboot; `goatui --auto` brings back cwd, scrollback and the Claude conversation |
-| v1.0    | **GOAT**      | polish, config, packaging               | AUR package installs and passes the full run-through twice |
+| Version | Codename       | Theme                                        | Gate                                               |
+| ------- | -------------- | -------------------------------------------- | -------------------------------------------------- |
+| v0.1    | **Kid**        | one real terminal, single process            | `vim`, `htop`, `claude` run correctly in GoATUI    |
+| v0.2    | **Herd**       | server + client, detach/attach               | close the window, reopen, the same `htop` is still running |
+| v0.3    | **Homecoming** | session resume, picker, auto mode, Hyprland  | three `SUPER+Enter` windows come back as the same three sessions |
+| v0.4    | **Bleat**      | MCP server                                   | an agent reads another session's screen and sends it a command |
+| v0.5    | **Pasture**    | helper panes for interactive input           | an agent runs `sudo`, you type the password, the agent gets exit 0, the password is logged nowhere |
+| v0.6    | **Scribe**     | transcripts and agent state detection        | `goatui log` shows correct entries; states are right during a real Claude Code turn |
+| v0.7    | **Shepherd**   | orchestrator + specialists, skills, categories | the orchestrator runs two specialists in their own windows on its workspace; both report back |
+| v0.8    | **Hibernate**  | cold resume across reboots                   | reboot; shells come back with scrollback, agents and editors relaunch, nothing else restarts |
+| v1.0    | **GOAT**       | polish, config, packaging                    | AUR package installs and passes the full run-through twice |
 
 Milestones (for GitHub): **M1 Usable terminal** = v0.1 · **M2 Never lose a
-session** = v0.2 + v0.3 · **M3 Agents drive** = v0.5 + v0.6 · **M4 Survives
-reboots** = v0.7 · **M5 Release** = v1.0.
+session** = v0.2 + v0.3 · **M3 Agents drive** = v0.4 to v0.7 · **M4 Survives
+reboots** = v0.8 · **M5 Release** = v1.0.
 
 ---
 
-## 6. Tasks
+## 7. Tasks
 
 Checkboxes are the work; each has a **done when**. Task IDs follow the
-version (`1.4` belongs to v0.1).
+version (`1.4` belongs to v0.1, `R.2` to v1.0).
 
 ### v0.0: Foundations ✅
 
 - [x] **0.1** Go module, Bubble Tea v2 + Lip Gloss v2, builds clean.
 - [x] **0.2** Under-construction page (`View() tea.View`, quit key).
-- [x] **0.3** README, CONTRIBUTING, Charm API guide, learning resources.
+- [x] **0.3** README, CONTRIBUTING, Charm API guide, learning resources, vision.
 - [ ] **0.4** Move to the target layout (`cmd/goatui`, `internal/…`).
   *Done when:* `go build ./...` and `go vet ./...` pass and `go run ./cmd/goatui` shows the page.
 
 ### v0.1 Kid: one real terminal
 
 - [ ] **1.1** Compact client skeleton: alt screen, `WindowSizeMsg`, one status
-  line, window title. *Done when:* empty full-screen app opens and quits.
+  line, window title. *Done when:* an empty full-screen app opens and quits.
 - [ ] **1.2** `pane.New(cmd, cols, rows)` spawns `$SHELL` with
   `pty.StartWithSize` and the `GOATUI_*` env vars. *Done when:* code can write
-  `ls\n` and read output.
+  `ls\n` and read the output.
 - [ ] **1.3** Emulator interface + `tuios.dev/vt` adapter; emulator replies
   (cursor position, device attributes) go back to the PTY. *Done when:* a test
   feeds `printf` output and reads the right cells.
@@ -345,11 +586,11 @@ version (`1.4` belongs to v0.1).
 - [ ] **1.5** Render the emulator screen; place the real cursor via
   `tea.View.Cursor`. *Done when:* prompt and colours look right.
 - [ ] **1.6** Forward keys and bracketed paste; a prefix key (`ctrl+a`) is
-  reserved for GoATUI. *Done when:* arrows, `ctrl+c`, `tab`, paste work in bash.
+  reserved for GoATUI. *Done when:* arrows, `ctrl+c`, `tab` and paste work in bash.
 - [ ] **1.7** Resize PTY and emulator together. *Done when:* `tput cols`
   matches after resizing the Hyprland window.
-- [ ] **1.8** Pane exit closes the app cleanly. *Done when:* `exit` quits with
-  no orphan processes.
+- [ ] **1.8** Shell exit ends the session cleanly. *Done when:* `exit` quits
+  with no orphan processes.
 - [ ] **1.9** 🚦 **Gate:** `vim`, `htop`, `less`, `claude`, `codex` all render
   and accept input. If Claude Code's input line is wrong, switch to the x/vt
   adapter before going further.
@@ -362,205 +603,266 @@ version (`1.4` belongs to v0.1).
 - [ ] **2.2** `goatui server`: Unix socket at `$XDG_RUNTIME_DIR/goatui/goatui.sock`
   (mode `0600`), single event loop owning sessions. *Done when:* `goatui server`
   runs and accepts connections.
-- [ ] **2.3** Move panes from the client into the server; the server sends
-  frames (full snapshot on attach, then diffs or throttled full frames).
-  *Done when:* the client renders a pane it doesn't own.
-- [ ] **2.4** Client auto-starts the server if the socket is missing
-  (double-fork / `setsid`, logs to `$XDG_STATE_HOME/goatui/server.log`).
-  *Done when:* first `goatui` on a fresh boot just works.
-- [ ] **2.5** Detach on window close (SIGHUP to the client ≠ SIGHUP to panes).
-  *Done when:* closing the Hyprland window leaves `htop` running in `goatui ls`.
+- [ ] **2.3** Move terminals from the client into the server; the server sends
+  frames (full snapshot on attach, then throttled full frames or diffs).
+  *Done when:* the client renders a terminal it doesn't own.
+- [ ] **2.4** The client starts the server if the socket is missing (`setsid`,
+  logs to `$XDG_STATE_HOME/goatui/server.log`). *Done when:* the first
+  `goatui` after a fresh boot just works.
+- [ ] **2.5** Detach on window close (SIGHUP to the client ≠ SIGHUP to the
+  shell). *Done when:* closing the Hyprland window leaves `htop` running in `goatui ls`.
 - [ ] **2.6** Multiple clients per session: input from any, resize policy =
   smallest attached client. *Done when:* two windows mirror one session.
 - [ ] **2.7** 🚦 **Gate:** run `htop`, close the window, reopen with
-  `goatui attach <name>`, same process (same PID), screen restored.
+  `goatui attach <name>`: same process (same PID), screen restored.
 
 ### v0.3 Homecoming: session resume and Hyprland
 
 - [ ] **3.1** Session metadata: `name` (auto: cwd basename + command, e.g.
-  `api·claude`), `created_at`, `last_touched_at` (updated on input/resize),
-  `attached_clients`. *Done when:* `goatui ls` prints them, sorted by last touched.
-- [ ] **3.2** Session picker (Bubbles `list`): name, command, agent state,
-  relative time, `● attached` marker, `+ new session`, filter by typing,
-  `ctrl+x` to kill. Prompt: *"Which session do you want to resume?"*
-  *Done when:* picking attaches; Enter on `+ new` creates one.
-- [ ] **3.3** `--auto` mode: most recently touched **unattached** session, else
-  create new. *Done when:* `goatui -a` twice in two windows gives two sessions.
+  `api·claude`), `kind`, `created_at`, `last_touched_at`, `attached_clients`.
+  `last_touched_at` counts only human keystrokes, pastes and Enter.
+  *Done when:* `goatui ls` sorts by last touched, and re-tiling Hyprland
+  changes no `last_touched_at`.
+- [ ] **3.2** Session picker (Bubbles `list`): tree with `★` orchestrator and
+  nested `◆` specialists (not selectable on their own), `● attached` marker,
+  relative time, `+ new session`, filter by typing, `ctrl+x` to kill. Prompt:
+  *"Which session do you want to resume?"* *Done when:* picking attaches;
+  Enter on `+ new` creates a session.
+- [ ] **3.3** `--auto` mode: most recently touched **unattached** session,
+  else create a new one. *Done when:* `goatui -a` in two windows gives two sessions.
 - [ ] **3.4** CLI: `new`, `attach`, `ls`, `kill`; `config.toml` `resume = "auto"`.
   *Done when:* each command works from a script.
-- [ ] **3.5** Compact mode polish: status line shows session · state · clients ·
-  prefix hint; `prefix+?` toggles help; `prefix+s` opens the picker to
-  **switch** session inside the same window. *Done when:* switching keeps both
-  sessions running.
-- [ ] **3.6** Window title `goatui: <session>`; document Hyprland binds and a
-  window rule example in the README. *Done when:* `hyprctl clients` shows the
-  session name.
-- [ ] **3.7** 🚦 **Gate:** with `SUPER+Enter` bound to `goatui --auto`: open
+- [ ] **3.5** Compact status line: session · agent state · clients · prefix
+  hint; `prefix+?` toggles help; `prefix+s` opens the picker to **switch**
+  session in the same window. *Done when:* switching keeps both sessions running.
+- [ ] **3.6** Window titles (`goatui: <session>`, `goatui: <session> › <sub>`);
+  document Hyprland binds and a window rule example in the README.
+  *Done when:* `hyprctl clients` shows the names.
+- [ ] **3.7** `internal/hypr`: find a window's workspace (`hyprctl clients -j`,
+  by PID or title) and open a window on a given workspace without focusing it
+  (`[workspace N silent]`). *Done when:* from a script, a window opens on
+  workspace 1 while you stay on workspace 2.
+- [ ] **3.8** 🚦 **Gate:** with `SUPER+Enter` bound to `goatui --auto`: open
   three windows (three sessions), close all, press `SUPER+Enter` three times,
   get the same three sessions back, most recent first.
 
-### v0.4 Pasture: optional splits and tabs
+### v0.4 Bleat: MCP server
 
-For a plain TTY, SSH, or desktops without tiling. Off in Hyprland mode by default.
-
-- [ ] **4.1** Split tree (`internal/layout`): `Split`, `Close`, `Rects`, unit-tested
-  for 1, 2 and 4 panes.
-- [ ] **4.2** Keybinds: `prefix+|`, `prefix+-`, `prefix+x`, `prefix+h/j/k/l`, mouse focus.
-- [ ] **4.3** Tabs per session: new, next/prev, jump 1–9, rename.
-- [ ] **4.4** "Full" UI mode: tab bar + pane borders + sidebar, toggled by
-  `prefix+m` or `ui = "full"` in config.
-- [ ] **4.5** 🚦 **Gate:** build a 4-pane, 2-tab layout by keyboard in a TTY,
-  detach, reattach, layout intact.
-
-### v0.5 Bleat: MCP server
-
-- [ ] **5.1** MCP server in the **daemon** (`127.0.0.1:7777`, port from config),
+- [ ] **4.1** MCP server in the daemon (`127.0.0.1:7777`, port from config),
   Streamable HTTP. *Done when:* MCP Inspector connects.
-- [ ] **5.2** Bridge: handlers send `{action, args, reply chan}` to the event
-  loop; `select` on reply / `ctx.Done()` / 5 s timeout.
-- [ ] **5.3** Caller identity from a `caller_pane` argument (filled from `$GOATUI_PANE_ID`).
-- [ ] **5.4** Tools: `list_sessions`, `new_session`, `list_panes`, `split_pane`,
-  `close_pane`, `focus_pane`.
-- [ ] **5.5** `send_text` with bracketed paste and optional submit.
-- [ ] **5.6** `read_pane`: last N lines + scrollback, ANSI stripped.
-- [ ] **5.7** 🚦 **Gate:** Claude Code (added with `claude mcp add --transport http goatui …`)
-  opens a new session and runs `htop` there, hands-free. In Hyprland mode, the
-  new session can open as a **new Hyprland window** (`hyprctl dispatch exec
-  "kitty -e goatui attach <id>"`).
+- [ ] **4.2** Bridge: handlers send `{action, args, reply chan}` to the event
+  loop and `select` on reply / `ctx.Done()` / a 5 s timeout.
+- [ ] **4.3** Caller identity from a `caller` argument (filled from
+  `$GOATUI_SESSION` / `$GOATUI_PANE_ID`).
+- [ ] **4.4** Tools: `list_sessions`, `new_session`, `read_pane` (last N lines,
+  ANSI stripped), `send_text` (bracketed paste + optional submit).
+- [ ] **4.5** 🚦 **Gate:** Claude Code (added with `claude mcp add --transport
+  http goatui …`) reads another session's screen and runs a command there.
 
-### v0.6 Shepherd: skills and agents
+### v0.5 Pasture: helper panes
 
-- [ ] **6.1** Skills at `~/.config/goatui/skills/<name>/SKILL.md` (Claude Code
-  format) with a required `category` in the frontmatter; hot reload with
-  fsnotify. *Done when:* a skill without `category` is listed as invalid.
-- [ ] **6.2** Per-session skills: `skills` in session metadata; MCP
-  `list_skills`, `read_skill` and resource `skill://{name}` scoped to the
-  caller's session. *Done when:* two sessions see different skill lists.
-- [ ] **6.3** Skills viewer (Bubbles list + Glamour in a viewport), showing
-  the current session's skills and all available ones.
-- [ ] **6.4** Specialist profiles at `~/.config/goatui/specialists/<name>/SPECIALIST.md`
-  (`name`, `description`, `category`, `agent`, `skills`, role prompt); MCP
+- [ ] **5.1** Helper panes inside a session or sub-session: the agent's
+  terminal on top, helper panes stacked below. *Done when:* a session shows
+  and closes a helper pane.
+- [ ] **5.2** MCP `open_input_pane(command, reason)`: open the pane, run the
+  command, notify (normal urgency, hides by itself), wait for exit, return exit
+  code + last lines, close the pane.
+- [ ] **5.3** Helper-pane input is never logged; transcripts get only the
+  command, `by` and the exit code. *Done when:* a test types a fake password
+  and `rg` over `~/.local/state/goatui` doesn't find it.
+- [ ] **5.4** `prefix+p` opens a helper pane by hand; `prefix+x` closes it.
+- [ ] **5.5** 🚦 **Gate:** an agent runs `sudo true` through
+  `open_input_pane`, you type your password, the agent receives exit code 0,
+  and the password appears nowhere on disk.
+
+### v0.6 Scribe: transcripts and agent state
+
+- [ ] **6.1** Transcript writer: `<entry>`/`<prompt>`/`<result>` format,
+  escaping, truncation, one file per session and sub-session. *Done when:*
+  golden-file tests pass.
+- [ ] **6.2** Shell integration (OSC 133) injected into zsh and bash started by
+  GoATUI; marks become entries with cwd and exit code. *Done when:* `ls -la`
+  produces the example entry from §3.6.
+- [ ] **6.3** Agent turns: `<prompt>` = submitted text, `<result>` = the
+  answer once the state settles. *Done when:* one Claude Code turn appears as
+  one entry.
+- [ ] **6.4** `goatui log <session> [--sub NAME] [--tail N] [--grep PATTERN]`
+  and MCP `read_transcript(session, sub?, tail?, grep?)`.
+- [ ] **6.5** Agent state detection for Claude Code: hooks calling `goatui
+  report-state`, screen patterns, foreground process; states `working` /
+  `idle` / `blocked` / `done` / `unknown`. *Done when:* the status line follows
+  a real turn and an approval prompt shows `blocked`.
+- [ ] **6.6** Research and add Codex, AGY, Pi and OpenCode: hooks, resume
+  command, screen patterns. *Done when:* each has a row filled in §3.7.
+- [ ] **6.7** `notify-send` (normal urgency) when an agent becomes `blocked`.
+- [ ] **6.8** 🚦 **Gate:** a shell session and a Claude Code session run for
+  ten minutes; `goatui log --tail 5` shows the right entries and the states
+  were correct throughout.
+
+### v0.7 Shepherd: orchestrator and specialists
+
+- [ ] **7.1** Orchestrator role: the first agent started becomes the
+  orchestrator; `prefix+O` promotes another agent, with the warning when it
+  lacks orchestration skills; only one orchestrator. *Done when:* promoting
+  shows the warning and the picker's `★` moves.
+- [ ] **7.2** Skills loader: `SKILL.md` with a required `category`, sources
+  from `[skills] sources`, hot reload with fsnotify. *Done when:* a skill
+  without `category` is listed as invalid.
+- [ ] **7.3** Specialist profiles (`specialists/<name>/SPECIALIST.md`) and MCP
   `list_specialists`. *Done when:* a profile whose default skills are outside
   its category fails validation.
-- [ ] **6.5** Category enforcement: `list_skills(category)`; any skill outside
-  the specialist's category is rejected with the list of valid ones.
-- [ ] **6.6** `skills_chooser = "orchestrator" | "user"` (default
-  `orchestrator`). In `user` mode, a multi-select picker limited to the
-  category, pre-checked with the orchestrator's choice or the defaults.
-  *Done when:* both modes start a specialist with the expected skills.
-- [ ] **6.7** `spawn_agent(specialist, task, skills?, where?)`: only allowed
-  from an orchestrator session (specialists get an error); new session (new
-  Hyprland window in Hyprland mode), records `role`, `parent`, `task`, sends
-  the first prompt (role + task + skill list). Returns the session id.
-- [ ] **6.8** `report_result(summary, status)` from specialist to parent;
-  `agent_status` and `wait_for_idle` as fallbacks.
-- [ ] **6.9** Agent state detection: foreground process (`TIOCGPGRP` →
-  `/proc/<pid>/comm`) + screen heuristics → `working` / `idle` / `blocked` / `done`.
-- [ ] **6.10** State in the status line; session **tree** in the picker
-  (orchestrator → specialists); `notify-send` when an agent becomes `blocked`.
-- [ ] **6.11** Ship an `orchestration` skill (when to delegate, how to pick a
-  specialist and skills, how to wait and collect results) and two example
-  specialists.
-- [ ] **6.12** 🚦 **Gate:** the orchestrator spawns two specialists with
-  different categories and skills (one chosen by the orchestrator, one by the
-  user in the picker), each sees only its own skills, a specialist's attempt to
-  spawn is rejected, both `report_result`, and the orchestrator summarises
-  their work.
+- [ ] **7.4** Category enforcement and `list_skills(category)`; out-of-category
+  skills are rejected with the list of valid ones.
+- [ ] **7.5** `skills_chooser = "orchestrator" | "user"` and the multi-select
+  picker. *Done when:* both modes start a specialist with the expected skills.
+- [ ] **7.6** `spawn_agent(specialist, task, skills?)`: only from the
+  orchestrator (specialists get an error); creates a sub-session (a terminal)
+  in the orchestrator session, opens its window on the orchestrator's
+  workspace silently, starts the agent, sends the first prompt; returns the
+  sub-session id and transcript path.
+- [ ] **7.7** Per-sub-session skill scoping for `list_skills`, `read_skill`
+  and `skill://{name}`. *Done when:* two specialists see different skills.
+- [ ] **7.8** `report_result`, `send_task` (a follow-up task) and
+  `close_subsession` (allowed, discouraged).
+- [ ] **7.9** `list_subsessions` with state, last report and transcript path.
+- [ ] **7.10** Resuming the orchestrator session reopens every sub-session
+  window on its workspace. *Done when:* closing all windows and running
+  `goatui --auto` brings back the orchestrator and both specialists.
+- [ ] **7.11** Research per-agent skill isolation, so `[skills] sources` also
+  holds for agents that load skill folders natively.
+- [ ] **7.12** Ship an `orchestration` skill (when to delegate, choosing a
+  specialist and skills, catching up: report → transcript → screen, not
+  closing specialists) and two example specialists.
+- [ ] **7.13** 🚦 **Gate:** while you watch something on workspace 2, the
+  orchestrator on workspace 1 spawns two specialists of different categories
+  (one with skills chosen by the orchestrator, one by you in the picker); their
+  windows open on workspace 1 without stealing focus; each sees only its own
+  skills; a specialist's attempt to spawn is rejected; both report back and the
+  orchestrator summarises their work.
 
-### v0.7 Hibernate: cold resume across reboots
+### v0.8 Hibernate: cold resume across reboots
 
-- [ ] **7.1** Persist sessions to `$XDG_STATE_HOME/goatui/sessions/*.json`:
-  name, cwd, command, env allow-list, layout, timestamps (written on change, debounced).
-- [ ] **7.2** Scrollback snapshot on server shutdown and every N minutes
-  (emulator `Snapshot`), compressed, size-capped.
-- [ ] **7.3** On server start, list saved sessions as **sleeping** (`◌` in the
-  picker); attaching restarts the command in its cwd and shows the old
+- [ ] **8.1** Persist the session tree to `session.json` files (§3.6): names,
+  kinds, cwd, commands, agents, timestamps, Hyprland workspace; written on
+  change, debounced.
+- [ ] **8.2** Scrollback snapshots (`scrollback.snap`) on shutdown and every N
+  minutes, compressed and size-capped.
+- [ ] **8.3** On server start, saved sessions show as **sleeping** (`◌`) in the
+  picker; attaching starts a fresh shell in its cwd and shows the old
   scrollback above a `── resumed <date> ──` divider.
-- [ ] **7.4** Agent-aware restart: for Claude Code panes, restart with
-  `claude --continue` (or `--resume <id>` when known) instead of a fresh session.
-- [ ] **7.5** Optional systemd user unit (`goatui.service`) and Hyprland
+- [ ] **8.4** Per-session shell history (`HISTFILE` per session), so ↑ in a
+  resumed shell shows that session's commands. *Done when:* two resumed
+  sessions have different histories.
+- [ ] **8.5** Relaunch policy: record each terminal's foreground command line
+  (`/proc/<pid>/cmdline`) and cwd in `session.json`; on resume relaunch
+  **agents** with their resume command (§3.7) and **editors** from
+  `[resume] relaunch_editors` with the same command line; anything else gets
+  the "not restarted" note. *Done when:* a session that ran `htop` comes back
+  as a shell with the note, and one that ran `nvim main.go` reopens `main.go`.
+- [ ] **8.6** An orchestrator session comes back with its specialists in their
+  windows, each agent resumed with its own resume command.
+- [ ] **8.7** Optional systemd user unit (`goatui.service`) or Hyprland
   `exec-once = goatui server`.
-- [ ] **7.6** Optional: restore each session to its Hyprland workspace via IPC.
-- [ ] **7.7** 🚦 **Gate:** reboot; `goatui --auto` brings back the last session's
-  cwd, scrollback and Claude conversation.
+- [ ] **8.8** Restore each window to its saved Hyprland workspace.
+- [ ] **8.9** 🚦 **Gate:** reboot; `goatui --auto` brings back the last
+  session tree: shells with their scrollback and history, Claude Code
+  conversations resumed, `nvim` reopened, and `htop` **not** restarted.
 
 ### v1.0 GOAT: release
 
-- [ ] **8.1** Config file complete with defaults: prefix key, shell, UI mode,
-  resume mode, MCP port, agent commands, skills path.
-- [ ] **8.2** Clean shutdown: SIGHUP pane process groups, close PTYs,
+- [ ] **R.1** Config file complete with defaults: prefix key, shell, resume
+  mode, skills chooser and sources, MCP port, agent commands.
+- [ ] **R.2** Clean shutdown: SIGHUP every process group, close PTYs,
   `http.Server.Shutdown`, restore the terminal; no orphans.
-- [ ] **8.3** Tests in CI (GitHub Actions): `go vet`, `gofmt`, `go test -race`.
-- [ ] **8.4** Releases with GoReleaser; AUR package `goatui-bin`.
-- [ ] **8.5** Docs: README with Hyprland setup, a GIF, and a man page.
-- [ ] **8.6** 🚦 **Gate:** fresh Arch install → `yay -S goatui-bin` → full
+- [ ] **R.3** CI on GitHub Actions: `go vet`, `gofmt`, `go test -race`.
+- [ ] **R.4** Releases with GoReleaser; AUR package `goatui-bin`.
+- [ ] **R.5** Docs: README with Hyprland setup, a GIF, and a man page.
+- [ ] **R.6** 🚦 **Gate:** fresh Arch install → `yay -S goatui-bin` → the full
   run-through passes twice.
 
 ### Later (unscheduled)
 
-- Git worktree per subagent (`spawn_agent --worktree`).
+- Git worktree per specialist (`spawn_agent --worktree`).
 - Remote sessions over SSH (Wish v2): attach to a server on another machine.
-- Session groups / projects (all sessions for one repo).
-- Search across all sessions' scrollback.
+- Search across every transcript (`goatui log --all --grep`).
+- A non-Hyprland "full" mode with splits and tabs, for plain TTYs and SSH.
 
 ---
 
-## 7. Open questions
+## 8. Open questions
 
-- **Frame protocol:** send full emulator snapshots throttled at ~30 fps (simple),
-  or cell diffs (efficient)? Start simple, measure with `yes` and `htop`.
-- **Resize with several clients:** smallest client wins (tmux default) or the
-  most recently active client wins?
-- **Session naming:** auto names from cwd + command, or prompt on create?
-- **"Last touched" and Hyprland resizes:** `last_touched_at` currently updates
-  on keystrokes *and* resizes, but Hyprland re-tiles (resizes) every window
-  when one opens or closes, so all sessions would look "touched". Proposal:
-  count only keystrokes and pastes from a human.
-- **Session vs pane:** a session can hold several panes (v0.4), but agent
-  state, `role` and `skills` are defined per session. Is a session exactly one
-  agent, or can an orchestrator session hold several panes?
-- **Becoming an orchestrator:** is a session an orchestrator because it was
-  started that way (`goatui new --orchestrator`), because it calls
-  `spawn_agent` first, or because it loaded the `orchestration` skill? Can
-  several orchestrators run at once, each with its own specialists?
-- **Specialist lifecycle:** after `report_result`, does the specialist's
-  session close, stay open (idle) for follow-up tasks, or go to sleep? Can the
-  orchestrator send it a second task?
-- **Auto mode and specialists:** should `goatui --auto` ever resume a
-  specialist session, or only orchestrators and plain sessions?
-- **Where specialist windows open:** same Hyprland workspace as the
-  orchestrator, a dedicated workspace, or silently (no focus stealing)?
-- **Categories:** who defines the list (free text, or a fixed set in config)?
-  Can a skill belong to several categories (e.g. `ui` and `ux`)? Is the
-  orchestration skill itself in a category?
-- **Native skills leak:** Claude Code also loads `~/.claude/skills` and the
-  project's `.claude/skills` on its own, so a specialist may see more than
-  its GoATUI skills. Accept it, or start specialists with an isolated config?
-- **Frontmatter compatibility:** check that Claude Code accepts the extra
-  `category` field in SKILL.md, so the same folder works in both tools.
-- **Supported agents for v1.0:** Claude Code only, or Codex too? Cold resume
-  (`--continue`) and native skills are agent-specific.
-- **Cold resume of specialists:** after a reboot, are unfinished specialists
-  restored (and their task re-sent), or dropped?
+- **Frame protocol:** send full emulator snapshots throttled at ~30 fps
+  (simple), or cell diffs (efficient)? Start simple, measure with `yes` and
+  `htop`.
+- **Resize with several clients:** the smallest client wins (tmux default), or
+  the most recently active client?
+- **Session naming:** auto names from cwd + command, or ask on create?
+- **Categories: who defines them, and can a skill be in several?**
+  *Why it matters:* if categories are free text, typos split a team silently
+  (`ui`, `UI` and `frontend` become three teams, and a `ui` specialist can't
+  load a skill tagged `frontend`). And some skills fit more than one team: an
+  accessibility skill is useful to both the `ui` and the `ux` specialist; with
+  one category per skill you'd have to copy it. *Options:* (a) free text, one
+  category per skill; (b) a fixed list in `config.toml`, one category per
+  skill; (c) a fixed list, and a skill may list several (`categories: [ui, ux]`).
+  *Recommendation:* (c). Also: does the orchestrator have a category
+  (`orchestration`), or can it read every skill to choose for others?
+- **Can the `category` field live in Claude Code's `SKILL.md`?** *Why it
+  matters:* GoATUI and Claude Code would read the same skill folders. Claude
+  Code's format defines fields like `name` and `description`; GoATUI adds
+  `category`. If Claude Code ignores unknown fields, one folder works in both
+  tools. If it warns or refuses to load the skill, the shared folder breaks
+  and `category` must move somewhere else (e.g. under a `metadata:` map, or a
+  small `goatui.toml` next to the `SKILL.md`). *Next step:* test it with a
+  real skill in Claude Code before v0.7.
+- **Promoting while an orchestrator exists:** what happens to the old
+  orchestrator and its specialists? (a) it becomes a plain session and its
+  specialists move to the new orchestrator; (b) it becomes plain and keeps its
+  specialists, read-only; (c) promotion is refused while it has specialists.
+- **"First agent becomes the orchestrator":** if you start Claude Code in a
+  plain session just to ask a quick question, it becomes the orchestrator.
+  Fine, or should the first promotion also ask?
+- **Helper pane placement in Hyprland mode:** a split inside the agent's
+  window (current plan), or a small floating Hyprland window?
+- **Agent results in transcripts:** reading the answer from the screen is a
+  heuristic for full-screen agents. Prefer the agent's own conversation log
+  where one exists (Claude Code keeps per-session JSONL files)?
+- **Transcript retention:** how long are transcripts kept, and how big can one
+  get before rotating?
+- **Security:** the Unix socket is user-only (`0600`) and the MCP port listens
+  on localhost only. Is a token on the MCP endpoint needed?
 
 **Decided (2026-11-20):**
 
-- Auto mode creates a new session when every session is attached (§2.3).
-- Only the orchestrator can spawn specialists; one level deep (§2.4).
+- Auto mode creates a new session when every session is attached (§3.3).
+- `last_touched_at` counts only human keystrokes, pastes and Enter (§3.2).
+- Sessions start as terminals; one agent per session or sub-session; panes are
+  only for interactive input (§2, §3.5).
+- Specialists live in sub-sessions of the orchestrator session, open in their
+  own windows on the orchestrator's workspace, and resume with it (§3.1, §3.2).
+- The first agent started becomes the orchestrator; `prefix+O` promotes
+  another, with a warning; only one orchestrator (§3.4).
+- Only the orchestrator can spawn specialists; one level deep (§3.4).
 - The orchestrator chooses a specialist's skills by default; the user can be
-  the chooser instead (`skills_chooser = "user"`) (§2.4).
-- A specialist loads any number of skills, all from its own category (§2.4).
-- Specialist profiles are Markdown folders, in the same format as Claude Code
-  skills (§2.4).
-- **Security:** the Unix socket is user-only (`0600`); the MCP port listens on
-  localhost only. Is a token on the MCP endpoint needed?
+  the chooser instead (§3.4).
+- A specialist loads any number of skills, all from its own category (§3.4).
+- Specialist profiles are Markdown folders in Claude Code skill format (§3.4).
+- Skill sources (GoATUI, Claude global, Claude project) are a setting (§3.4).
+- A specialist stays open after reporting; closing it is the orchestrator's
+  call and discouraged; catching up goes report → transcript → screen (§3.4).
+- Transcripts use `<entry>`/`<prompt>`/`<result>` tags (§3.6).
+- Supported agents: Claude Code, Codex, AGY, Pi and OpenCode (§3.7).
+- Cold resume restores shells (scrollback + history); it relaunches only
+  agents (with their own resume command, task not re-sent) and editors;
+  nothing else is restarted (§3.2).
 
 ---
 
-## 8. References
+## 9. References
 
 - Original plan: *Go Agent TUI: 3-Day Build Roadmap* (2026-11-17). This
-  document reorders it around the server, resume and Hyprland pillars.
+  document reorders it around the server, resume, Hyprland, orchestration and
+  transcript pillars.
 - Reference projects: [TUIOS](https://github.com/Gaurav-Gosain/tuios) (Go +
   Bubble Tea v2 + VT + PTY), tmux and zellij (session/attach model).
 - [Hyprland wiki: binds, window rules, IPC](https://wiki.hypr.land/)
