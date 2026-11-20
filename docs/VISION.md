@@ -1,10 +1,10 @@
 # GoaTTY Vision
 
-> One Go binary: a **session server** that keeps terminals and coding agents
-> alive, and a **compact client** that attaches to them, built to live inside
-> a Hyprland tile rather than to replace one. One **orchestrator** agent
-> delegates work to **specialist** agents, each with its own skills, and every
-> terminal keeps a searchable transcript.
+> GoaTTY is a **terminal emulator** for coding agents, written in Go: native
+> Wayland windows, each attached to a session that a **session server** keeps
+> alive, built to live in Hyprland tiles rather than to replace them. One
+> **orchestrator** agent delegates work to **specialist** agents, each with its
+> own skills, and every terminal keeps a searchable transcript.
 
 Status: pre-alpha (`v0.0`). Last updated: 2026-11-20.
 
@@ -12,12 +12,13 @@ Status: pre-alpha (`v0.0`). Last updated: 2026-11-20.
 
 ## 1. What GoaTTY is
 
-GoaTTY is a terminal workspace for running and managing coding agents (Claude
-Code, Codex, AGY, Pi, OpenCode). It has four jobs:
+GoaTTY is a terminal emulator for running and managing coding agents (Claude
+Code, Codex, AGY, Pi, OpenCode): you launch it from Hyprland like kitty or
+ghostty, and there's no other terminal in between. It has four jobs:
 
 1. **Keep sessions alive.** A background server owns the shells and agents, so
    closing a window never kills an agent mid-task.
-2. **Resume anywhere.** Opening a terminal asks the server what's running and
+2. **Resume anywhere.** Opening a GoaTTY window asks the server what's running and
    lets you pick up any session, the way `claude --resume` picks up a
    conversation.
 3. **Orchestrate specialists.** One orchestrator agent delegates tasks to
@@ -39,6 +40,7 @@ tiles windows, and does it better. GoaTTY flips this around:
 | Chrome: tab bar, sidebar, borders  | **Compact**: content plus one status line           |
 | Detach is an advanced feature      | Detach is the default: closing a window detaches    |
 | Panes for everything               | Panes only for **interactive input** (passwords)    |
+| Runs inside another terminal       | **Is** the terminal: its own window, keys, clipboard |
 
 ---
 
@@ -57,6 +59,7 @@ goatty server
 | Term            | Meaning |
 | --------------- | ------- |
 | **Server**      | The `goatty server` daemon. Owns every terminal, agent, transcript and the MCP server. One per user. |
+| **Window**      | A GoaTTY window: a native Wayland terminal window showing one session or sub-session. A client of the server; closing it detaches. |
 | **Session**     | A top-level unit you can attach to. It **starts as a terminal** (`$SHELL`), not an agent, and holds **at most one agent**. Two kinds: the **orchestrator session** (its agent is the orchestrator, and it owns sub-sessions) and **plain sessions** (nvim, tmux, a shell, or an agent that isn't orchestrating). |
 | **Sub-session** | A specialist's terminal, a child of the orchestrator session. Runs exactly one specialist agent. **Not attachable on its own**: it opens, resumes and closes with its parent. In Hyprland mode it gets its own window. |
 | **Pane**        | A helper terminal inside a session or sub-session, **only for interactive input**: `sudo` passwords, SSH passwords, y/n prompts. Panes never host agents. |
@@ -80,7 +83,54 @@ goatty server
 
 ## 3. The pillars
 
-### 3.1 Compact and Hyprland-native
+### 3.1 A terminal emulator of its own
+
+**Goal:** GoaTTY **is** your terminal: a native Wayland window, like kitty or
+ghostty, with sessions, agents and transcripts built in. Hyprland launches
+`goatty` directly; no other terminal sits in between. *(Decided 2026-11-20.)*
+
+```
+ GoaTTY window (native Wayland)                 goatty server (daemon)
+ ┌────────────────────────────────┐  cells,    ┌───────────────────────────────┐
+ │ renderer: draws the cell grid  │◄─ cursor, ─│ PTY + emulator (tuios.dev/vt) │
+ │ (fonts, colours, cursor)       │   modes    │ per session and sub-session   │
+ │ input: keys, mouse, IME,       │─► keys, ──►│                               │
+ │ selection, clipboard           │   paste,   │ MCP · skills · transcripts    │
+ │ GoaTTY screens: picker, status │   resize   └───────────────────────────────┘
+ │ line, prompts (Bubble Tea)     │
+ └────────────────────────────────┘
+```
+
+What a GoaTTY window does:
+
+- **Draws the cells itself.** The server's emulator keeps the screen; the
+  window draws it with real fonts (colours, bold/italic, cursor shapes, wide
+  characters and emoji; ligatures optional) at the window's pixel size, and
+  turns that size into columns and rows for the PTY.
+- **Owns all input.** Keys (encoded for the program, including the kitty
+  keyboard protocol), mouse, input methods, selection and the Wayland clipboard
+  (§3.9). Nothing else gets to the keys first.
+- **Has its own window class**, `goatty`, and a title per session
+  (`goatty: api-work`), so Hyprland binds launch it directly and window rules
+  can match it.
+- **Draws GoaTTY's own screens with Bubble Tea** *(proposal)*. The session
+  picker, the skill picker, the skills viewer, prompts and the status line are
+  Bubble Tea v2 programs that GoaTTY runs in-process; their output feeds an
+  emulator grid that the window draws like any other terminal
+  (`tea.WithInput`, `tea.WithOutput`, `tea.WithWindowSize`). Everything in
+  [CHARM_API_GUIDE.md](CHARM_API_GUIDE.md) still applies, and these screens can
+  be tested headlessly.
+
+Building blocks (versions checked to exist; APIs not studied yet):
+
+| Need                                   | Candidates                                                         |
+| -------------------------------------- | ------------------------------------------------------------------ |
+| Window, drawing, input, clipboard      | Gio (`gioui.org` v0.10.3, pure Go, native Wayland) or Ebitengine (`github.com/hajimehoshi/ebiten/v2` v2.10.6) |
+| Fonts: loading, shaping, fallback      | `github.com/go-text/typesetting` v0.3.5, `golang.org/x/image` v0.48.0 |
+
+Choosing between them is task 1.1, by building the same small spike in both.
+
+### 3.2 Compact and Hyprland-native
 
 **Goal:** a GoaTTY window should feel like a plain terminal that happens to
 never lose its state.
@@ -88,8 +138,8 @@ never lose its state.
 - **Compact mode is the default:** no borders, no tab bar, no sidebar. The
   session fills the window, plus **one status line** (session name, agent
   state, attached clients). Toggle extra UI with a key.
-- **One client per window, one session (or sub-session) per window.**
-  Hyprland tiles the windows; GoaTTY only splits a window for a helper pane.
+- **One GoaTTY window per session (or sub-session).** Hyprland tiles the
+  windows; GoaTTY only splits a window for a helper pane.
 - **Window titles** name what's inside, so Hyprland window rules and
   `hyprctl clients` can identify it: `goatty: api-work` and
   `goatty: api-work › go-tester`.
@@ -100,17 +150,18 @@ never lose its state.
   Hyprland IPC (`hyprctl clients -j`, matched by PID or title) and launches with
   an exec rule:
   ```sh
-  hyprctl dispatch exec "[workspace 1 silent] kitty -e goatty attach api-work --sub go-tester"
+  hyprctl dispatch exec "[workspace 1 silent] goatty attach api-work --sub go-tester"
   ```
 - **Hyprland keybinds** (documented, not required; hyprlang syntax, adapt for
   a Lua config):
   ```ini
-  bind = SUPER, Return,       exec, kitty -e goatty --auto   # resume last session
-  bind = SUPER SHIFT, Return, exec, kitty -e goatty          # pick a session
-  bind = SUPER ALT, Return,   exec, kitty -e goatty new      # always a new session
+  bind = SUPER, Return,       exec, goatty --auto   # resume last session
+  bind = SUPER SHIFT, Return, exec, goatty          # pick a session
+  bind = SUPER ALT, Return,   exec, goatty new      # always a new session
+  windowrule = opacity 0.95, class:goatty           # rules can match GoaTTY windows
   ```
 
-### 3.2 Terminal session resume
+### 3.3 Terminal session resume
 
 **Goal:** `claude --resume`, but for terminals.
 
@@ -155,14 +206,14 @@ relaunch_editors = ["nvim", "vim", "hx", "nano"]
 in auto mode) reopens every specialist sub-session in its own window on the
 orchestrator's workspace. Sub-sessions are never picked on their own.
 
-### 3.3 Client/server architecture
+### 3.4 Client/server architecture
 
-**Goal:** the server owns state; clients are thin and disposable.
+**Goal:** the server owns state; windows are thin and disposable.
 
 ```
  Hyprland window 1        Hyprland window 2        an agent in any session
  ┌────────────────┐       ┌────────────────┐       ┌──────────────────┐
- │ goatty client  │       │ goatty client  │       │  MCP tool calls  │
+ │ GoaTTY window  │       │ GoaTTY window  │       │  MCP tool calls  │
  └───────┬────────┘       └───────┬────────┘       └────────┬─────────┘
          │ Unix socket (JSON)     │                         │ HTTP (MCP)
          ▼                        ▼                         ▼
@@ -238,7 +289,7 @@ a specialist's window; the picker never offers it.
 Config: `~/.config/goatty/config.toml` with `resume = "manual" | "auto"`, so
 `goatty` alone can default to auto mode.
 
-### 3.4 Orchestrator and specialists
+### 3.5 Orchestrator and specialists
 
 **Goal:** one **orchestrator** agent delegates work to **specialist** agents.
 Each specialist runs in its own sub-session, with its own skills loaded from
@@ -430,7 +481,7 @@ on = ["blocked", "done"]
    `list_subsessions`);
 3. its **live screen** (`read_pane`), as a last resort.
 
-### 3.5 Helper panes for interactive input
+### 3.6 Helper panes for interactive input
 
 **Goal:** agents can run commands that need a human to type something, without
 ever seeing what was typed.
@@ -451,7 +502,7 @@ command, who asked for it and the exit code.
 You can also open a helper pane yourself (`prefix+p`) and close it
 (`prefix+x`).
 
-### 3.6 Transcripts
+### 3.7 Transcripts
 
 **Goal:** every terminal leaves a cheap, searchable record that agents can
 read.
@@ -507,12 +558,12 @@ Where entries come from:
   read from the rendered screen (agents are full-screen apps, so the raw byte
   stream isn't readable text) or, where an agent keeps its own conversation
   log, from that log.
-- **Helper panes:** only the command and exit code (§3.5).
+- **Helper panes:** only the command and exit code (§3.6).
 
 Cold resume (v0.8) uses `session.json`, `scrollback.snap` and the transcripts
 to rebuild the session tree after a reboot.
 
-### 3.7 Supported agents
+### 3.8 Supported agents
 
 *(Decided 2026-11-20.)* Agent commands live in `config.toml`, so each can be
 adjusted:
@@ -532,6 +583,47 @@ resume  = "claude --resume {id}"   # {id} = the agent's own session id, if known
                                    # fallback when unknown: "claude --continue"
 ```
 
+### 3.9 Selection, copy and paste
+
+**Goal:** copy and paste work like in a good terminal, and GoaTTY never takes
+a key that a program needs. Because GoaTTY is the terminal, it owns these keys
+and the Wayland clipboard directly; there's nothing to configure elsewhere.
+*(Decided 2026-11-20.)*
+
+| Action | Key or gesture | What GoaTTY does |
+| ------ | -------------- | ---------------- |
+| Select | drag with the mouse (**Shift+drag** when the program uses the mouse itself, e.g. vim or htop) | highlights the text; double-click selects a word, triple-click a line |
+| Copy on select (**on by default**) | release the mouse | copies the selection to the clipboard and shows `copied 42 chars` in the status line |
+| Copy | **Ctrl+Shift+C** | copies the current selection (the way to copy when copy on select is off) |
+| Paste | **Ctrl+Shift+V** | pastes the clipboard into the program, safely (below) |
+| Ctrl+C, Ctrl+V | (not GoaTTY's) | **always go to the program**: Ctrl+C interrupts; Ctrl+V is the program's own key (literal next character in shells, block select in vim, image paste in Claude Code) |
+
+**Safe paste.** Pasted text can hide escape sequences that a program would run
+as keystrokes. A classic trick is a hidden `ESC[201~` that ends bracketed paste
+early, followed by a command. Before anything reaches the program, GoaTTY:
+
+- strips control characters (escape, other C0/C1 controls; tab and newlines
+  stay) with `vt.SanitizePaste`;
+- wraps the text in bracketed paste when the program enabled it, so shells and
+  agents treat it as one paste, not as typed commands;
+- optionally asks before pasting several lines into a program that did **not**
+  enable bracketed paste.
+
+**Where the text comes from and goes.** The selection is read from the
+emulator's cells (screen and scrollback): trailing spaces are trimmed and
+soft-wrapped rows are joined, so copying a long wrapped command gives one line.
+It goes to the Wayland clipboard, and optionally to the primary selection
+(middle-click paste).
+
+```toml
+[clipboard]
+copy_on_select = true            # false: copy only with Ctrl+Shift+C
+copy_key       = "ctrl+shift+c"
+paste_key      = "ctrl+shift+v"
+target         = "clipboard"     # "clipboard" | "primary" | "both"
+confirm_multiline_paste = false  # ask before pasting several lines without bracketed paste
+```
+
 ---
 
 ## 4. Design rules
@@ -546,8 +638,9 @@ resume  = "claude --resume {id}"   # {id} = the agent's own session id, if known
 3. **Every terminal gets `GOATTY_SESSION`, `GOATTY_PANE_ID` and
    `GOATTY_MCP_URL`** in its environment, so agents know where they are and
    where to call.
-4. **The client is a Bubble Tea v2 program.** The server isn't one: it has no
-   screen.
+4. **A window is a native GUI client; GoaTTY's own screens are Bubble Tea
+   programs** drawn into an emulator grid like any other program. The server
+   has no screen.
 5. **Compact first.** Every UI element must justify its rows; the default
    view is content + one status line.
 6. **Sessions start as terminals; one agent per session or sub-session; one
@@ -555,6 +648,12 @@ resume  = "claude --resume {id}"   # {id} = the agent's own session id, if known
 7. **Skills are scoped per sub-session** and limited to the specialist's
    subtag. GoaTTY's metadata never goes into `SKILL.md`.
 8. **Secrets never reach a log.** Helper-pane input is never written anywhere.
+9. **Never take a program's keys.** GoaTTY binds only its prefix key and
+   Ctrl+Shift combinations; Ctrl+C, Ctrl+V and everything else go to the
+   program.
+10. **Frames carry cells.** The socket protocol sends the emulator's state
+    (cells, cursor, modes), which the window draws; nothing between server and
+    window is pre-rendered ANSI text.
 
 ---
 
@@ -562,7 +661,9 @@ resume  = "claude --resume {id}"   # {id} = the agent's own session id, if known
 
 | Need                         | Library                                   |
 | ---------------------------- | ----------------------------------------- |
-| Client TUI loop              | `charm.land/bubbletea/v2`                 |
+| Window, drawing, input, clipboard | Gio or Ebitengine (decided in task 1.1) |
+| Fonts                        | `github.com/go-text/typesetting`, `golang.org/x/image` |
+| GoaTTY's screens (picker, prompts, status line) | `charm.land/bubbletea/v2` |
 | Styling, layout              | `charm.land/lipgloss/v2`                  |
 | Widgets (picker, viewport)   | `charm.land/bubbles/v2`                   |
 | Real shells                  | `github.com/creack/pty`                   |
@@ -580,12 +681,13 @@ API notes for the Charm libraries: [CHARM_API_GUIDE.md](CHARM_API_GUIDE.md).
 ### Target layout
 
 ```
-cmd/goatty/main.go     # CLI: picker, --auto, new, attach, ls, log, kill, server
+cmd/goatty/main.go     # opens a window (picker or --auto); new, attach, ls, log, kill, server
 internal/server        # daemon: event loop, sessions, socket listener
 internal/protocol      # client⇄server messages (JSON)
 internal/session       # sessions, sub-sessions, last_touched, persistence
 internal/pane          # PTY + emulator adapter, helper panes
-internal/client        # Bubble Tea client: compact view, picker
+internal/window        # native window: renderer, fonts, input, selection, clipboard
+internal/ui            # GoaTTY's screens as Bubble Tea programs: picker, prompts, viewer, status line
 internal/transcript    # <entry>/<prompt>/<result> writer, reader, search
 internal/agents        # per-agent commands, state detection, integrations
 internal/hypr          # Hyprland IPC: find workspaces, open windows silently
@@ -603,8 +705,8 @@ that has to pass before the next version starts.
 
 | Version | Codename       | Theme                                        | Gate                                               |
 | ------- | -------------- | -------------------------------------------- | -------------------------------------------------- |
-| v0.1    | **Kid**        | one real terminal, single process            | `vim`, `htop`, `claude` run correctly in GoaTTY    |
-| v0.2    | **Herd**       | server + client, detach/attach               | close the window, reopen, the same `htop` is still running |
+| v0.1    | **Kid**        | a native terminal window, single process     | `vim`, `htop`, `claude` run correctly in a GoaTTY window; copy/paste work |
+| v0.2    | **Herd**       | server + windows, detach/attach              | close the window, reopen, the same `htop` is still running |
 | v0.3    | **Homecoming** | session resume, picker, auto mode, Hyprland  | three `SUPER+Enter` windows come back as the same three sessions |
 | v0.4    | **Bleat**      | MCP server                                   | an agent reads another session's screen and sends it a command |
 | v0.5    | **Pasture**    | helper panes for interactive input           | an agent runs `sudo`, you type the password, the agent gets exit 0, the password is logged nowhere |
@@ -632,31 +734,59 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - [ ] **0.4** Move to the target layout (`cmd/goatty`, `internal/…`).
   *Done when:* `go build ./...` and `go vet ./...` pass and `go run ./cmd/goatty` shows the page.
 
-### v0.1 Kid: one real terminal
+### v0.1 Kid: a native terminal window
 
-- [ ] **1.1** Compact client skeleton: alt screen, `WindowSizeMsg`, one status
-  line, window title. *Done when:* an empty full-screen app opens and quits.
+- [ ] **1.1** Pick the GUI toolkit: build the same spike in Gio and in
+  Ebitengine (a Wayland window that draws a grid of monospace cells from a font
+  and receives key presses) and compare Wayland support, text quality, input
+  methods, clipboard and frame time. *Done when:* the choice and the reasons
+  are written into §3.1.
 - [ ] **1.2** `pane.New(cmd, cols, rows)` spawns `$SHELL` with
   `pty.StartWithSize` and the `GOATTY_*` env vars. *Done when:* code can write
   `ls\n` and read the output.
 - [ ] **1.3** Emulator interface + `tuios.dev/vt` adapter; emulator replies
   (cursor position, device attributes) go back to the PTY. *Done when:* a test
   feeds `printf` output and reads the right cells.
-- [ ] **1.4** Throttled redraw: the reader marks the pane dirty; a ~60 fps tick
-  redraws only if dirty. *Done when:* `yes` doesn't freeze the UI.
-- [ ] **1.5** Render the emulator screen; place the real cursor via
-  `tea.View.Cursor`. *Done when:* prompt and colours look right.
-- [ ] **1.6** Forward keys and bracketed paste; a prefix key (`ctrl+a`) is
-  reserved for GoaTTY. *Done when:* arrows, `ctrl+c`, `tab` and paste work in bash.
-- [ ] **1.7** Resize PTY and emulator together. *Done when:* `tput cols`
-  matches after resizing the Hyprland window.
-- [ ] **1.8** Shell exit ends the session cleanly. *Done when:* `exit` quits
-  with no orphan processes.
-- [ ] **1.9** 🚦 **Gate:** `vim`, `htop`, `less`, `claude`, `codex` all render
-  and accept input. If Claude Code's input line is wrong, switch to the x/vt
-  adapter before going further.
+- [ ] **1.4** Window and renderer: draw the emulator's cells (colours,
+  bold/italic, wide characters, cursor shapes) with the configured font; window
+  class `goatty` and a title. *Done when:* bash's prompt and `ls --color` look
+  right.
+- [ ] **1.5** Redraw only when something changed, at most ~60 fps. *Done
+  when:* `yes` doesn't freeze the window.
+- [ ] **1.6** Keys: encode key presses for the program (legacy encoding, plus
+  the kitty keyboard protocol through `vt.EncodePaneKey`); a prefix key
+  (`ctrl+a`) is reserved for GoaTTY. *Done when:* arrows, `ctrl+c` and `tab`
+  work in bash and vim.
+- [ ] **1.7** Resize: window pixels → columns and rows (cell size from the
+  font), then the PTY and the emulator together. *Done when:* `tput cols`
+  matches after Hyprland re-tiles the window.
+- [ ] **1.8** Shell exit closes the window cleanly. *Done when:* `exit` leaves
+  no orphan processes.
+- [ ] **1.9** Mouse selection: drag (Shift+drag when the program enabled mouse
+  reporting, `term.HasMouseMode()`), double-click word, triple-click line,
+  highlight, selection into the scrollback; text taken from the cells with
+  trailing spaces trimmed and soft wraps joined. *Done when:* selecting a long
+  wrapped command gives one line.
+- [ ] **1.10** Copy: copy on select (default on, `[clipboard] copy_on_select`)
+  and `ctrl+shift+c`, to the Wayland clipboard and/or primary selection per
+  `target`; `copied N chars` in the status line. *Done when:* `wl-paste`
+  prints the selection, with copy on select both on and off.
+- [ ] **1.11** Paste: `ctrl+shift+v` goes through `vt.SanitizePaste` and
+  bracketed paste; optional multi-line confirmation; `ctrl+c` and `ctrl+v`
+  always reach the program. *Done when:* pasting text that contains
+  `ESC[201~; echo injected` into bash runs nothing until you press Enter, and
+  `ctrl+v` in bash still inserts the next character literally.
+- [ ] **1.12** GoaTTY screens: run a Bubble Tea program in-process, feed its
+  output into an emulator grid and draw it in the window (the
+  under-construction page is the first one). *Done when:* the page shows in a
+  GoaTTY window and quits on its key.
+- [ ] **1.13** 🚦 **Gate:** `vim`, `htop`, `less`, `claude`, `codex` all render
+  and accept input in a GoaTTY window, and copy/paste work (a selection lands
+  in the clipboard, Ctrl+Shift+V pastes safely, Ctrl+V reaches the program). If
+  Claude Code's input line is wrong, switch to the x/vt adapter before going
+  further.
 
-### v0.2 Herd: server and client
+### v0.2 Herd: server and windows
 
 - [ ] **2.1** `internal/protocol`: messages `hello`, `list_sessions`,
   `create_session`, `attach`, `detach`, `input`, `resize`, `frame`,
@@ -664,16 +794,16 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - [ ] **2.2** `goatty server`: Unix socket at `$XDG_RUNTIME_DIR/goatty/goatty.sock`
   (mode `0600`), single event loop owning sessions. *Done when:* `goatty server`
   runs and accepts connections.
-- [ ] **2.3** Move terminals from the client into the server; the server sends
-  frames (full snapshot on attach, then throttled full frames or diffs).
-  *Done when:* the client renders a terminal it doesn't own.
-- [ ] **2.4** The client starts the server if the socket is missing (`setsid`,
+- [ ] **2.3** Move terminals from the window into the server; the server sends
+  cell frames (a snapshot on attach, then throttled updates).
+  *Done when:* a window draws a terminal it doesn't own.
+- [ ] **2.4** A window starts the server if the socket is missing (`setsid`,
   logs to `$XDG_STATE_HOME/goatty/server.log`). *Done when:* the first
   `goatty` after a fresh boot just works.
-- [ ] **2.5** Detach on window close (SIGHUP to the client ≠ SIGHUP to the
-  shell). *Done when:* closing the Hyprland window leaves `htop` running in `goatty ls`.
-- [ ] **2.6** Multiple clients per session: input from any, resize policy =
-  smallest attached client. *Done when:* two windows mirror one session.
+- [ ] **2.5** Detach on window close (closing the window never sends SIGHUP to
+  the shell). *Done when:* closing the Hyprland window leaves `htop` running in `goatty ls`.
+- [ ] **2.6** Multiple windows per session: input from any, resize policy =
+  smallest attached window. *Done when:* two windows mirror one session.
 - [ ] **2.7** 🚦 **Gate:** run `htop`, close the window, reopen with
   `goatty attach <name>`: same process (same PID), screen restored.
 
@@ -743,7 +873,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   golden-file tests pass.
 - [ ] **6.2** Shell integration (OSC 133) injected into zsh and bash started by
   GoaTTY; marks become entries with cwd and exit code. *Done when:* `ls -la`
-  produces the example entry from §3.6.
+  produces the example entry from §3.7.
 - [ ] **6.3** Agent turns: `<prompt>` = submitted text, `<result>` = the
   answer once the state settles. *Done when:* one Claude Code turn appears as
   one entry.
@@ -754,7 +884,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   `idle` / `blocked` / `done` / `unknown`. *Done when:* the status line follows
   a real turn and an approval prompt shows `blocked`.
 - [ ] **6.6** Research and add Codex, AGY, Pi and OpenCode: hooks, resume
-  command, screen patterns. *Done when:* each has a row filled in §3.7.
+  command, screen patterns. *Done when:* each has a row filled in §3.8.
 - [ ] **6.7** Notifications: `notify-send` (normal urgency, hides by itself)
   when an agent becomes `blocked` or `done`, skipped when its window is
   focused; `[notify] on` setting. *Done when:* a Claude Code turn finishing in
@@ -809,7 +939,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 
 ### v0.8 Hibernate: cold resume across reboots
 
-- [ ] **8.1** Persist the session tree to `session.json` files (§3.6): names,
+- [ ] **8.1** Persist the session tree to `session.json` files (§3.7): names,
   kinds, cwd, commands, agents, timestamps, Hyprland workspace; written on
   change, debounced.
 - [ ] **8.2** Scrollback snapshots (`scrollback.snap`) on shutdown and every N
@@ -822,7 +952,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   sessions have different histories.
 - [ ] **8.5** Relaunch policy: record each terminal's foreground command line
   (`/proc/<pid>/cmdline`) and cwd in `session.json`; on resume relaunch
-  **agents** with their resume command (§3.7) and **editors** from
+  **agents** with their resume command (§3.8) and **editors** from
   `[resume] relaunch_editors` with the same command line; anything else gets
   the "not restarted" note. *Done when:* a session that ran `htop` comes back
   as a shell with the note, and one that ran `nvim main.go` reopens `main.go`.
@@ -838,7 +968,8 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 ### v1.0 GOAT: release
 
 - [ ] **R.1** Config file complete with defaults: prefix key, shell, resume
-  mode, skills chooser and sources, MCP port, agent commands.
+  mode, skills chooser and sources, MCP port, agent commands, clipboard,
+  window and font, notifications.
 - [ ] **R.2** Clean shutdown: SIGHUP every process group, close PTYs,
   `http.Server.Shutdown`, restore the terminal; no orphans.
 - [ ] **R.3** CI on GitHub Actions: `go vet`, `gofmt`, `go test -race`.
@@ -852,7 +983,9 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - Git worktree per specialist (`spawn_agent --worktree`).
 - Remote sessions over SSH (Wish v2): attach to a server on another machine.
 - Search across every transcript (`goatty log --all --grep`).
-- A non-Hyprland "full" mode with splits and tabs, for plain TTYs and SSH.
+- Splits and tabs inside a GoaTTY window, for desktops without tiling.
+- A text-mode client (Bubble Tea, cells drawn as ANSI) to attach over SSH or
+  from a plain TTY.
 
 ---
 
@@ -878,38 +1011,47 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   where one exists (Claude Code keeps per-session JSONL files)?
 - **Transcript retention:** how long are transcripts kept, and how big can one
   get before rotating?
+- **GoaTTY's own screens:** Bubble Tea programs drawn into an emulator grid
+  (the proposal in §3.1), or native widgets drawn by the GUI toolkit?
+- **Fonts:** ligatures and colour emoji in v1.0, or later?
+- **A text-mode client** for SSH and plain TTYs: later, or never?
 - **Security:** the Unix socket is user-only (`0600`) and the MCP port listens
   on localhost only. Is a token on the MCP endpoint needed?
 
 **Decided (2026-11-20):**
 
-- Auto mode creates a new session when every session is attached (§3.3).
-- `last_touched_at` counts only human keystrokes, pastes and Enter (§3.2).
+- Auto mode creates a new session when every session is attached (§3.4).
+- `last_touched_at` counts only human keystrokes, pastes and Enter (§3.3).
 - Sessions start as terminals; one agent per session or sub-session; panes are
-  only for interactive input (§2, §3.5).
+  only for interactive input (§2, §3.6).
 - Specialists live in sub-sessions of the orchestrator session, open in their
-  own windows on the orchestrator's workspace, and resume with it (§3.1, §3.2).
+  own windows on the orchestrator's workspace, and resume with it (§3.2, §3.3).
 - The first agent started becomes the orchestrator; `prefix+O` promotes
-  another, with a warning; only one orchestrator (§3.4).
-- Only the orchestrator can spawn specialists; one level deep (§3.4).
+  another, with a warning; only one orchestrator (§3.5).
+- Only the orchestrator can spawn specialists; one level deep (§3.5).
 - The orchestrator chooses a specialist's skills by default; the user can be
-  the chooser instead (§3.4).
+  the chooser instead (§3.5).
 - A session becomes an agent session when you launch an agent in it (§2).
-- Agents notify you when they become `blocked` or `done` (§3.4).
+- Agents notify you when they become `blocked` or `done` (§3.5).
 - Two-level taxonomy, tags → subtags, with built-in defaults you can extend;
   specialists use subtags, tags are only for search; a specialist loads any
-  number of skills with its subtag (§3.4).
+  number of skills with its subtag (§3.5).
 - GoaTTY's skill metadata lives in YAML (`tags.yaml`, `skills.yaml`);
-  `SKILL.md` stays in plain Claude Code format (§3.4).
-- Specialist profiles are Markdown folders in Claude Code skill format (§3.4).
-- Skill sources (GoaTTY, Claude global, Claude project) are a setting (§3.4).
+  `SKILL.md` stays in plain Claude Code format (§3.5).
+- Specialist profiles are Markdown folders in Claude Code skill format (§3.5).
+- Skill sources (GoaTTY, Claude global, Claude project) are a setting (§3.5).
 - A specialist stays open after reporting; closing it is the orchestrator's
-  call and discouraged; catching up goes report → transcript → screen (§3.4).
-- Transcripts use `<entry>`/`<prompt>`/`<result>` tags (§3.6).
-- Supported agents: Claude Code, Codex, AGY, Pi and OpenCode (§3.7).
+  call and discouraged; catching up goes report → transcript → screen (§3.5).
+- Transcripts use `<entry>`/`<prompt>`/`<result>` tags (§3.7).
+- GoaTTY is its own terminal emulator: a native Wayland window, with no other
+  terminal in between (§3.1).
+- Copy on select is on by default and can be turned off; Ctrl+Shift+C copies
+  and Ctrl+Shift+V pastes (sanitized, bracketed); Ctrl+C and Ctrl+V always go
+  to the program (§3.9).
+- Supported agents: Claude Code, Codex, AGY, Pi and OpenCode (§3.8).
 - Cold resume restores shells (scrollback + history); it relaunches only
   agents (with their own resume command, task not re-sent) and editors;
-  nothing else is restarted (§3.2).
+  nothing else is restarted (§3.3).
 
 ---
 
