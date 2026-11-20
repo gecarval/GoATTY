@@ -37,11 +37,13 @@ go run .
 ├── CONTRIBUTING.md # how to contribute
 └── docs/
     ├── CHARM_API_GUIDE.md # the Charm APIs GoATUI uses, with recipes
+    ├── VISION.md          # vision, milestones and tasks
     └── LEARNING.md        # Bubble Tea, Bubbles and Lip Gloss resources
 ```
 
 ## Docs
 
+- [Vision and roadmap](docs/VISION.md): where GoATUI is going, versions, milestones and tasks
 - [Charm API guide](docs/CHARM_API_GUIDE.md): the Bubble Tea, Bubbles and Lip Gloss APIs GoATUI uses
 - [Learning resources](docs/LEARNING.md)
 
