@@ -36,11 +36,13 @@ go run .
 ├── simplepage.go   # under-construction page (tea.Model)
 ├── CONTRIBUTING.md # how to contribute
 └── docs/
-    └── LEARNING.md # Bubble Tea, Bubbles and Lip Gloss resources
+    ├── CHARM_API_GUIDE.md # the Charm APIs GoATUI uses, with recipes
+    └── LEARNING.md        # Bubble Tea, Bubbles and Lip Gloss resources
 ```
 
 ## Docs
 
+- [Charm API guide](docs/CHARM_API_GUIDE.md): the Bubble Tea, Bubbles and Lip Gloss APIs GoATUI uses
 - [Learning resources](docs/LEARNING.md)
 
 ## Contributing
