@@ -164,38 +164,54 @@ start.
             └── report_result ───┘   (or wait_for_idle + read_pane)
 ```
 
-**Specialist profiles.** A specialist is a reusable recipe, stored as
-`~/.config/goatui/specialists/<name>.md` (YAML frontmatter + a role prompt,
-the same style as skills):
+**Only the orchestrator delegates.** Delegation is exactly one level deep:
+the orchestrator spawns specialists; a specialist calling `spawn_agent` gets an
+error (`specialists cannot spawn agents`). *(Decided 2026-11-20.)*
+
+**Specialist profiles are Markdown, in the same format as Claude Code skills**
+*(decided 2026-11-20)*: one folder per specialist with a `SPECIALIST.md`
+(YAML frontmatter + body), and extra files allowed, mirroring
+`skills/<name>/SKILL.md`:
+
+```
+~/.config/goatui/
+├── skills/
+│   ├── go-testing/SKILL.md        # category: testing
+│   ├── bubbletea/SKILL.md         # category: ui
+│   └── lipgloss-layout/SKILL.md   # category: ui
+└── specialists/
+    ├── go-tester/SPECIALIST.md    # category: testing
+    └── ui-builder/SPECIALIST.md   # category: ui
+```
 
 ```markdown
 ---
-name: go-tester
-description: Writes and fixes Go tests; table-driven, -race clean.
-agent: claude                 # which agent command to run (from config)
-skills: [go-testing, bubbletea]   # loaded by default in the new session
+name: ui-builder
+description: Builds Bubble Tea views and Lip Gloss layouts.
+category: ui                        # the team this specialist belongs to
+agent: claude                       # which agent command to run (from config)
+skills: [bubbletea, lipgloss-layout]  # defaults when nobody chooses
 ---
-You are the Go testing specialist. Write tests first, keep them table-driven,
-run `go test -race ./...` before reporting back.
+You are the UI specialist. Keep views compact; one status line max.
+Report back with report_result when done.
 ```
 
-**Which skills does a new specialist get?** Resolved in this order:
+**Skills belong to a category (team).** Every skill declares a `category` in
+its frontmatter (`ui`, `ux`, `testing`, `docs`…). A specialist can load **as
+many skills as it wants, but only from its own category**: a `ui` specialist
+can't load a `testing` skill. GoATUI enforces this on every path (orchestrator
+choice, user choice, defaults) and rejects out-of-category skills with an error
+that lists the valid ones. *(Decided 2026-11-20.)*
 
-1. `skills` passed explicitly in the `spawn_agent` call (the orchestrator chose);
-2. otherwise the specialist profile's default `skills`;
-3. otherwise **ask**: GoATUI shows a multi-select skill picker
-   (*"Which skills should this agent load?"*) before the agent starts.
+**Who chooses a specialist's skills?** *(decided 2026-11-20)*
 
-The picker can also be forced on every spawn (`skills_prompt = "always"` in
-config), so the human reviews what each specialist gets. Options:
-`"never"` (trust the orchestrator/profile), `"missing"` (default: ask only when
-nothing was specified), `"always"`.
+| Mode (`skills_chooser`) | Who picks                                   | Picker shown? |
+| ----------------------- | ------------------------------------------- | ------------- |
+| `"orchestrator"` (default) | the orchestrator passes `skills` in `spawn_agent` (it can browse them with `list_skills(category)`); if it passes none, the profile defaults apply | no |
+| `"user"`                | the human, in a multi-select picker (*"Which skills should this agent load?"*), pre-checked with the orchestrator's choice or the defaults and limited to the specialist's category | yes, before the agent starts |
 
-**Where the picker appears.** In Hyprland mode the new specialist session opens
-as a **new window**, and the picker is the first thing that window shows.
-After you confirm, the agent starts with those skills. Headless spawns (no
-window) fall back to the profile defaults and are flagged `⚠ skills unconfirmed`
-in the status line.
+In `"user"` mode under Hyprland, the specialist's new window shows the picker
+first and the agent starts once you confirm.
 
 **How skills reach the agent** (agent-agnostic, works for Claude Code, Codex…):
 
@@ -415,32 +431,41 @@ For a plain TTY, SSH, or desktops without tiling. Off in Hyprland mode by defaul
 ### v0.6 Shepherd: skills and agents
 
 - [ ] **6.1** Skills at `~/.config/goatui/skills/<name>/SKILL.md` (Claude Code
-  format), YAML frontmatter, hot reload with fsnotify.
+  format) with a required `category` in the frontmatter; hot reload with
+  fsnotify. *Done when:* a skill without `category` is listed as invalid.
 - [ ] **6.2** Per-session skills: `skills` in session metadata; MCP
   `list_skills`, `read_skill` and resource `skill://{name}` scoped to the
   caller's session. *Done when:* two sessions see different skill lists.
 - [ ] **6.3** Skills viewer (Bubbles list + Glamour in a viewport), showing
   the current session's skills and all available ones.
-- [ ] **6.4** Specialist profiles at `~/.config/goatui/specialists/<name>.md`
-  (`agent`, `skills`, role prompt); MCP `list_specialists`.
-- [ ] **6.5** Skill picker for new sessions: multi-select, pre-checked with the
-  resolved defaults; `skills_prompt = "never" | "missing" | "always"`.
-  *Done when:* spawning a specialist with no skills opens the picker in its window.
-- [ ] **6.6** `spawn_agent(specialist, task, skills?, where?)`: new session
-  (new Hyprland window in Hyprland mode), records `role`, `parent`, `task`,
-  sends the first prompt (role + task + skill list). Returns the session id.
-- [ ] **6.7** `report_result(summary, status)` from specialist to parent;
+- [ ] **6.4** Specialist profiles at `~/.config/goatui/specialists/<name>/SPECIALIST.md`
+  (`name`, `description`, `category`, `agent`, `skills`, role prompt); MCP
+  `list_specialists`. *Done when:* a profile whose default skills are outside
+  its category fails validation.
+- [ ] **6.5** Category enforcement: `list_skills(category)`; any skill outside
+  the specialist's category is rejected with the list of valid ones.
+- [ ] **6.6** `skills_chooser = "orchestrator" | "user"` (default
+  `orchestrator`). In `user` mode, a multi-select picker limited to the
+  category, pre-checked with the orchestrator's choice or the defaults.
+  *Done when:* both modes start a specialist with the expected skills.
+- [ ] **6.7** `spawn_agent(specialist, task, skills?, where?)`: only allowed
+  from an orchestrator session (specialists get an error); new session (new
+  Hyprland window in Hyprland mode), records `role`, `parent`, `task`, sends
+  the first prompt (role + task + skill list). Returns the session id.
+- [ ] **6.8** `report_result(summary, status)` from specialist to parent;
   `agent_status` and `wait_for_idle` as fallbacks.
-- [ ] **6.8** Agent state detection: foreground process (`TIOCGPGRP` →
+- [ ] **6.9** Agent state detection: foreground process (`TIOCGPGRP` →
   `/proc/<pid>/comm`) + screen heuristics → `working` / `idle` / `blocked` / `done`.
-- [ ] **6.9** State in the status line; session **tree** in the picker
+- [ ] **6.10** State in the status line; session **tree** in the picker
   (orchestrator → specialists); `notify-send` when an agent becomes `blocked`.
-- [ ] **6.10** Ship an `orchestration` skill (when to delegate, how to pick a
+- [ ] **6.11** Ship an `orchestration` skill (when to delegate, how to pick a
   specialist and skills, how to wait and collect results) and two example
   specialists.
-- [ ] **6.11** 🚦 **Gate:** the orchestrator spawns two specialists with
-  different skills (one confirmed in the picker), each sees only its own
-  skills, both `report_result`, and the orchestrator summarises their work.
+- [ ] **6.12** 🚦 **Gate:** the orchestrator spawns two specialists with
+  different categories and skills (one chosen by the orchestrator, one by the
+  user in the picker), each sees only its own skills, a specialist's attempt to
+  spawn is rejected, both `report_result`, and the orchestrator summarises
+  their work.
 
 ### v0.7 Hibernate: cold resume across reboots
 
@@ -487,15 +512,46 @@ For a plain TTY, SSH, or desktops without tiling. Off in Hyprland mode by defaul
 - **Resize with several clients:** smallest client wins (tmux default) or the
   most recently active client wins?
 - **Session naming:** auto names from cwd + command, or prompt on create?
-- ~~**Auto mode when every session is attached:** create a new one or fall
-  back to the picker?~~ **Decided (2026-11-20):** create a new session (see the
-  worked example in §2.3).
-- **Specialists spawning specialists:** allow nesting (a tree), or only one
-  orchestrator level? Nesting needs a depth limit.
-- **Skill picker timing:** block the agent until the human confirms, or start
-  with defaults and let the human add skills later (`prefix+k`)?
-- **Specialist profile format:** Markdown + frontmatter (like skills) or a
-  `[specialists]` table in `config.toml`?
+- **"Last touched" and Hyprland resizes:** `last_touched_at` currently updates
+  on keystrokes *and* resizes, but Hyprland re-tiles (resizes) every window
+  when one opens or closes, so all sessions would look "touched". Proposal:
+  count only keystrokes and pastes from a human.
+- **Session vs pane:** a session can hold several panes (v0.4), but agent
+  state, `role` and `skills` are defined per session. Is a session exactly one
+  agent, or can an orchestrator session hold several panes?
+- **Becoming an orchestrator:** is a session an orchestrator because it was
+  started that way (`goatui new --orchestrator`), because it calls
+  `spawn_agent` first, or because it loaded the `orchestration` skill? Can
+  several orchestrators run at once, each with its own specialists?
+- **Specialist lifecycle:** after `report_result`, does the specialist's
+  session close, stay open (idle) for follow-up tasks, or go to sleep? Can the
+  orchestrator send it a second task?
+- **Auto mode and specialists:** should `goatui --auto` ever resume a
+  specialist session, or only orchestrators and plain sessions?
+- **Where specialist windows open:** same Hyprland workspace as the
+  orchestrator, a dedicated workspace, or silently (no focus stealing)?
+- **Categories:** who defines the list (free text, or a fixed set in config)?
+  Can a skill belong to several categories (e.g. `ui` and `ux`)? Is the
+  orchestration skill itself in a category?
+- **Native skills leak:** Claude Code also loads `~/.claude/skills` and the
+  project's `.claude/skills` on its own, so a specialist may see more than
+  its GoATUI skills. Accept it, or start specialists with an isolated config?
+- **Frontmatter compatibility:** check that Claude Code accepts the extra
+  `category` field in SKILL.md, so the same folder works in both tools.
+- **Supported agents for v1.0:** Claude Code only, or Codex too? Cold resume
+  (`--continue`) and native skills are agent-specific.
+- **Cold resume of specialists:** after a reboot, are unfinished specialists
+  restored (and their task re-sent), or dropped?
+
+**Decided (2026-11-20):**
+
+- Auto mode creates a new session when every session is attached (§2.3).
+- Only the orchestrator can spawn specialists; one level deep (§2.4).
+- The orchestrator chooses a specialist's skills by default; the user can be
+  the chooser instead (`skills_chooser = "user"`) (§2.4).
+- A specialist loads any number of skills, all from its own category (§2.4).
+- Specialist profiles are Markdown folders, in the same format as Claude Code
+  skills (§2.4).
 - **Security:** the Unix socket is user-only (`0600`); the MCP port listens on
   localhost only. Is a token on the MCP endpoint needed?
 
