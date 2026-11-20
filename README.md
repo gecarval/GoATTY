@@ -37,6 +37,7 @@ go run .
 ├── CONTRIBUTING.md # how to contribute
 └── docs/
     ├── CHARM_API_GUIDE.md # the Charm APIs GoATUI uses, with recipes
+    ├── SERVER_API_GUIDE.md # PTY, emulator, MCP, socket, config, Hyprland APIs
     ├── VISION.md          # vision, milestones and tasks
     └── LEARNING.md        # Bubble Tea, Bubbles and Lip Gloss resources
 ```
@@ -44,7 +45,8 @@ go run .
 ## Docs
 
 - [Vision and roadmap](docs/VISION.md): where GoATUI is going, versions, milestones and tasks
-- [Charm API guide](docs/CHARM_API_GUIDE.md): the Bubble Tea, Bubbles and Lip Gloss APIs GoATUI uses
+- [Charm API guide](docs/CHARM_API_GUIDE.md): the Bubble Tea, Bubbles, Lip Gloss and Glamour APIs GoATUI uses (client)
+- [Server API guide](docs/SERVER_API_GUIDE.md): PTY, terminal emulator, MCP, socket, config, skills, Hyprland and notifications (server)
 - [Learning resources](docs/LEARNING.md)
 
 ## Contributing
