@@ -19,6 +19,7 @@ import (
 	"github.com/gecarval/GoaTTY/internal/config"
 	"github.com/gecarval/GoaTTY/internal/protocol"
 	"github.com/gecarval/GoaTTY/internal/server"
+	"github.com/gecarval/GoaTTY/internal/transcript"
 )
 
 // TestHelpMatchesDocs keeps `goatty --help` and DOCUMENTATION.md §4 equal.
@@ -151,5 +152,29 @@ func TestConnectStartsServer(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "state", "server.log")); err != nil {
 		t.Fatalf("no server log: %v", err)
+	}
+}
+
+func TestLogCommand(t *testing.T) {
+	state := t.TempDir()
+	t.Setenv("GOATTY_STATE_DIR", state)
+	t.Setenv("XDG_CONFIG_HOME", state)
+	w, err := transcript.Open(filepath.Join(state, "sessions", "api", "transcript.log"), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"go test ./...", "ls", "go vet"} {
+		w.Append(transcript.Entry{By: "user", Prompt: p})
+	}
+	out := captureStdout(t, func() {
+		if err := run([]string{"log", "api", "--grep", "^go", "--tail", "1"}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if strings.Count(out, "<entry") != 1 || !strings.Contains(out, "<prompt>go vet</prompt>") {
+		t.Fatalf("log output:\n%s", out)
+	}
+	if err := run([]string{"log", "nope"}); err == nil {
+		t.Fatal("missing transcript gave no error")
 	}
 }

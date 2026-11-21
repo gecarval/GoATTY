@@ -395,8 +395,31 @@ In order of trust:
 | Claude Code | `claude`   | `claude --resume <id>`, else `claude --continue` |
 | AGY         | `agy`      | `agy --conversation <id>`, else `agy --continue` |
 | Pi          | `pi`       | `pi --session <id>`, else `pi --continue`        |
-| Codex       | `codex`    | not decided yet                                  |
-| OpenCode    | `opencode` | not decided yet                                  |
+| Codex       | `codex`    | `codex resume <id>`, else `codex resume --last`  |
+| OpenCode    | `opencode` | `opencode --session <id>`, else `opencode --continue` |
+
+### Installing the Claude Code integration
+
+GoaTTY reads agent states off the screen on its own, but a hook is exact and
+also gives GoaTTY Claude's session id (for resume) and its conversation log
+(for complete transcript answers). Add this to `~/.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "goatty report-state working --agent claude" }] }],
+    "PreToolUse":       [{ "matcher": "*", "hooks": [{ "type": "command", "command": "goatty report-state working --agent claude" }] }],
+    "Notification":     [{ "hooks": [{ "type": "command", "command": "goatty report-state blocked --agent claude" }] }],
+    "Stop":             [{ "hooks": [{ "type": "command", "command": "goatty report-state done --agent claude" }] }]
+  }
+}
+```
+
+`goatty report-state` reads the hook's JSON from its input, and does nothing
+outside GoaTTY, so the hooks are safe in every terminal. Codex has hooks of
+the same shape (`session_id` in their input), AGY's report `conversationId`,
+and Pi and OpenCode take an extension or plugin that runs the same command;
+those four haven't been tried with GoaTTY yet.
 
 The commands can be changed in `[agents.<name>]` (§12).
 
@@ -978,10 +1001,14 @@ resume   = "pi --session {id}"
 continue = "pi --continue"
 
 [agents.codex]
-command = "codex"                 # resume and continue: not known yet
+command  = "codex"
+resume   = "codex resume {id}"
+continue = "codex resume --last"
 
 [agents.opencode]
-command = "opencode"              # resume and continue: not known yet
+command  = "opencode"
+resume   = "opencode --session {id}"
+continue = "opencode --continue"
 ```
 
 Besides `config.toml`, the config folder holds:

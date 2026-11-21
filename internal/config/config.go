@@ -179,8 +179,8 @@ func Default() *Config {
 			"claude":   {Command: "claude", Resume: "claude --resume {id}", Continue: "claude --continue"},
 			"agy":      {Command: "agy", Resume: "agy --conversation {id}", Continue: "agy --continue"},
 			"pi":       {Command: "pi", Resume: "pi --session {id}", Continue: "pi --continue"},
-			"codex":    {Command: "codex"},
-			"opencode": {Command: "opencode"},
+			"codex":    {Command: "codex", Resume: "codex resume {id}", Continue: "codex resume --last"},
+			"opencode": {Command: "opencode", Resume: "opencode --session {id}", Continue: "opencode --continue"},
 		},
 	}
 }
