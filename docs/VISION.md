@@ -314,6 +314,9 @@ goatty ls              # list sessions as a tree (for scripts and Hyprland binds
 goatty log <name>      # print a transcript (--sub, --tail N, --grep PATTERN)
 goatty kill <name>     # end a session (and its sub-sessions)
 goatty server          # run the daemon in the foreground (debugging)
+goatty report-state <state>
+                       # for agent hooks: working, idle, blocked or done
+goatty --help, -h      # usage; the full text is in DOCUMENTATION.md §4
 ```
 
 `goatty attach <session> --sub <name>` exists only for GoaTTY itself, to open
@@ -335,9 +338,12 @@ token_env  = "GOATTY_MCP_TOKEN"          # an environment variable
 ```
 
 Set at most one of the three. With a token set, GoaTTY refuses MCP requests
-that don't carry it and hands it to the agents it starts (how each agent sends
+that don't carry it (as `Authorization: Bearer <token>`) and hands it to the agents it starts (how each agent sends
 an MCP header is still to check). Listening beyond localhost, for example for
 agents on another machine, requires a token.
+
+Every MCP tool, with its arguments, is listed in the user guide:
+[DOCUMENTATION.md §11](DOCUMENTATION.md#11-mcp-tools-for-agents).
 
 ### 3.5 Orchestrator and specialists
 
@@ -988,7 +994,8 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   the name instead. *Done when:* `goatty -a` in two windows gives two
   sessions without asking.
 - [ ] **3.4** CLI: `new`, `attach`, `ls`, `kill`; `config.toml` `[resume] mode = "auto"`.
-  *Done when:* each command works from a script.
+  *Done when:* each command works from a script, and `goatty --help` prints
+  the text in DOCUMENTATION.md §4.
 - [ ] **3.5** Compact status line: session · agent state · clients;
   Ctrl+Shift+F1 shows help; Ctrl+Shift+S opens the picker to **switch**
   session in the same window. *Done when:* switching keeps both sessions running.
@@ -1169,7 +1176,8 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   `http.Server.Shutdown`, restore the terminal; no orphans.
 - [ ] **R.3** CI on GitHub Actions: `go vet`, `gofmt`, `go test -race`.
 - [ ] **R.4** Releases with GoReleaser; AUR package `goatty-bin`.
-- [ ] **R.5** Docs: README with Hyprland setup, a GIF, and a man page.
+- [ ] **R.5** Docs: README with Hyprland setup, a GIF, and a man page;
+  DOCUMENTATION.md matches what shipped.
 - [ ] **R.6** Fonts: ligatures and colour emoji (shaping with
   `go-text/typesetting`, fallback to an emoji font). *Done when:* `->` and
   `!=` join in a ligature font and 🐐 draws in colour.
