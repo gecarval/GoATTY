@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/gecarval/GoaTTY/internal/config"
+	"github.com/gecarval/GoaTTY/internal/notify"
 	"github.com/gecarval/GoaTTY/internal/protocol"
 )
 
@@ -27,6 +28,7 @@ type Server struct {
 	cfg      *config.Config
 	log      *log.Logger
 	mcpToken string
+	notify   func(title, body string)
 	sockPath string
 	stateDir string
 
@@ -47,6 +49,9 @@ type Server struct {
 type Hooks struct {
 	// SessionEnded runs on the loop when a session's main program exited.
 	SessionEnded func(id string)
+	// HelperDone runs on the loop when a helper pane's program ended: what
+	// it ran, who asked, and the exit code (never what was typed).
+	HelperDone func(sessionID, command, by string, code int)
 }
 
 // Options configure a server.
@@ -55,6 +60,8 @@ type Options struct {
 	Socket   string // "" = config.SocketPath()
 	StateDir string // "" = config.StateDir()
 	Logger   *log.Logger
+	// Notify shows a desktop notification; nil uses notify-send.
+	Notify func(title, body string)
 	// MCPToken is handed to every program in GOATTY_MCP_TOKEN, so agents
 	// GoaTTY starts can send it (task 4.5).
 	MCPToken string
@@ -71,6 +78,9 @@ func New(o Options) *Server {
 	if o.StateDir == "" {
 		o.StateDir = config.StateDir()
 	}
+	if o.Notify == nil {
+		o.Notify = notify.Send
+	}
 	if o.Logger == nil {
 		o.Logger = log.New(os.Stderr, "goatty server: ", log.LstdFlags)
 	}
@@ -78,6 +88,7 @@ func New(o Options) *Server {
 		cfg:      o.Config,
 		log:      o.Logger,
 		mcpToken: o.MCPToken,
+		notify:   o.Notify,
 		sockPath: o.Socket,
 		stateDir: o.StateDir,
 		loop:     make(chan func(), 256),

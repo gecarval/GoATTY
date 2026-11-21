@@ -268,5 +268,5 @@ func (s *Server) action(c *client, name string) error {
 	if c.sess == nil {
 		return errNotAttached
 	}
-	return fmt.Errorf("%s: not available yet", name)
+	return s.paneAction(c.sess, name)
 }
