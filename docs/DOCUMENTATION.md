@@ -903,7 +903,8 @@ skills_chooser = "orchestrator"   # who picks a specialist's skills (§7):
                                   # "orchestrator" | "user"
 
 [font]
-family    = "monospace"           # any installed font, e.g. "JetBrains Mono"
+family    = "FiraCode Nerd Font Mono"  # any installed font; a Nerd Font draws
+                                       # the icons lsd and prompt themes use
 size      = 11.0                  # in points; goatty_mod+= / - change it per session
 ligatures = true                  # false: draw -> and != as separate characters
 emoji     = "Noto Color Emoji"    # colour emoji font, used when the main font

@@ -149,7 +149,7 @@ func Default() *Config {
 	}
 	return &Config{
 		SkillsChooser: "orchestrator",
-		Font:          Font{Family: "monospace", Size: 11, Ligatures: true, Emoji: "Noto Color Emoji"},
+		Font:          Font{Family: "FiraCode Nerd Font Mono", Size: 11, Ligatures: true, Emoji: "Noto Color Emoji"},
 		Window:        Window{Padding: 4, ScrollbackLines: 10000, CursorShape: "block", CursorBlink: true},
 		Colors: Colors{
 			Foreground: "#c5c8c6", Background: "#1d1f21", Cursor: "#c5c8c6", Selection: "#373b41",

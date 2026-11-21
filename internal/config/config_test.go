@@ -63,7 +63,7 @@ help = ""
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Font.Size != 14 || c.Font.Family != "monospace" {
+	if c.Font.Size != 14 || c.Font.Family != "FiraCode Nerd Font Mono" {
 		t.Fatalf("font = %+v", c.Font)
 	}
 	b := c.Bindings()
