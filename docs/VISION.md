@@ -123,6 +123,10 @@ What a GoaTTY window does:
   protocol (or sixel). `tuios.dev/vt` already parses both and keeps the image
   state (`KittyState`, sixel markers in cells); the window draws the pictures.
   *(Decided 2026-11-21: ligatures, colour emoji and images by v1.0.)*
+- **Looks the way you set it:** the font, its size, ligatures, padding,
+  scrollback length, cursor and colours come from `[font]`, `[window]` and
+  `[colors]` in `config.toml`. Every option, with its default, is listed in
+  [DOCUMENTATION.md §12](DOCUMENTATION.md#12-configuration).
 - **Owns all input.** Keys (encoded for the program, including the kitty
   keyboard protocol), mouse, input methods, selection and the Wayland clipboard
   (§3.9). Nothing else gets to the keys first. GoaTTY's own shortcuts are
@@ -755,8 +759,8 @@ It goes to the Wayland clipboard, and optionally to the primary selection
 ```toml
 [clipboard]
 copy_on_select = true            # false: copy only with Ctrl+Shift+C
-copy_key       = "ctrl+shift+c"
-paste_key      = "ctrl+shift+v"
+copy_key       = "goatty_mod+c"   # goatty_mod is Ctrl+Shift by default (§3.10)
+paste_key      = "goatty_mod+v"
 target         = "clipboard"     # "clipboard" | "primary" | "both"
 confirm_multiline_paste = false  # ask before pasting several lines without bracketed paste
 ```
@@ -785,8 +789,12 @@ key. Every other key goes to the program.
 
 ```toml
 [keys]
-goatty_mod = "ctrl+shift"   # like kitty_mod; every shortcut can be rebound
+goatty_mod     = "ctrl+shift"     # like kitty_mod
+session_picker = "goatty_mod+s"   # every shortcut can be rebound, or "" to turn it off
 ```
+
+The name of every shortcut is in
+[DOCUMENTATION.md §12](DOCUMENTATION.md#12-configuration).
 
 ---
 
@@ -1172,8 +1180,9 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 
 - [ ] **R.1** Config file complete with defaults: `goatty_mod` and key bindings, shell, resume
   mode, skills chooser and sources, orchestration limits, MCP listen address
-  and token, transcript size, agent commands, clipboard, window and font,
-  notifications.
+  and token, transcript size, agent commands, clipboard, `[font]`,
+  `[window]`, `[colors]`, notifications; exactly the options documented in
+  DOCUMENTATION.md §12.
 - [ ] **R.2** Clean shutdown: SIGHUP every process group, close PTYs,
   `http.Server.Shutdown`, restore the terminal; no orphans.
 - [ ] **R.3** CI on GitHub Actions: `go vet`, `gofmt`, `go test -race`.
@@ -1225,6 +1234,10 @@ the tasks: 1.1 (GUI toolkit), 4.5 (how each agent sends an MCP header), 6.6
   (§2).
 - Agents are recognised by their integration, then the process name, then,
   as a fallback, an interpreter's command line (§3.8).
+- Every config option, with its default, is documented in DOCUMENTATION.md
+  §12, including the new `[font]`, `[window]` and `[colors]` sections and a
+  name for each shortcut in `[keys]`; copy and paste keys default to
+  `goatty_mod+c` and `goatty_mod+v`.
 
 **Decided (2026-11-21):**
 

@@ -183,7 +183,8 @@ Ctrl+V does whatever the program uses it for: it inserts the next key
 literally in a shell, starts a block selection in vim and pastes an image in
 Claude Code. Use Ctrl+Shift+V to paste text.
 
-To use another modifier than Ctrl+Shift, set `[keys] goatty_mod` (§12).
+To use another modifier than Ctrl+Shift, set `[keys] goatty_mod`. Every
+shortcut can also be changed or turned off one by one in `[keys]` (§12).
 
 ### Select, copy and paste
 
@@ -231,7 +232,8 @@ picker), typing in either reaches the same terminal.
 
 GoaTTY draws ligatures (`->`, `!=`), colour emoji 🐐, and images. Programs
 show images with the kitty graphics protocol or sixel, for example
-`kitten icat picture.png`.
+`kitten icat picture.png`. Choose the font, its size and the colours in
+`[font]` and `[colors]` (§12).
 
 ---
 
@@ -818,46 +820,108 @@ requires a token.
 
 ## 12. Configuration
 
-Everything lives in `~/.config/goatty/config.toml`. Every setting has a
-default, so the file is optional. Here is a full file with the defaults:
+Everything lives in `~/.config/goatty/config.toml`. The file is optional:
+every option has a default, so leave out anything you don't change. This is
+the complete file, with every option set to its default:
 
 ```toml
-skills_chooser = "orchestrator"   # "orchestrator" | "user": who picks a specialist's skills
+# ~/.config/goatty/config.toml
 
-[resume]
-mode             = "manual"       # "manual": goatty opens the picker | "auto": like goatty --auto
-relaunch_editors = ["nvim", "vim", "hx", "nano"]   # relaunched after a reboot
+shell          = ""               # what a new session runs; "" = your $SHELL
+skills_chooser = "orchestrator"   # who picks a specialist's skills (§7):
+                                  # "orchestrator" | "user"
+
+[font]
+family    = "monospace"           # any installed font, e.g. "JetBrains Mono"
+size      = 11.0                  # in points; goatty_mod+= / - change it per session
+ligatures = true                  # false: draw -> and != as separate characters
+emoji     = "Noto Color Emoji"    # colour emoji font, used when the main font
+                                  # has no glyph
+
+[window]
+padding          = 4              # pixels between the window edge and the text
+scrollback_lines = 10000          # lines kept above the screen, per session
+cursor_shape     = "block"        # "block" | "beam" | "underline"
+                                  # (programs can change it while they run)
+cursor_blink     = true
+
+[colors]
+foreground = "#c5c8c6"
+background = "#1d1f21"
+cursor     = "#c5c8c6"
+selection  = "#373b41"            # background of selected text
+palette    = [                    # the 16 terminal colours, 0 to 15
+  "#1d1f21", "#cc6666", "#b5bd68", "#f0c674", "#81a2be", "#b294bb", "#8abeb7", "#c5c8c6",
+  "#666666", "#d54e53", "#b9ca4a", "#e7c547", "#7aa6da", "#c397d8", "#70c0b1", "#eaeaea",
+]
 
 [keys]
-goatty_mod = "ctrl+shift"         # the modifier for every GoaTTY shortcut, like kitty_mod
+goatty_mod        = "ctrl+shift"  # the modifier in every default below, like kitty_mod
+# A shortcut is "goatty_mod+<key>" or any combination such as "ctrl+alt+p";
+# "" turns it off. Copy and paste are under [clipboard].
+scroll_line_up    = "goatty_mod+up"
+scroll_line_down  = "goatty_mod+down"
+scroll_page_up    = "goatty_mod+page_up"
+scroll_page_down  = "goatty_mod+page_down"
+scroll_top        = "goatty_mod+home"
+scroll_bottom     = "goatty_mod+end"
+font_bigger       = "goatty_mod+equal"
+font_smaller      = "goatty_mod+minus"
+font_reset        = "goatty_mod+backspace"
+open_helper_pane  = "goatty_mod+enter"
+close_helper_pane = "goatty_mod+w"
+next_pane         = "goatty_mod+]"
+previous_pane     = "goatty_mod+["
+session_picker    = "goatty_mod+s"
+make_orchestrator = "goatty_mod+o"
+help              = "goatty_mod+f1"
 
 [clipboard]
-copy_on_select          = true            # false: copy only with Ctrl+Shift+C
-copy_key                = "ctrl+shift+c"
-paste_key               = "ctrl+shift+v"
-target                  = "clipboard"     # "clipboard" | "primary" | "both"
-confirm_multiline_paste = false           # ask before pasting several lines without bracketed paste
+copy_on_select          = true            # copy when you release the mouse;
+                                          # false: copy only with copy_key
+copy_key                = "goatty_mod+c"
+paste_key               = "goatty_mod+v"  # safe paste (§3); ctrl+v always goes
+                                          # to the program
+target                  = "clipboard"     # where copies go:
+                                          # "clipboard" | "primary" | "both"
+confirm_multiline_paste = false           # ask before pasting several lines into
+                                          # a program without bracketed paste
+
+[resume]
+mode             = "manual"       # what plain `goatty` does:
+                                  # "manual" (the picker) | "auto" (like --auto)
+relaunch_editors = ["nvim", "vim", "hx", "nano"]   # relaunched after a reboot,
+                                                   # besides agents (§10)
 
 [notify]
-on = ["blocked", "done"]          # agent states that send a desktop notification
+on = ["blocked", "done"]          # agent states that send a desktop
+                                  # notification; [] = none
 
 [orchestration]
-max_orchestrators = 0             # per user; 0 = no limit
-max_specialists   = 0             # per orchestrator; 0 = no limit
+max_orchestrators = 0             # orchestrators at once, per user; 0 = no limit
+max_specialists   = 0             # specialists per orchestrator; 0 = no limit
 
 [skills]
-sources = ["goatty"]              # add "claude-global" and/or "claude-project"
+sources = ["goatty"]              # skill folders agents may load from:
+                                  # "goatty", "claude-global", "claude-project"
 
 [transcripts]
-max_size = "1MB"                  # per transcript file
+max_size = "1MB"                  # per transcript file; past it, the oldest
+                                  # entries are dropped
 
 [mcp]
-listen = "127.0.0.1:7777"         # add token, token_file or token_env to require a token
+listen = "127.0.0.1:7777"         # the MCP server's address; anything beyond
+                                  # localhost requires a token
+# No token by default. To require one, set exactly one of these:
+# token      = "a-long-random-string"
+# token_file = "~/.config/goatty/mcp.key"
+# token_env  = "GOATTY_MCP_TOKEN"
 
+# One table per agent. {id} is the agent's own session id.
 [agents.claude]
-command  = "claude"
-resume   = "claude --resume {id}" # {id} = the agent's own session id
-continue = "claude --continue"    # used when no id was saved
+command  = "claude"               # how the agent starts and is recognised
+resume   = "claude --resume {id}" # relaunch after a reboot, when the id is known
+continue = "claude --continue"    # relaunch when no id was saved
 
 [agents.agy]
 command  = "agy"
@@ -870,13 +934,11 @@ resume   = "pi --session {id}"
 continue = "pi --continue"
 
 [agents.codex]
-command = "codex"
+command = "codex"                 # resume and continue: not known yet
 
 [agents.opencode]
-command = "opencode"
+command = "opencode"              # resume and continue: not known yet
 ```
-
-Font and window settings will be added with the window itself (v0.1).
 
 Besides `config.toml`, the config folder holds:
 
