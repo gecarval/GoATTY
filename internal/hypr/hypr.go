@@ -140,3 +140,10 @@ func shellQuote(s string) string {
 	}
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
+
+// MoveToWorkspace moves a process's window to a workspace without
+// following it.
+func MoveToWorkspace(pid, workspace int) error {
+	_, err := run("dispatch", "movetoworkspacesilent", fmt.Sprintf("%d,pid:%d", workspace, pid))
+	return err
+}

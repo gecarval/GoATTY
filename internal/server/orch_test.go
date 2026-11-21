@@ -119,6 +119,7 @@ func TestOrchestration(t *testing.T) {
 	if res.Sub != "A2" || !strings.HasSuffix(res.Transcript, filepath.Join("api", "subs", "A2", "transcript.log")) {
 		t.Fatalf("spawn result %+v", res)
 	}
+	waitFor(t, "the specialist's window", func() bool { return len(e.windows()) > 0 })
 	w := e.windows()
 	if len(w) != 1 || strings.Join(w[0][1:], " ") != "attach api --sub A2" {
 		t.Fatalf("window %q", w)

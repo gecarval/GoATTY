@@ -732,7 +732,17 @@ conversation" flag in the same folder.
 specialist's window on its workspace, each agent resumed.
 
 To have the server ready at login, add `exec-once = goatty server` to your
-Hyprland config.
+Hyprland config, or use the systemd user unit in `packaging/goatty.service`:
+
+```sh
+cp packaging/goatty.service ~/.config/systemd/user/
+systemctl --user enable --now goatty.service
+```
+
+Your shell history is kept per session too, so ↑ in a resumed session shows
+that session's commands. Commands that look like they carry a secret
+(`export GITHUB_TOKEN=…`, an `Authorization:` header, `user:password@` in a
+URL) are left out of that history file.
 
 ---
 

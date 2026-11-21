@@ -69,6 +69,11 @@ type sess struct {
 	task            string            // a specialist's first task
 	choosing        bool              // waiting for the person to pick skills
 	report          *report           // a specialist's last report
+
+	// Persistence (persist.go).
+	saveTimer *time.Timer
+	sleeping  *saved       // saved before a reboot and not running yet
+	fg        pane.Process // the program in front, for the relaunch policy
 }
 
 // panes returns every pane of the session itself, helpers included (not of
@@ -173,6 +178,10 @@ func (s *Server) startPane(se *sess, command []string, cwd string, cols, rows in
 		"GOATTY_MCP_URL=" + s.mcpURL(),
 		"GOATTY_SOCKET=" + s.sockPath,
 	}
+	if main {
+		env = append(env, "GOATTY_HISTFILE="+s.histFile(se)) // per-session history (task 8.4)
+		_ = os.MkdirAll(s.sessionDir(se), 0o700)
+	}
 	if s.mcpToken != "" {
 		env = append(env, "GOATTY_MCP_TOKEN="+s.mcpToken)
 	}
@@ -237,6 +246,7 @@ func (s *Server) createSession(name, cwd string, command []string) (*sess, error
 	se.syncWatchers()
 	s.sessions = append(s.sessions, se)
 	s.log.Printf("session %s (%s) started", se.meta.Name, se.meta.ID)
+	s.saveSoon(se)
 	return se, nil
 }
 
@@ -270,6 +280,7 @@ func (s *Server) endSession(se *sess) {
 	}
 	se.clients = map[*client]struct{}{}
 	se.syncWatchers()
+	s.forget(se)
 	if se.parent != nil {
 		se.parent.subs = slices.DeleteFunc(se.parent.subs, func(x *sess) bool { return x == se })
 	} else {
@@ -283,6 +294,10 @@ func (s *Server) endSession(se *sess) {
 // killSession hangs up a session and its sub-sessions; they end when their
 // programs exit. Loop only.
 func (s *Server) killSession(se *sess) {
+	if se.sleeping != nil {
+		s.endSession(se) // nothing runs: it just goes
+		return
+	}
 	for _, sub := range se.subs {
 		s.killSession(sub)
 	}
@@ -304,7 +319,7 @@ func (s *Server) info(se *sess) protocol.SessionInfo {
 		ID: se.meta.ID, Letter: se.meta.Letter, Name: se.meta.Name, Kind: string(se.meta.Kind),
 		Specialist: se.meta.Specialist, CreatedAt: se.meta.CreatedAt, LastTouched: se.meta.LastTouched,
 		Clients: len(se.clients), Agent: se.agent, State: se.state, Cwd: se.meta.Cwd,
-		Workspace: se.meta.Workspace,
+		Workspace: se.meta.Workspace, Sleeping: se.sleeping != nil,
 	}
 	if se.parent != nil {
 		in.Parent = se.parent.meta.ID
@@ -351,8 +366,10 @@ func (s *Server) fit(se *sess) {
 	}
 }
 
-// refresh sends every window of the session its current details. Loop only.
+// refresh sends every window of the session its current details and saves
+// them. Loop only.
 func (s *Server) refresh(se *sess) {
+	s.saveSoon(se)
 	in := s.info(se)
 	fs := s.fontSize(se)
 	for c := range se.clients {
