@@ -199,6 +199,7 @@ setting:
 
 ```toml
 [resume]
+mode             = "manual"   # "manual" (picker) | "auto" (as goatty --auto)
 relaunch_editors = ["nvim", "vim", "hx", "nano"]
 ```
 
@@ -286,8 +287,8 @@ goatty server          # run the daemon in the foreground (debugging)
 `goatty attach <session> --sub <name>` exists only for GoaTTY itself, to open
 a specialist's window; the picker never offers it.
 
-Config: `~/.config/goatty/config.toml` with `resume = "manual" | "auto"`, so
-`goatty` alone can default to auto mode.
+Config: `~/.config/goatty/config.toml` with `[resume] mode = "manual" | "auto"`,
+so `goatty` alone can default to auto mode.
 
 ### 3.5 Orchestrator and specialists
 
@@ -821,7 +822,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   Enter on `+ new` creates a session.
 - [ ] **3.3** `--auto` mode: most recently touched **unattached** session,
   else create a new one. *Done when:* `goatty -a` in two windows gives two sessions.
-- [ ] **3.4** CLI: `new`, `attach`, `ls`, `kill`; `config.toml` `resume = "auto"`.
+- [ ] **3.4** CLI: `new`, `attach`, `ls`, `kill`; `config.toml` `[resume] mode = "auto"`.
   *Done when:* each command works from a script.
 - [ ] **3.5** Compact status line: session · agent state · clients · prefix
   hint; `prefix+?` toggles help; `prefix+s` opens the picker to **switch**
