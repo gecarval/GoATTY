@@ -1048,7 +1048,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 
 ### v0.2 Herd: server and windows
 
-- [ ] **2.1** `internal/protocol`: messages `hello`, `list_sessions`,
+- [x] **2.1** `internal/protocol`: messages `hello`, `list_sessions`,
   `create_session`, `attach`, `detach`, `input`, `resize`, `frame`,
   `session_event`. Versioned (`proto: 1`). *Done when:* round-trip unit tests pass.
 - [ ] **2.2** `goatty server`: Unix socket at `$XDG_RUNTIME_DIR/goatty/goatty.sock`
