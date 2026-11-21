@@ -23,6 +23,33 @@ tree building, formatted, vetted and tested at every commit. The golden rule:
 
 Everything lands through review. Don't push to `main` directly.
 
+### Repository owners and maintainers
+
+If you have write access to the repository (the owner, or a maintainer given
+that permission), **don't fork**: work in a branch of the repository itself
+and merge it yourself.
+
+1. **Branch** from an up-to-date `main` with a [named branch](#branch-naming):
+   ```sh
+   git switch main && git pull
+   git switch -c feat/pane-splitting
+   ```
+2. Commit in [conventional](#commit-format), buildable steps, with
+   [tests](#every-fix-ships-with-a-test).
+3. Run [the checklist](#the-pre-pr-checklist) until every gate is green.
+4. **Merge** into `main` with a merge commit, so the branch stays visible in
+   the history, then push and delete the branch:
+   ```sh
+   git switch main && git pull
+   git merge --no-ff feat/pane-splitting
+   git push
+   git branch -d feat/pane-splitting
+   ```
+
+The rules are the same as for a pull request (one concern per branch, every
+gate green, documented); only the fork and the review step are skipped. Never
+commit straight to `main`.
+
 ---
 
 ## Branch naming
