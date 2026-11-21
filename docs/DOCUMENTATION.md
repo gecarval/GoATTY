@@ -73,10 +73,11 @@ session keeps its letter. After `Z` come `AA`, `AB`, and so on.
 ```sh
 git clone git@github.com:gecarval/GoaTTY.git
 cd GoaTTY
-go build -o goatty ./cmd/goatty
+make vulkan    # or: make opengl
 ```
 
-Copy `goatty` to a folder on your `PATH`. From v1.0 there is an AUR package:
+`make vulkan` needs the `vulkan-headers` package; `make opengl` doesn't.
+Copy `bin/vulkan/goatty` (or `bin/opengl/goatty`) to a folder on your `PATH`. From v1.0 there is an AUR package:
 `yay -S goatty-bin`.
 
 ### Your first session

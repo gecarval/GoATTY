@@ -6,20 +6,31 @@ A terminal emulator for running and managing coding agents, written in Go. Its o
 
 ## Requirements
 
-- Go 1.27+
+- Go 1.27+ with cgo, and the Wayland, EGL and xkbcommon development files
+  (present on Arch)
+- `vulkan-headers` for the Vulkan build (`sudo pacman -S vulkan-headers`)
 
 ## Build and run
 
-```sh
-go build -o goatty ./cmd/goatty
-./goatty
-```
-
-Or run it directly:
+GoaTTY draws with the GPU through Gio, and each build uses one graphics
+backend:
 
 ```sh
-go run ./cmd/goatty
+make vulkan   # Vulkan only        → bin/vulkan/goatty, bin/vulkan/gio-spike
+make opengl   # OpenGL (EGL) only  → bin/opengl/goatty, bin/opengl/gio-spike
+make          # both
+make check    # the pre-PR gates from CONTRIBUTING.md
 ```
+
+`gio-spike` is the window test from task 1.1: a grid of cells that logs your
+key presses, with the renderer in its title. Try both:
+
+```sh
+bin/vulkan/gio-spike
+bin/opengl/gio-spike
+```
+
+Or run GoaTTY directly: `go run ./cmd/goatty`.
 
 ## Keys
 
@@ -32,8 +43,10 @@ go run ./cmd/goatty
 
 ```
 .
+├── Makefile        # vulkan, opengl and check targets
 ├── cmd/goatty/
 │   └── main.go     # program entry point
+├── cmd/gio-spike/  # Gio window spike (task 1.1), one renderer per build
 ├── internal/ui/
 │   └── simplepage.go # under-construction page (tea.Model)
 ├── CONTRIBUTING.md # how to contribute
