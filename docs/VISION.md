@@ -1108,15 +1108,15 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 
 ### v0.4 Bleat: MCP server
 
-- [ ] **4.1** MCP server in the daemon (`127.0.0.1:7777`, port from config),
+- [x] **4.1** MCP server in the daemon (`127.0.0.1:7777`, port from config),
   Streamable HTTP. *Done when:* MCP Inspector connects.
-- [ ] **4.2** Bridge: handlers send `{action, args, reply chan}` to the event
+- [x] **4.2** Bridge: handlers send `{action, args, reply chan}` to the event
   loop and `select` on reply / `ctx.Done()` / a 5 s timeout.
-- [ ] **4.3** Caller identity from a `caller` argument (filled from
+- [x] **4.3** Caller identity from a `caller` argument (filled from
   `$GOATTY_SESSION` / `$GOATTY_PANE_ID`).
-- [ ] **4.4** Tools: `list_sessions`, `new_session`, `read_pane` (last N lines,
+- [x] **4.4** Tools: `list_sessions`, `new_session`, `read_pane` (last N lines,
   ANSI stripped), `send_text` (bracketed paste + optional submit).
-- [ ] **4.5** Optional token (`[mcp] token`, `token_file` or `token_env`; at
+- [x] **4.5** Optional token (`[mcp] token`, `token_file` or `token_env`; at
   most one), off by default; required when `listen` isn't localhost. *Done
   when:* with a token set, a request without it is refused and an agent
   started by GoaTTY still connects.

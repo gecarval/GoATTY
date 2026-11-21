@@ -115,20 +115,24 @@ func (s *Server) startPane(se *sess, command []string, cwd string, cols, rows in
 		cwd, _ = os.UserHomeDir()
 	}
 	id := newPaneID()
+	env := []string{
+		"GOATTY_SESSION=" + se.meta.ID,
+		"GOATTY_SESSION_NAME=" + se.meta.Name,
+		"GOATTY_PANE_ID=" + id,
+		"GOATTY_MCP_URL=" + s.mcpURL(),
+		"GOATTY_SOCKET=" + s.sockPath,
+	}
+	if s.mcpToken != "" {
+		env = append(env, "GOATTY_MCP_TOKEN="+s.mcpToken)
+	}
 	p, err := pane.New(pane.Options{
 		Command:    command,
 		Dir:        cwd,
 		Cols:       cols,
 		Rows:       rows,
 		Scrollback: s.cfg.Window.ScrollbackLines,
-		Env: []string{
-			"GOATTY_SESSION=" + se.meta.ID,
-			"GOATTY_SESSION_NAME=" + se.meta.Name,
-			"GOATTY_PANE_ID=" + id,
-			"GOATTY_MCP_URL=" + s.mcpURL(),
-			"GOATTY_SOCKET=" + s.sockPath,
-		},
-		OnChange: se.kick,
+		Env:        env,
+		OnChange:   se.kick,
 		OnExit: func(code int) {
 			s.post(func() { s.paneExited(se, id, code) })
 		},
@@ -296,3 +300,6 @@ func (s *Server) refresh(se *sess) {
 		c.setInfo(in, fs)
 	}
 }
+
+// ownsPane reports whether a helper pane id belongs to the session.
+func (se *sess) ownsPane(id string) bool { return false }

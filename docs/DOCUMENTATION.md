@@ -841,7 +841,9 @@ token_env  = "GOATTY_MCP_TOKEN"          # an environment variable that holds it
 ```
 
 With a token set, GoaTTY refuses calls without it, and agents send it as a
-header. For Claude Code:
+header. Every terminal GoaTTY starts has the token in `$GOATTY_MCP_TOKEN`, so
+an agent's MCP settings can refer to it instead of holding a copy. For Claude
+Code:
 
 ```sh
 claude mcp add --scope user --transport http goatty http://127.0.0.1:7777/mcp \
@@ -1015,6 +1017,9 @@ Every terminal GoaTTY starts has these variables:
 | `GOATTY_SESSION` | the session (or sub-session) this terminal belongs to |
 | `GOATTY_PANE_ID` | this terminal's pane |
 | `GOATTY_MCP_URL` | the MCP server's address, `http://127.0.0.1:7777/mcp` |
+| `GOATTY_MCP_TOKEN` | the MCP token, only when one is set (§11) |
+| `GOATTY_SESSION_NAME` | the session's name, for prompts and scripts |
+| `GOATTY_SOCKET` | the server's socket, so `goatty report-state` reaches it |
 
 ---
 
