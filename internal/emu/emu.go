@@ -67,6 +67,10 @@ type Emulator interface {
 	Paste(text string) []byte
 	// Modes returns the modes a window acts on.
 	Modes() grid.Modes
+	// SetCellSize tells the emulator a cell's size in pixels.
+	SetCellSize(w, h int)
+	// Picture returns an image shown in the terminal, by id.
+	Picture(id uint32) *Picture
 	// SetCallbacks sets the callbacks.
 	SetCallbacks(cb Callbacks)
 	// Close stops the emulator.

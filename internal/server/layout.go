@@ -4,6 +4,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/gecarval/GoaTTY/internal/emu"
 	"github.com/gecarval/GoaTTY/internal/grid"
 	"github.com/gecarval/GoaTTY/internal/input"
 	"github.com/gecarval/GoaTTY/internal/pane"
@@ -46,6 +47,8 @@ type layout struct {
 	focus      int // 0 the main pane, i helpers[i-1]
 	cols, rows int
 	lastScroll int // the focused pane's scroll in the last Screen, for Text
+	cellW      int // a cell's size in pixels, from the windows
+	cellH      int
 }
 
 func newLayout(main *pane.Pane, cols, rows int) *layout {
@@ -255,6 +258,9 @@ func (l *layout) Mouse(m input.Mouse) (bool, error) {
 // addHelper adds a helper pane at the bottom and focuses it.
 func (l *layout) addHelper(h *helper) {
 	l.mu.Lock()
+	if l.cellW > 0 {
+		_ = h.pane.SetCellSize(l.cellW, l.cellH)
+	}
 	l.helpers = append(l.helpers, h)
 	l.focus = len(l.helpers)
 	l.mu.Unlock()
@@ -311,4 +317,34 @@ func (l *layout) helperList() []*helper {
 // tailOf returns a pane's last lines with text.
 func tailOf(p *pane.Pane, n int) string {
 	return strings.Join(p.TailText(n), "\n")
+}
+
+// SetCellSize tells every pane a cell's size in pixels.
+func (l *layout) SetCellSize(w, h int) {
+	l.mu.Lock()
+	l.cellW, l.cellH = w, h
+	ps := []*pane.Pane{l.main}
+	for _, hp := range l.helpers {
+		ps = append(ps, hp.pane)
+	}
+	l.mu.Unlock()
+	for _, p := range ps {
+		_ = p.SetCellSize(w, h)
+	}
+}
+
+// Picture finds a picture by id in the panes.
+func (l *layout) Picture(id uint32) *emu.Picture {
+	l.mu.Lock()
+	ps := []*pane.Pane{l.main}
+	for _, hp := range l.helpers {
+		ps = append(ps, hp.pane)
+	}
+	l.mu.Unlock()
+	for _, p := range ps {
+		if pic := p.Picture(id); pic != nil {
+			return pic
+		}
+	}
+	return nil
 }

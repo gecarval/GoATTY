@@ -74,6 +74,11 @@ type Cell struct {
 	Attr Attr   `json:"a,omitempty"`
 	Wide bool   `json:"w,omitempty"` // the first half of a two-column character
 	Cont bool   `json:"c,omitempty"` // the second half: draw nothing
+	// Img is set on cells an image covers: the image's id and which of its
+	// cells this is (row IR, column IC from its top-left).
+	Img uint32 `json:"i,omitempty"`
+	IR  uint16 `json:"ir,omitempty"`
+	IC  uint16 `json:"ic,omitempty"`
 }
 
 // Blank reports whether the cell shows nothing and has no background.

@@ -147,6 +147,21 @@ func (p *Program) Resize(cols, rows int) error {
 	return nil
 }
 
+// SetCellSize tells the emulator a cell's size in pixels.
+func (p *Program) SetCellSize(w, h int) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.term.SetCellSize(w, h)
+	return nil
+}
+
+// Picture returns an image by id.
+func (p *Program) Picture(id uint32) *emu.Picture {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.term.Picture(id)
+}
+
 // Screen returns the viewport.
 func (p *Program) Screen(scroll int) *grid.Screen {
 	p.mu.Lock()

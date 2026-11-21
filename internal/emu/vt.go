@@ -15,8 +15,9 @@ import (
 
 // VT is the Emulator backed by tuios.dev/vt.
 type VT struct {
-	t     vt.Terminal
-	title string
+	t      vt.Terminal
+	title  string
+	images *imageStore
 }
 
 var _ Emulator = (*VT)(nil)
@@ -29,6 +30,7 @@ func New(cols, rows, scrollback int) *VT {
 	}
 	v := &VT{t: vt.NewWithScrollback(max(cols, 1), max(rows, 1), scrollback)}
 	v.SetCallbacks(Callbacks{})
+	v.setupImages()
 	return v
 }
 
@@ -219,6 +221,9 @@ func cursorShape(s vt.CursorStyle) grid.CursorShape {
 
 // convertCell turns an emulator cell into a grid cell.
 func convertCell(c *uv.Cell) grid.Cell {
+	if id, row, col, ok := vt.ParseSixelMarker(c.Content); ok {
+		return grid.Cell{Img: id, IR: uint16(row), IC: uint16(col), BG: convertColor(c.Style.Bg)}
+	}
 	g := grid.Cell{
 		FG:   convertColor(c.Style.Fg),
 		BG:   convertColor(c.Style.Bg),
@@ -300,7 +305,7 @@ func (v *VT) lineText(n int) ([]string, bool) {
 }
 
 func cellText(c *uv.Cell) string {
-	if c.Content == "" && c.Width == 1 {
+	if c.Content == "" && c.Width == 1 || vt.IsSixelMarker(c.Content) {
 		return " "
 	}
 	return c.Content

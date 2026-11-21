@@ -1303,7 +1303,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - [ ] **R.6** Fonts: ligatures and colour emoji (shaping with
   `go-text/typesetting`, fallback to an emoji font). *Done when:* `->` and
   `!=` join in a ligature font and 🐐 draws in colour.
-- [ ] **R.7** Images: draw kitty graphics protocol images (and sixel) from the
+- [x] **R.7** Images: draw kitty graphics protocol images (and sixel) from the
   emulator's image state. *Done when:* `kitten icat` shows a picture in a
   GoaTTY window and it scrolls with the text.
 - [ ] **R.8** 🚦 **Gate:** fresh Arch install → `yay -S goatty-bin` → the full

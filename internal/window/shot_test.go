@@ -32,7 +32,11 @@ func TestScreenshot(t *testing.T) {
 	if cmd == "" {
 		cmd = "ls --color=always /usr; printf '\\e[1mbold\\e[0m \\e[3mitalic\\e[0m \\e[4munder\\e[0m \\e[9mstrike\\e[0m \\e[7mreverse\\e[0m \\e[38;2;255;128;0mrgb\\e[0m 名前 🐐 -> != \\n'"
 	}
-	p, err := pane.New(pane.Options{Command: []string{"bash", "--norc", "-i"}, Env: []string{"PS1=\\u@goatty:\\w\\$ "}, Cols: 90, Rows: 20})
+	cfg0 := config.Default()
+	pt0 := painter{shaper: newShaper(), faces: newFaces(resolveFamily(cmpOr(os.Getenv("GOATTY_SHOT_FONT"), cfg0.Font.Family)), cfg0.Font.Emoji)}
+	m0 := measure(pt0.shaper, pt0.faces.regular, float32(cfg0.Font.Size*96/72))
+	p, err := pane.New(pane.Options{Command: []string{"bash", "--norc", "-i"}, Env: []string{"PS1=\\u@goatty:\\w\\$ "}, Cols: 90, Rows: 20,
+		CellW: m0.cellW, CellH: m0.cellH})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +50,7 @@ func TestScreenshot(t *testing.T) {
 	}
 
 	cfg := config.Default()
-	pt := painter{shaper: newShaper(), faces: newFaces(resolveFamily(cmpOr(os.Getenv("GOATTY_SHOT_FONT"), cfg.Font.Family))), theme: newTheme(cfg.Colors)}
+	pt := painter{shaper: newShaper(), faces: newFaces(resolveFamily(cmpOr(os.Getenv("GOATTY_SHOT_FONT"), cfg.Font.Family)), cfg.Font.Emoji), theme: newTheme(cfg.Colors)}
 	pt.m = measure(pt.shaper, pt.faces.regular, float32(cfg.Font.Size*96/72))
 	w, h := s.Cols*pt.m.cellW+16, s.Rows*pt.m.cellH+16
 	win, err := headless.NewWindow(w, h)
@@ -58,6 +62,7 @@ func TestScreenshot(t *testing.T) {
 	fillRect(&ops, image.Rect(0, 0, w, h), pt.theme.bg)
 	sel := selRange{a: inputPos(s, 0, 0), b: inputPos(s, 0, 8), ok: true}
 	pt.draw(&ops, s, image.Pt(8, 8), sel, true, true)
+	pt.drawPictures(&ops, s, image.Pt(8, 8), NewLocal(p))
 	if err := win.Frame(&ops); err != nil {
 		t.Fatal(err)
 	}

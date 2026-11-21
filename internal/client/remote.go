@@ -1,6 +1,9 @@
 package client
 
 import (
+	"bytes"
+	"image"
+	"image/png"
 	"sync"
 
 	"github.com/gecarval/GoaTTY/internal/grid"
@@ -22,6 +25,10 @@ type Remote struct {
 	endOnce sync.Once
 	why     string
 	onEv    func(protocol.SessionEvent)
+
+	cellW, cellH int
+	pics         map[uint32]remotePic
+	fetching     map[uint32]bool
 }
 
 // OnSessionEvent sets a handler for questions, messages and skill choices
@@ -156,7 +163,62 @@ func (r *Remote) Mouse(m input.Mouse) bool {
 
 // Resize tells the server this window's size.
 func (r *Remote) Resize(cols, rows int) {
-	_ = r.c.Notify(protocol.TypeResize, protocol.Resize{Cols: cols, Rows: rows})
+	r.mu.Lock()
+	cw, ch := r.cellW, r.cellH
+	r.mu.Unlock()
+	_ = r.c.Notify(protocol.TypeResize, protocol.Resize{Cols: cols, Rows: rows, CellW: cw, CellH: ch})
+}
+
+// SetCellSize remembers a cell's size in pixels; the next Resize sends it.
+func (r *Remote) SetCellSize(w, h int) {
+	r.mu.Lock()
+	r.cellW, r.cellH = w, h
+	r.mu.Unlock()
+}
+
+// Picture returns a picture shown in the session, fetching it from the
+// server the first time (nil until it arrives; the window redraws then).
+func (r *Remote) Picture(id uint32) (image.Image, int, int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if p, ok := r.pics[id]; ok {
+		return p.img, p.cols, p.rows
+	}
+	if r.fetching == nil {
+		r.fetching, r.pics = map[uint32]bool{}, map[uint32]remotePic{}
+	}
+	if !r.fetching[id] {
+		r.fetching[id] = true
+		go r.fetch(id)
+	}
+	return nil, 0, 0
+}
+
+type remotePic struct {
+	img        image.Image
+	cols, rows int
+}
+
+func (r *Remote) fetch(id uint32) {
+	var d protocol.ImageData
+	err := r.c.Call(protocol.TypeImage, protocol.Image{ID: id}, &d)
+	var img image.Image
+	if err == nil {
+		img, err = png.Decode(bytes.NewReader(d.PNG))
+	}
+	r.mu.Lock()
+	delete(r.fetching, id)
+	if err == nil {
+		if len(r.pics) > 64 { // keep the cache small: pictures come back on demand
+			clear(r.pics)
+		}
+		r.pics[id] = remotePic{img: img, cols: d.Cols, rows: d.Rows}
+	}
+	fn := r.notify
+	r.mu.Unlock()
+	if fn != nil && err == nil {
+		fn()
+	}
 }
 
 // ScrollBy moves this window's viewport.

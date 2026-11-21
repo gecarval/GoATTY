@@ -1,8 +1,10 @@
 package server
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"image/png"
 	"os"
 	"time"
 
@@ -103,8 +105,29 @@ func (s *Server) dispatch(c *client, m protocol.Msg) (any, error) {
 		c.cols, c.rows = r.Cols, r.Rows
 		if c.sess != nil {
 			s.fit(c.sess)
+			if r.CellW > 0 && r.CellH > 0 && c.sess.lay != nil {
+				c.sess.lay.SetCellSize(r.CellW, r.CellH)
+			}
 		}
 		return nil, nil
+
+	case protocol.TypeImage:
+		var r protocol.Image
+		if err := m.Decode(&r); err != nil {
+			return nil, err
+		}
+		if c.sess == nil || c.sess.lay == nil {
+			return nil, errNotAttached
+		}
+		pic := c.sess.lay.Picture(r.ID)
+		if pic == nil {
+			return nil, fmt.Errorf("no picture %d", r.ID)
+		}
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, pic.Img); err != nil {
+			return nil, err
+		}
+		return protocol.ImageData{PNG: buf.Bytes(), Cols: pic.Cols, Rows: pic.Rows}, nil
 
 	case protocol.TypeScroll:
 		var r protocol.Scroll

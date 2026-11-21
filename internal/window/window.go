@@ -134,6 +134,8 @@ type win struct {
 	focusAsked bool
 
 	redraw       *throttle
+	sentCellW    int
+	sentCellH    int
 	stop         chan struct{}
 	pending      atomic.Pointer[Terminal]
 	current      atomic.Pointer[Terminal]
@@ -198,7 +200,7 @@ func New(opt Options) *Window {
 		}[cfg.Window.CursorShape],
 		painter: painter{
 			shaper: newShaper(),
-			faces:  newFaces(resolveFamily(cfg.Font.Family)),
+			faces:  newFaces(resolveFamily(cfg.Font.Family), cfg.Font.Emoji),
 			theme:  newTheme(cfg.Colors),
 
 			noLigatures: !cfg.Font.Ligatures,
@@ -374,8 +376,12 @@ func (ww *win) frame(ops *op.Ops, gtx contextLike, size image.Point) {
 	cw, ch := ww.painter.m.cellW, ww.painter.m.cellH
 	cols := max((size.X-2*ww.pad)/cw, 1)
 	rows := max((size.Y-2*ww.pad-ch)/ch, 1) // one row for the status line
-	if cols != ww.cols || rows != ww.rows {
+	if cols != ww.cols || rows != ww.rows || cw != ww.sentCellW || ch != ww.sentCellH {
 		ww.cols, ww.rows = cols, rows
+		if cs, ok := ww.term.(CellSizer); ok {
+			cs.SetCellSize(cw, ch)
+		}
+		ww.sentCellW, ww.sentCellH = cw, ch
 		ww.term.Resize(cols, rows) // task 1.7
 	}
 	ww.scr = ww.term.Screen()
@@ -402,6 +408,9 @@ func (ww *win) frame(ops *op.Ops, gtx contextLike, size image.Point) {
 	}
 
 	ww.painter.draw(ops, ww.scr, image.Pt(ww.pad, ww.pad), ww.sel.rangeOn(ww.scr), blinkOn || !ww.focused, ww.focused)
+	if ps, ok := ww.term.(PictureSource); ok {
+		ww.painter.drawPictures(ops, ww.scr, image.Pt(ww.pad, ww.pad), ps)
+	}
 	ww.drawStatus(ops, size)
 }
 

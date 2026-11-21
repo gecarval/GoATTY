@@ -30,6 +30,8 @@ type Options struct {
 	Env        []string // added to the environment (GOATTY_SESSION=..., ...)
 	Cols, Rows int      // size in cells
 	Scrollback int      // history lines; 0 = the emulator's default
+	CellW      int      // a cell's size in pixels, when known
+	CellH      int
 
 	// OnChange is called after new output reached the screen, from the
 	// reader goroutine without the lock held. It must not block.
@@ -51,6 +53,8 @@ type Pane struct {
 	done     chan struct{}
 	exitCode int
 	closing  sync.Once
+
+	cellW, cellH int // a cell's size in pixels, when a window told us
 }
 
 // DefaultCommand is the user's shell, or /bin/sh.
@@ -72,7 +76,8 @@ func New(o Options) (*Pane, error) {
 	cmd.Dir = o.Dir
 	cmd.Env = append(baseEnv(), o.Env...)
 
-	ptmx, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: uint16(o.Cols), Rows: uint16(o.Rows)})
+	ptmx, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: uint16(o.Cols), Rows: uint16(o.Rows),
+		X: uint16(o.Cols * o.CellW), Y: uint16(o.Rows * o.CellH)})
 	if err != nil {
 		return nil, fmt.Errorf("start %s: %w", o.Command[0], err)
 	}
@@ -83,6 +88,10 @@ func New(o Options) (*Pane, error) {
 		done: make(chan struct{}),
 	}
 	p.term.SetCallbacks(o.Callbacks)
+	if o.CellW > 0 && o.CellH > 0 {
+		p.cellW, p.cellH = o.CellW, o.CellH
+		p.term.SetCellSize(o.CellW, o.CellH)
+	}
 
 	go func() { _, _ = io.Copy(ptmx, p.term.Responses()) }()
 	go p.readLoop(o.OnChange, o.OnExit)
@@ -218,10 +227,40 @@ func (p *Pane) Resize(cols, rows int) error {
 		return nil
 	}
 	p.term.Resize(cols, rows)
+	return p.setsizeLocked()
+}
+
+// setsizeLocked tells the PTY the size in cells and pixels.
+func (p *Pane) setsizeLocked() error {
 	if p.Exited() {
 		return nil
 	}
-	return pty.Setsize(p.ptmx, &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows)})
+	cols, rows := p.term.Size()
+	return pty.Setsize(p.ptmx, &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows),
+		X: uint16(cols * p.cellW), Y: uint16(rows * p.cellH)})
+}
+
+// SetCellSize tells the program a cell's size in pixels (TIOCGWINSZ and
+// size reports), which image programs such as kitten icat need.
+func (p *Pane) SetCellSize(w, h int) error {
+	if w <= 0 || h <= 0 {
+		return nil
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.cellW == w && p.cellH == h {
+		return nil
+	}
+	p.cellW, p.cellH = w, h
+	p.term.SetCellSize(w, h)
+	return p.setsizeLocked()
+}
+
+// Picture returns an image shown in the terminal, by id.
+func (p *Pane) Picture(id uint32) *emu.Picture {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.term.Picture(id)
 }
 
 // Size returns the size in cells.

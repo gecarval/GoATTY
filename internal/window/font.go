@@ -45,8 +45,13 @@ type faces struct {
 	regular, bold, italic, boldItalic font.Font
 }
 
-func newFaces(family string) faces {
-	f := font.Font{Typeface: font.Typeface(family + ", Go Mono")}
+// emoji is the colour emoji font tried after the terminal font.
+func newFaces(family, emoji string) faces {
+	list := family
+	if emoji != "" {
+		list += ", " + emoji
+	}
+	f := font.Font{Typeface: font.Typeface(list + ", Go Mono")}
 	b, i, bi := f, f, f
 	b.Weight = font.Bold
 	i.Style = font.Italic
