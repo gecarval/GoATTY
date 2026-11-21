@@ -96,3 +96,10 @@ func TestNamePrompt(t *testing.T) {
 		t.Fatalf("taken name accepted: %q", m.Name)
 	}
 }
+
+func TestSkillPicker(t *testing.T) {
+	m := run(t, NewSkillPicker("Which skills?", []string{"a", "b", "c"}, []string{"a"}), "j \r").(*SkillPicker)
+	if !m.Done || strings.Join(m.Chosen, ",") != "a,b" {
+		t.Fatalf("chosen %q done %v", m.Chosen, m.Done)
+	}
+}

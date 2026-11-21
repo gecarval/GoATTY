@@ -193,11 +193,14 @@ never lose its state.
 - **Compact:** no borders, no tab bar, no sidebar. The session fills the
   window, plus **one status line** (session name, agent state, attached
   clients).
+
 - **One GoaTTY window per session (or sub-session).** Hyprland tiles the
   windows; GoaTTY only splits a window for a helper pane.
+
 - **Window titles** name what's inside, so Hyprland window rules and
   `hyprctl clients` can identify it: `goatty: api-work` and
   `goatty: api-work › A3 · go-tester`.
+
 - **Sub-sessions open on their orchestrator's workspace, not the focused one.**
   If you're watching a video on workspace 2 while the orchestrator works on
   workspace 1, a new specialist window opens on **workspace 1**, silently (no
@@ -208,6 +211,7 @@ never lose its state.
   ```sh
   hyprctl dispatch exec "[workspace 1 silent] goatty attach api-work --sub A3"
   ```
+
 - **Hyprland keybinds** (documented, not required; hyprlang syntax, adapt for
   a Lua config):
   
@@ -552,9 +556,20 @@ sources = ["goatty"]   # add "claude-global" and/or "claude-project" to opt in
 | `claude-project` | `<project>/.claude/skills` |
 
 Some agents load their own skill folders natively (Claude Code reads
-`~/.claude/skills` and the project's `.claude/skills` by itself). Making the
-setting hold for every agent may need a per-agent isolated config; that's a
-research task (task 7.11).
+`~/.claude/skills` and the project's `.claude/skills` by itself).
+*(Researched 2026-11-21, task 7.11.)* GoaTTY starts specialists with the
+agent's own skill loading turned off, so they get skills only through
+`read_skill`:
+
+| Agent           | Flag (checked with `--help`)                        | Effect                                                                                               |
+| --------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Claude Code     | `--disable-slash-commands`                          | no native skills or slash commands; added unless `sources` holds `claude-global` or `claude-project` |
+| Pi              | `--no-skills` (and `--skill <path>`)                | no skill discovery; exact isolation                                                                  |
+| AGY             | `--disable-slash-commands` works only in print mode | can't isolate an interactive AGY yet                                                                 |
+| Codex, OpenCode | not installed here                                  | not checked                                                                                          |
+
+`--safe-mode` (Claude Code) was rejected: it also turns off hooks and MCP
+servers, which GoaTTY needs.
 
 **How skills reach the agent** (works for every supported agent):
 
@@ -764,13 +779,13 @@ to rebuild the session tree after a reboot.
 *(Decided 2026-11-20.)* Agent commands live in `config.toml`, so each can be
 adjusted:
 
-| Agent       | Command    | Resume after a reboot                            | Session id comes from                      | Integration          |
-| ----------- | ---------- | ------------------------------------------------ | ------------------------------------------ | -------------------- |
-| Claude Code | `claude`   | `claude --resume <id>`, else `claude --continue` | hook input `session_id`                    | hooks (to build)     |
-| AGY         | `agy`      | `agy --conversation <id>`, else `agy --continue` | hook input `conversationId`                | hooks (to build)     |
-| Pi          | `pi`       | `pi --session <id>`, else `pi --continue`        | extension: `sessionManager.getSessionId()` | extension (to build) |
-| Codex       | `codex`    | `codex resume <id>`, else `codex resume --last`  | hook input `session_id`                    | hooks (like Claude Code's; not tried here) |
-| OpenCode    | `opencode` | `opencode --session <id>`, else `opencode --continue` | plugin events (`session.idle`)        | plugin (not tried here) |
+| Agent       | Command    | Resume after a reboot                                 | Session id comes from                      | Integration                                |
+| ----------- | ---------- | ----------------------------------------------------- | ------------------------------------------ | ------------------------------------------ |
+| Claude Code | `claude`   | `claude --resume <id>`, else `claude --continue`      | hook input `session_id`                    | hooks (to build)                           |
+| AGY         | `agy`      | `agy --conversation <id>`, else `agy --continue`      | hook input `conversationId`                | hooks (to build)                           |
+| Pi          | `pi`       | `pi --session <id>`, else `pi --continue`             | extension: `sessionManager.getSessionId()` | extension (to build)                       |
+| Codex       | `codex`    | `codex resume <id>`, else `codex resume --last`       | hook input `session_id`                    | hooks (like Claude Code's; not tried here) |
+| OpenCode    | `opencode` | `opencode --session <id>`, else `opencode --continue` | plugin events (`session.idle`)             | plugin (not tried here)                    |
 
 The flags were checked with each agent's `--help` on 2026-11-21; Codex's and
 OpenCode's come from their documentation (2026-11-21), since neither is
@@ -1191,49 +1206,49 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 
 ### v0.7 Shepherd: orchestrator and specialists
 
-- [ ] **7.1** Orchestrator role: on every agent launch, ask whether to make
+- [x] **7.1** Orchestrator role: on every agent launch, ask whether to make
   it an orchestrator (default no: a free agent); Ctrl+Shift+O promotes a free
   agent later, with the warning when it lacks orchestration skills;
   specialists can't be promoted; several orchestrators, each managing only its
   own specialists. *Done when:* two orchestrators each run their own
   specialist, and Ctrl+Shift+O in a sub-session is refused.
-- [ ] **7.2** Skills loader: plain `SKILL.md` folders from `[skills] sources`;
+- [x] **7.2** Skills loader: plain `SKILL.md` folders from `[skills] sources`;
   `tags.yaml` (built-in defaults + user additions, two levels, unique
   subtags) and `skills.yaml` (skill → subtags); hot reload with fsnotify.
   *Done when:* an untagged skill shows as untagged, and a nested subtag in
   `tags.yaml` is rejected with a clear error.
-- [ ] **7.3** Specialist profiles (`specialists/<name>/SPECIALIST.md`) and MCP
+- [x] **7.3** Specialist profiles (`specialists/<name>/SPECIALIST.md`) and MCP
   `list_specialists`. *Done when:* a profile whose default skills are outside
   its subtag fails validation.
-- [ ] **7.4** Subtag enforcement, `list_skills(subtag)` and
+- [x] **7.4** Subtag enforcement, `list_skills(subtag)` and
   `search_skills(tag | subtag | text)`; skills outside the specialist's subtag
   are rejected with the list of valid ones.
-- [ ] **7.5** `skills_chooser = "orchestrator" | "user"` and the multi-select
+- [x] **7.5** `skills_chooser = "orchestrator" | "user"` and the multi-select
   picker. *Done when:* both modes start a specialist with the expected skills.
-- [ ] **7.6** `spawn_agent(specialist, task, skills?)`: only from an
+- [x] **7.6** `spawn_agent(specialist, task, skills?)`: only from an
   orchestrator (specialists get an error); creates a sub-session (a terminal)
   in the caller's session, opens its window on that orchestrator's
   workspace silently, starts the agent, sends the first prompt; returns the
   sub-session id and transcript path.
-- [ ] **7.7** Per-sub-session skill scoping for `list_skills`, `read_skill`
+- [x] **7.7** Per-sub-session skill scoping for `list_skills`, `read_skill`
   and `skill://{name}`. *Done when:* two specialists see different skills.
-- [ ] **7.8** `report_result`, `send_task` (a follow-up task) and
+- [x] **7.8** `report_result`, `send_task` (a follow-up task) and
   `close_subsession` (allowed, discouraged).
-- [ ] **7.9** `list_subsessions` with state, last report and transcript path.
-- [ ] **7.10** Resuming the orchestrator session reopens every sub-session
+- [x] **7.9** `list_subsessions` with state, last report and transcript path.
+- [x] **7.10** Resuming the orchestrator session reopens every sub-session
   window on its workspace. *Done when:* closing all windows and running
   `goatty --auto` brings back the orchestrator and both specialists.
-- [ ] **7.11** Research per-agent skill isolation, so `[skills] sources` also
+- [x] **7.11** Research per-agent skill isolation, so `[skills] sources` also
   holds for agents that load skill folders natively.
-- [ ] **7.12** Ship an `orchestration` skill (when to delegate, choosing a
+- [x] **7.12** Ship an `orchestration` skill (when to delegate, choosing a
   specialist and skills, catching up: report → transcript → screen, not
   closing specialists) and two example specialists.
-- [ ] **7.13** `[orchestration] max_orchestrators` and `max_specialists` (0 =
+- [x] **7.13** `[orchestration] max_orchestrators` and `max_specialists` (0 =
   no limit); at a limit, refuse with `max orchestrators reached (N)` or
   `max specialists reached for this orchestrator (N)`. *Done when:* with
   `max_specialists = 1`, a second `spawn_agent` from one orchestrator is
   refused while another orchestrator can still spawn.
-- [ ] **7.14** When an orchestrator's agent exits, end its specialists and
+- [x] **7.14** When an orchestrator's agent exits, end its specialists and
   close their sub-sessions and windows; the session becomes a free session
   with a shell. *Done when:* quitting the orchestrator's `claude` closes both
   specialist windows and leaves a shell.

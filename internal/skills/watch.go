@@ -26,8 +26,7 @@ func Watch(ctx context.Context, o Options, onChange func()) error {
 			}
 		}
 	}
-	_ = os.MkdirAll(o.ConfigDir, 0o700)
-	_ = w.Add(o.ConfigDir)
+	_ = w.Add(o.ConfigDir) // a missing config folder is just not watched
 	add(filepath.Join(o.ConfigDir, "specialists"))
 	for _, dir := range sourceDirs(o) {
 		add(dir)
