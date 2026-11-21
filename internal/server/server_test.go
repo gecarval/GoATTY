@@ -64,7 +64,7 @@ func dial(t *testing.T, sock string) *protocol.Client {
 
 func waitFor(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(15 * time.Second) // generous: make check runs every package at once under -race
 	for time.Now().Before(deadline) {
 		if cond() {
 			return
@@ -193,9 +193,7 @@ func TestSmallestWindowWins(t *testing.T) {
 		a, b := rb.Screen(), rs.Screen()
 		return a.Cols == 60 && a.Rows == 20 && b.Cols == 60 && b.Rows == 20
 	})
-	if rb.Info().Clients != 2 {
-		t.Fatalf("clients = %d, want 2", rb.Info().Clients)
-	}
+	waitFor(t, "two windows counted", func() bool { return rb.Info().Clients == 2 })
 
 	// Typing in either window reaches the same shell.
 	typeLine(rs, "echo from-small")
