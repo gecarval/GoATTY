@@ -115,6 +115,7 @@ a screenshot or an asciinema recording.
 ## The pre-PR checklist
 
 Run all of these from a clean tree. Every one must pass before you open a PR.
+`make check` runs them all, vetting both the Vulkan and the OpenGL build.
 
 - [ ] **It builds, with no vet warnings.**
   ```sh

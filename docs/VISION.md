@@ -174,9 +174,12 @@ spike first runs on a desktop (tasks 1.4 and 1.5).
 Things to know about Gio:
 
 - **It needs cgo** and the Wayland, EGL and xkbcommon development files
-  (present on Arch). Its Vulkan backend also needs `vulkan-headers`; without
-  them, build with `-tags novulkan` (OpenGL through EGL), which is how the
-  spike compiled.
+  (present on Arch); the Vulkan backend also needs `vulkan-headers`.
+- **Two builds, one renderer each** *(decided 2026-11-21)*: `make vulkan`
+  (`-tags noopengl`) and `make opengl` (`-tags novulkan`). With both
+  backends compiled in, Gio on Wayland tries OpenGL first and only falls back
+  to Vulkan (`app/os_wayland.go`, `NewContext`), so a Vulkan build has to
+  leave OpenGL out.
 - **No primary selection.** Gio's Wayland code has no
   `zwp_primary_selection` support, so middle-click paste
   (`[clipboard] target = "primary"`) needs its own small piece of Wayland code
