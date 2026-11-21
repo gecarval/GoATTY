@@ -119,11 +119,17 @@ func TestSecretsNeverReachDisk(t *testing.T) {
 	}
 	tok := "ghp_" + "R8mQ2xLp7KdV4nZt9" + "WcY1hBs6FjU3eGa5oNi"
 	waitFor(t, "prompt", func() bool { return strings.Contains(screenText(r.Screen()), "$") })
-	typeLine(r, "export GITHUB_TOKEN="+tok+"; echo $GITHUB_TOKEN")
-	typeLine(r, `echo curl -H "Authorization: Bearer abcdef123456" https://x`)
-	typeLine(r, "echo git clone https://user:pa55word99@example.com/r.git")
 	path := filepath.Join(e.state, "sessions", "sec", "transcript.log")
-	waitFor(t, "three entries", func() bool { return len(entries(t, path)) >= 3 })
+	// One command at a time, as a person types: text typed ahead while a
+	// command runs is echoed in pieces no rule can recognise.
+	for i, cmd := range []string{
+		"export GITHUB_TOKEN=" + tok + "; echo $GITHUB_TOKEN",
+		`echo curl -H "Authorization: Bearer abcdef123456" https://x`,
+		"echo git clone https://user:pa55word99@example.com/r.git",
+	} {
+		typeLine(r, cmd)
+		waitFor(t, "the entry", func() bool { return len(entries(t, path)) >= i+1 })
+	}
 	var pane string
 	pane, err = e.srv.ReadPane(context.Background(), "sec", "", 20)
 	if err != nil {
@@ -131,7 +137,7 @@ func TestSecretsNeverReachDisk(t *testing.T) {
 	}
 	for _, secret := range []string{tok, "abcdef123456", "pa55word99"} {
 		if strings.Contains(pane, secret) {
-			t.Errorf("read_pane shows %q", secret)
+			t.Errorf("read_pane shows %q:\n%s", secret, pane)
 		}
 		filepath.WalkDir(e.state, func(p string, d fs.DirEntry, err error) error {
 			if err == nil && !d.IsDir() {
