@@ -220,13 +220,18 @@ func (s *Server) poll() {
 		if agent == "" {
 			if se.agent != "" {
 				se.agent, se.state, se.turn = "", "", nil
+				s.onAgentExited(se)
 				s.refresh(se)
 			}
 			continue
 		}
 		if agent != se.agent {
+			started := se.agent == ""
 			se.agent = agent
 			s.refresh(se)
+			if started {
+				s.onAgentStarted(se)
+			}
 		}
 		if time.Since(se.hookAt) < 15*time.Second {
 			continue // the integration reports the state

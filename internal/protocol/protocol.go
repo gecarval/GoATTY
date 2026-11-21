@@ -202,7 +202,8 @@ type ReportState struct {
 // Action asks the server to do something for the attached session, such as
 // "make_orchestrator".
 type Action struct {
-	Name string `json:"name"`
+	Name string   `json:"name"`
+	Args []string `json:"args,omitempty"`
 }
 
 // Frame is a screen update for the attached terminal.
@@ -214,7 +215,14 @@ type Frame struct {
 
 // SessionEvent tells a window about its session.
 type SessionEvent struct {
-	Kind    string      `json:"kind"` // "ended", "detached", "message"
+	Kind    string      `json:"kind"` // "ended", "message", "ask", "choose_skills"
 	Session SessionInfo `json:"session"`
 	Message string      `json:"message,omitempty"`
+	// Action is sent back (as an Action request) when the person answers
+	// yes to an "ask".
+	Action string `json:"action,omitempty"`
+	// Options and Selected are the skills offered and pre-checked in
+	// "choose_skills".
+	Options  []string `json:"options,omitempty"`
+	Selected []string `json:"selected,omitempty"`
 }

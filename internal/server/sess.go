@@ -16,6 +16,7 @@ import (
 	"github.com/gecarval/GoaTTY/internal/protocol"
 	"github.com/gecarval/GoaTTY/internal/session"
 	"github.com/gecarval/GoaTTY/internal/shellinteg"
+	"github.com/gecarval/GoaTTY/internal/skills"
 	"github.com/gecarval/GoaTTY/internal/transcript"
 )
 
@@ -60,6 +61,14 @@ type sess struct {
 	lastInputBy string      // "user", "agent" or "orchestrator"
 	hookAt      time.Time   // the last state report from an integration
 	agentLog    string      // the agent's conversation log, from its hook
+
+	// Orchestration (orch.go).
+	startedByGoatty bool              // GoaTTY started its agent: never ask about it
+	skills          []string          // a specialist's skills
+	profile         skills.Specialist // a specialist's profile
+	task            string            // a specialist's first task
+	choosing        bool              // waiting for the person to pick skills
+	report          *report           // a specialist's last report
 }
 
 // panes returns every pane of the session itself, helpers included (not of

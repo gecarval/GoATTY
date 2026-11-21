@@ -19,20 +19,25 @@ import (
 	"time"
 
 	"github.com/gecarval/GoaTTY/internal/config"
+	"github.com/gecarval/GoaTTY/internal/hypr"
 	"github.com/gecarval/GoaTTY/internal/notify"
 	"github.com/gecarval/GoaTTY/internal/protocol"
 	"github.com/gecarval/GoaTTY/internal/redact"
+	"github.com/gecarval/GoaTTY/internal/skills"
 )
 
 // Server is the daemon.
 type Server struct {
-	cfg      *config.Config
-	log      *log.Logger
-	mcpToken string
-	notify   func(title, body string)
-	redactor *redact.Redactor
-	sockPath string
-	stateDir string
+	cfg        *config.Config
+	log        *log.Logger
+	mcpToken   string
+	notify     func(title, body string)
+	redactor   *redact.Redactor
+	lib        *skills.Library
+	configDir  string
+	openWindow func(workspace int, argv []string) error
+	sockPath   string
+	stateDir   string
 
 	loop chan func()
 	quit chan struct{}
@@ -62,6 +67,11 @@ type Options struct {
 	Socket   string // "" = config.SocketPath()
 	StateDir string // "" = config.StateDir()
 	Logger   *log.Logger
+	// ConfigDir holds skills, specialists, tags.yaml; "" = config.Dir().
+	ConfigDir string
+	// OpenWindow opens a window running argv on a Hyprland workspace without
+	// focus; nil uses hyprctl.
+	OpenWindow func(workspace int, argv []string) error
 	// Notify shows a desktop notification; nil uses notify-send.
 	Notify func(title, body string)
 	// MCPToken is handed to every program in GOATTY_MCP_TOKEN, so agents
@@ -80,6 +90,12 @@ func New(o Options) *Server {
 	if o.StateDir == "" {
 		o.StateDir = config.StateDir()
 	}
+	if o.ConfigDir == "" {
+		o.ConfigDir = config.Dir()
+	}
+	if o.OpenWindow == nil {
+		o.OpenWindow = hypr.OpenSilently
+	}
 	if o.Notify == nil {
 		o.Notify = notify.Send
 	}
@@ -87,17 +103,20 @@ func New(o Options) *Server {
 		o.Logger = log.New(os.Stderr, "goatty server: ", log.LstdFlags)
 	}
 	s := &Server{
-		cfg:      o.Config,
-		log:      o.Logger,
-		mcpToken: o.MCPToken,
-		notify:   o.Notify,
-		sockPath: o.Socket,
-		stateDir: o.StateDir,
-		loop:     make(chan func(), 256),
-		quit:     make(chan struct{}),
-		clients:  map[*client]struct{}{},
+		cfg:        o.Config,
+		log:        o.Logger,
+		mcpToken:   o.MCPToken,
+		notify:     o.Notify,
+		configDir:  o.ConfigDir,
+		openWindow: o.OpenWindow,
+		sockPath:   o.Socket,
+		stateDir:   o.StateDir,
+		loop:       make(chan func(), 256),
+		quit:       make(chan struct{}),
+		clients:    map[*client]struct{}{},
 	}
 	s.newRedactor()
+	s.loadSkills()
 	return s
 }
 
@@ -137,6 +156,7 @@ func (s *Server) Serve(ctx context.Context) error {
 	}
 	s.log.Printf("listening on %s", s.sockPath)
 	go s.accept(ln)
+	s.watchSkills(ctx)
 
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
