@@ -695,7 +695,8 @@ text.
 **To keep a command out of the transcript entirely, start it with a space.**
 And GoaTTY can't spot a secret with no telling name and no known format (a
 password typed as a plain argument), so prefer environment variables or a
-helper pane for those. Tune it in `[transcripts.redact]` (§12).
+helper pane for those. The same goes for text typed ahead while a command is
+still running: the terminal echoes it in pieces that no rule can recognise. Tune it in `[transcripts.redact]` (§12).
 
 ---
 
