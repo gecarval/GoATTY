@@ -152,19 +152,8 @@ func (r *Redactor) Redact(text string) string {
 		}
 	}
 
-	// 2. Known formats.
-	if d, err := detector(); err == nil {
-		detMu.Lock()
-		findings := d.DetectString(text)
-		detMu.Unlock()
-		for _, f := range findings {
-			if f.Secret != "" && !r.allow[f.Secret] && !strings.Contains(f.Secret, "«redacted:") {
-				text = strings.ReplaceAll(text, f.Secret, Mark(f.RuleID))
-			}
-		}
-	}
-
-	// 3. Command shapes, secret-named assignments and extra patterns.
+	// 2. Command shapes and secret-named assignments, before gitleaks: a
+	// gitleaks mark inside a URL or header would hide its shape.
 	for _, s := range shapes {
 		text = replaceGroup(text, s.re, s.name, r.allow)
 	}
@@ -176,6 +165,19 @@ func (r *Redactor) Redact(text string) string {
 		}
 		return strings.Replace(m, sub[1]+"="+sub[2], sub[1]+"="+Mark(sub[1]), 1)
 	})
+	// 3. Known formats.
+	if d, err := detector(); err == nil {
+		detMu.Lock()
+		findings := d.DetectString(text)
+		detMu.Unlock()
+		for _, f := range findings {
+			if f.Secret != "" && !r.allow[f.Secret] && !strings.Contains(f.Secret, "«redacted:") {
+				text = strings.ReplaceAll(text, f.Secret, Mark(f.RuleID))
+			}
+		}
+	}
+
+	// 4. Extra patterns.
 	for _, re := range r.patterns {
 		text = re.ReplaceAllString(text, Mark("pattern"))
 	}
