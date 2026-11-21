@@ -164,7 +164,7 @@ func (s *Server) dispatch(c *client, m protocol.Msg) (any, error) {
 		if err := m.Decode(&r); err != nil {
 			return nil, err
 		}
-		return nil, s.action(c, r.Name)
+		return nil, s.action(c, r)
 	}
 	return nil, fmt.Errorf("unknown request %q", m.Type)
 }
@@ -203,6 +203,10 @@ func (s *Server) attach(c *client, se *sess, cols, rows int) {
 	in := s.info(se)
 	c.setSource(se.view(), &in)
 	s.refresh(se) // the client count changed for every window
+	if c.kind == "window" {
+		s.reopenSubWindows(se)
+		s.skillChoice(c, se)
+	}
 }
 
 // detach takes the session off c's window; the session keeps running
@@ -247,9 +251,19 @@ func (s *Server) input(c *client, r protocol.Input) error {
 }
 
 // action carries out a window's action for its session.
-func (s *Server) action(c *client, name string) error {
+func (s *Server) action(c *client, a protocol.Action) error {
 	if c.sess == nil {
 		return errNotAttached
 	}
-	return s.paneAction(c.sess, name)
+	switch a.Name {
+	case "make_orchestrator":
+		return s.promoteAction(c.sess)
+	case "orchestrator_yes":
+		return s.makeOrchestrator(c.sess)
+	case "set_skills":
+		return s.setSkills(c.sess, a.Args)
+	case "set_skills_default":
+		return s.setSkills(c.sess, c.sess.skills)
+	}
+	return s.paneAction(c.sess, a.Name)
 }

@@ -21,6 +21,15 @@ type Remote struct {
 	ended   chan struct{}
 	endOnce sync.Once
 	why     string
+	onEv    func(protocol.SessionEvent)
+}
+
+// OnSessionEvent sets a handler for questions, messages and skill choices
+// from the server.
+func (r *Remote) OnSessionEvent(fn func(protocol.SessionEvent)) {
+	r.mu.Lock()
+	r.onEv = fn
+	r.mu.Unlock()
 }
 
 // Attach shows a session (by name or id; sub for a sub-session) on c and
@@ -71,6 +80,13 @@ func (r *Remote) onEvent(m protocol.Msg) {
 		}
 		if ev.Kind == "ended" {
 			r.end("session " + ev.Session.Name + " ended")
+			return
+		}
+		r.mu.Lock()
+		fn := r.onEv
+		r.mu.Unlock()
+		if fn != nil {
+			go fn(ev)
 		}
 	}
 }
@@ -191,6 +207,6 @@ func (r *Remote) ResetFontSize() {
 }
 
 // Action asks the server to carry out an action for this session.
-func (r *Remote) Action(name string) error {
-	return r.c.Call(protocol.TypeAction, protocol.Action{Name: name}, nil)
+func (r *Remote) Action(name string, args ...string) error {
+	return r.c.Call(protocol.TypeAction, protocol.Action{Name: name, Args: args}, nil)
 }

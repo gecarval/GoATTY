@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -195,8 +196,31 @@ func (c *controller) attachTo(name, sub string) (window.Terminal, error) {
 	c.mu.Lock()
 	c.remote = r
 	c.mu.Unlock()
+	r.OnSessionEvent(func(ev protocol.SessionEvent) { c.onSessionEvent(r, ev) })
 	go c.reportWorkspace(r)
 	return r, nil
+}
+
+// onSessionEvent handles the server's questions, messages and skill
+// choices for the shown session.
+func (c *controller) onSessionEvent(r *client.Remote, ev protocol.SessionEvent) {
+	for c.win == nil { // the first attach comes before the window exists
+		time.Sleep(50 * time.Millisecond)
+	}
+	switch ev.Kind {
+	case "message":
+		c.win.Status(ev.Message)
+	case "ask":
+		c.win.Ask(ev.Message, func(yes bool) {
+			if yes {
+				if err := r.Action(ev.Action); err != nil {
+					c.win.Status(err.Error())
+				}
+			}
+		})
+	case "choose_skills":
+		c.win.SetTerminal(c.show("skills", ui.NewSkillPicker(ev.Message, ev.Options, ev.Selected), r))
+	}
 }
 
 // reportWorkspace tells the server which Hyprland workspace this window is
@@ -352,6 +376,19 @@ func (c *controller) afterScreen(sc *screen) (window.Terminal, error) {
 		return c.createAndAttach(m.Name)
 	case *ui.Help:
 		return sc.back, nil
+	case *ui.SkillPicker:
+		chosen := m.Chosen
+		if !m.Done {
+			chosen = nil // Esc: keep the suggested skills
+		}
+		if r := c.current(); r != nil && chosen != nil {
+			if err := r.Action("set_skills", chosen...); err != nil {
+				return sc.back, err
+			}
+		} else if r != nil {
+			_ = r.Action("set_skills_default")
+		}
+		return sc.back, nil
 	}
 	return sc.back, nil
 }
@@ -386,6 +423,17 @@ func (c *controller) onAction(a string) bool {
 	}
 	if r := c.current(); r != nil {
 		if err := r.Action(a); err != nil {
+			if q, ok := strings.CutPrefix(err.Error(), "confirm:"); ok {
+				action, question, _ := strings.Cut(q, ":")
+				c.win.Ask(question, func(yes bool) {
+					if yes {
+						if err := r.Action(action); err != nil {
+							c.win.Status(err.Error())
+						}
+					}
+				})
+				return true
+			}
 			var msg = err.Error()
 			if errors.Is(err, protocol.ErrClosed) {
 				msg = "the goatty server went away"

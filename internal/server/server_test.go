@@ -247,3 +247,6 @@ loop:
 		t.Fatalf("typing one character sent %d frames, the biggest with %d cells", frames, maxCells)
 	}
 }
+
+// ctrlD ends a program reading from the terminal.
+var ctrlD = input.Key{Code: 'd', Mod: uv.ModCtrl}

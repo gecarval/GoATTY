@@ -138,6 +138,8 @@ type win struct {
 	pending      atomic.Pointer[Terminal]
 	current      atomic.Pointer[Terminal]
 	statusMsg    atomic.Pointer[string]
+	askMsg       atomic.Pointer[pendingAsk]
+	asking       *pendingAsk
 	lastInput    time.Time
 	defaultShape grid.CursorShape
 }
@@ -232,6 +234,19 @@ func (w *Window) Terminal() Terminal {
 // Close closes the window. Any goroutine.
 func (w *Window) Close() { w.ww.w.Perform(system.ActionClose) }
 
+// Ask shows a y/N question in the status line; the next key answers it
+// (y yes; anything else no) and goes no further. Any goroutine.
+func (w *Window) Ask(question string, answer func(yes bool)) {
+	w.ww.askMsg.Store(&pendingAsk{question: question, answer: answer})
+	w.ww.w.Invalidate()
+}
+
+// pendingAsk is a question waiting for its key.
+type pendingAsk struct {
+	question string
+	answer   func(bool)
+}
+
 // Status shows a message in the status line. Any goroutine.
 func (w *Window) Status(msg string) {
 	w.ww.statusMsg.Store(&msg)
@@ -292,6 +307,9 @@ func (ww *win) loop() error {
 			}
 			if m := ww.statusMsg.Swap(nil); m != nil {
 				ww.setStatus(*m)
+			}
+			if q := ww.askMsg.Swap(nil); q != nil {
+				ww.asking = q
 			}
 			gtx := app.NewContext(&ops, e)
 			ww.frame(gtx.Ops, contextLike{gtx}, e.Size)
@@ -408,7 +426,9 @@ func (ww *win) drawStatus(ops *op.Ops, size image.Point) {
 	bar := blend(t.bg, t.fg, 0.08)
 	fillRect(ops, image.Rect(0, y0-ww.pad/2, size.X, size.Y), bar)
 	left := ww.scr.Title
-	if ww.pendPaste != "" {
+	if ww.asking != nil {
+		left = ww.asking.question
+	} else if ww.pendPaste != "" {
 		left = "paste " + itoa(strings.Count(ww.pendPaste, "\n")+1) + " lines? Enter pastes, Esc cancels"
 	} else if time.Now().Before(ww.statusUntil) {
 		left = ww.status
@@ -479,7 +499,7 @@ func (ww *win) handleEvents(gtx contextLike) {
 				ww.onKey(gtx, e)
 			}
 		case key.EditEvent:
-			if ww.pendPaste == "" {
+			if ww.pendPaste == "" && ww.asking == nil {
 				for _, k := range textKeys(e.Text) {
 					ww.term.Key(k)
 				}
@@ -512,6 +532,15 @@ func (ww *win) action(e key.Event) string {
 }
 
 func (ww *win) onKey(gtx contextLike, e key.Event) {
+	if q := ww.asking; q != nil {
+		if isModifierKey(e.Name) {
+			return
+		}
+		ww.asking = nil
+		yes := (e.Name == "Y" || e.Name == "y") && e.Modifiers&^key.ModShift == 0
+		go q.answer(yes)
+		return
+	}
 	if ww.pendPaste != "" {
 		switch e.Name {
 		case key.NameReturn, key.NameEnter:
