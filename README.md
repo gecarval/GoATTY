@@ -1,8 +1,23 @@
 # GoaTTY
 
-A terminal emulator for running and managing coding agents, written in Go. Its own screens are built with [Bubble Tea v2](https://github.com/charmbracelet/bubbletea).
+A terminal emulator for running and managing coding agents, written in Go:
+a native Wayland window (Gio), a server that keeps every session alive, and
+an MCP server agents use to drive it. Its own screens (picker, prompts) are
+built with [Bubble Tea v2](https://github.com/charmbracelet/bubbletea).
 
-> 🚧 Early stage: see the [roadmap](docs/VISION.md#7-tasks) for what works.
+- **Sessions that never die:** closing a window detaches; `goatty --auto`
+  brings the last session back, and after a reboot sessions return with their
+  scrollback, history, agents (resumed) and editors.
+- **Agents drive terminals:** `read_pane`, `send_text`, `open_input_pane`
+  (you type the sudo password, the agent never sees it), transcripts with
+  secrets censored.
+- **Orchestrators and specialists:** an orchestrator agent starts specialists
+  in their own windows on its workspace, each with skills from its subtag.
+- **A real terminal:** colours, wide characters, ligatures, kitty graphics and
+  sixel images, mouse, safe paste, the kitty keyboard protocol.
+
+The [user guide](docs/DOCUMENTATION.md) covers everything; `man goatty` the
+essentials.
 
 ## Requirements
 
@@ -23,7 +38,12 @@ make check    # the pre-PR gates from CONTRIBUTING.md
 ```
 
 Run it with `bin/vulkan/goatty` or `bin/opengl/goatty` (or `go run
-./cmd/goatty`). It opens a window running your shell.
+./cmd/goatty`): the first one starts the server and opens a new session.
+Install by copying the binary into your `PATH`; `docs/goatty.1` is the man
+page and `packaging/goatty.service` an optional systemd user unit.
+
+Releases are built with GoReleaser (`.goreleaser.yaml`), and
+`packaging/aur/PKGBUILD` is the `goatty-bin` AUR package.
 
 ## Hyprland
 
@@ -71,6 +91,19 @@ The full list is in the [user guide](docs/DOCUMENTATION.md#keys).
 ├── internal/pane/    # a program on a PTY; GoaTTY's own screens in-process
 ├── internal/window/  # the Gio window: drawing, input, selection, clipboard
 ├── internal/ui/      # GoaTTY's screens as Bubble Tea programs
+├── internal/protocol/ # client⇄server messages
+├── internal/server/  # the daemon: sessions, helper panes, transcripts, resume
+├── internal/client/  # the window's side of the server
+├── internal/mcpserver/ # MCP tools for agents
+├── internal/session/ # names, letters, auto-mode choice
+├── internal/transcript/ # <entry> transcripts
+├── internal/redact/  # secret censoring
+├── internal/shellinteg/ # OSC 133 marks for zsh and bash
+├── internal/agents/  # agent detection and logs
+├── internal/skills/  # skills, tags, specialists
+├── internal/hypr/    # Hyprland
+├── internal/notify/  # desktop notifications
+├── packaging/        # systemd unit, AUR PKGBUILD
 ├── CONTRIBUTING.md # how to contribute
 └── docs/
     ├── CHARM_API_GUIDE.md # the Charm APIs GoaTTY uses, with recipes
