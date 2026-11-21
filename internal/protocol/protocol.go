@@ -36,6 +36,7 @@ const (
 	TypeKillSession   = "kill_session"
 	TypeReportState   = "report_state"
 	TypeAction        = "action"
+	TypeImage         = "image"
 
 	// Server → client.
 	TypeReply        = "reply"
@@ -152,8 +153,22 @@ type Input struct {
 
 // Resize is the window's new size in cells.
 type Resize struct {
-	Cols int `json:"cols"`
-	Rows int `json:"rows"`
+	Cols  int `json:"cols"`
+	Rows  int `json:"rows"`
+	CellW int `json:"cell_w,omitempty"` // a cell's size in pixels, for images
+	CellH int `json:"cell_h,omitempty"`
+}
+
+// Image asks for a picture shown in the attached terminal.
+type Image struct {
+	ID uint32 `json:"id"`
+}
+
+// ImageData is the reply: the picture as PNG.
+type ImageData struct {
+	PNG  []byte `json:"png"`
+	Cols int    `json:"cols"`
+	Rows int    `json:"rows"`
 }
 
 // Scroll moves this window's viewport: by By lines, or to To when ToSet.

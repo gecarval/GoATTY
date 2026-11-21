@@ -1,8 +1,10 @@
 package window
 
 import (
+	"image"
 	"sync"
 
+	"github.com/gecarval/GoaTTY/internal/emu"
 	"github.com/gecarval/GoaTTY/internal/grid"
 	"github.com/gecarval/GoaTTY/internal/input"
 )
@@ -33,6 +35,16 @@ type Terminal interface {
 	Done() <-chan struct{}
 	// Close is called when the window closes.
 	Close()
+}
+
+// CellSizer is a terminal that wants a cell's size in pixels (for images).
+type CellSizer interface{ SetCellSize(w, h int) }
+
+// PictureSource is a terminal that shows pictures (kitty graphics, sixel).
+type PictureSource interface {
+	// Picture returns a picture and how many cells it covers; nil while
+	// unknown.
+	Picture(id uint32) (img image.Image, cols, rows int)
 }
 
 // Source is a terminal in this process: a pane, or one of GoaTTY's own
@@ -153,3 +165,20 @@ func (l *Local) Done() <-chan struct{} { return l.src.Done() }
 
 // Close hangs up the program.
 func (l *Local) Close() { l.src.Close() }
+
+// SetCellSize passes a cell's size in pixels to the source.
+func (l *Local) SetCellSize(w, h int) {
+	if cs, ok := l.src.(interface{ SetCellSize(w, h int) error }); ok {
+		_ = cs.SetCellSize(w, h)
+	}
+}
+
+// Picture returns a picture from the source.
+func (l *Local) Picture(id uint32) (image.Image, int, int) {
+	if ps, ok := l.src.(interface{ Picture(id uint32) *emu.Picture }); ok {
+		if p := ps.Picture(id); p != nil {
+			return p.Img, p.Cols, p.Rows
+		}
+	}
+	return nil, 0, 0
+}

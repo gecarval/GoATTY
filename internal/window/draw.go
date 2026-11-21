@@ -86,6 +86,7 @@ type painter struct {
 	glyphs []text.Glyph // reused between runs
 	// noLigatures shapes every cell on its own, so -> and != never join.
 	noLigatures bool
+	pics        map[uint32]picOp
 }
 
 func fillRect(ops *op.Ops, r image.Rectangle, c color.NRGBA) {
