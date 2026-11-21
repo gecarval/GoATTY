@@ -211,10 +211,10 @@ To use another modifier than Ctrl+Shift, set `[keys] goatty_mod` (§12).
 When two windows show the same session (you picked a `●` session in the
 picker), typing in either reaches the same terminal.
 
-- **The window you used last sets the size**: the last one you typed or
-  clicked in decides the session's columns and rows. The other windows show
-  the same grid, with blank space around it if they're bigger or cut off if
-  they're smaller, until you use one of them.
+- **The session fits the smallest window.** Its columns and rows fit the
+  smallest window that shows it, so no window ever cuts the text off. Bigger
+  windows show the same text with blank space around it. When the smallest
+  window closes, the session grows to fit the next one.
 - **Font size belongs to the session.** Ctrl+Shift+= in one window makes the
   text bigger in every window that shows that session. Each session keeps its
   own font size.
@@ -925,9 +925,10 @@ themselves. Hold Shift while you drag.
 sessions that are already open in another window are skipped. Run `goatty`
 (the picker) and choose the session marked `●` to show it in two windows.
 
-**The text in one window is cut off.** Two windows show the same session and
-the other one was used last, so it set the size. Type or click in this window
-and the session resizes to fit it.
+**There's blank space around the text in one window.** A smaller window shows
+the same session, and a session fits the smallest window that shows it. Close
+that window, or switch it to another session with Ctrl+Shift+S, and the text
+fills this one again.
 
 **My agent was killed in a helper pane.** Helper panes are only for typing
 input; start agents in a session.

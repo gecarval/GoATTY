@@ -293,13 +293,14 @@ Rule of thumb: **auto mode never links two windows to one session; manual
 mode lets you choose to link or to create a new session.** If `A1` were the
 orchestrator session, steps 1 and 3 would also reopen its specialists' windows.
 
-**Size with several windows** *(decided 2026-11-21)*. When windows are
-linked to one session, the **most recently used** window (the last one you
-typed or clicked in) sets the session's grid: its columns and rows. Font size
-belongs to the session, so zooming in one window zooms that session in every
-window that shows it, and each session keeps its own. The other windows draw
-the same grid (blank space around it if they're bigger, cut off if they're
-smaller) until you use one of them.
+**Size with several windows** *(decided 2026-11-21; replaces "the most
+recently used window")*. When windows are linked to one session, the
+session's grid (columns and rows) fits the **smallest** of them, as in tmux,
+so no window ever cuts the text off. Bigger windows draw the same grid with
+blank space around it. When the smallest window closes or detaches, the grid
+grows to fit the next smallest. Font size belongs to the session, so zooming
+in one window zooms that session in every window that shows it, and each
+session keeps its own.
 
 **CLI shape:**
 
@@ -968,10 +969,11 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   `goatty` after a fresh boot just works.
 - [ ] **2.5** Detach on window close (closing the window never sends SIGHUP to
   the shell). *Done when:* closing the Hyprland window leaves `htop` running in `goatty ls`.
-- [ ] **2.6** Multiple windows per session: input from any; the most recently
-  used window sets the grid size; font size is per session (§3.4). *Done
-  when:* two windows mirror one session, and typing in the smaller one
-  resizes the grid to fit it.
+- [ ] **2.6** Multiple windows per session: input from any; the grid fits
+  the smallest attached window; font size is per session (§3.4). *Done
+  when:* two windows mirror one session, the bigger one shows blank space
+  instead of cutting text off, and closing the smaller one lets the grid
+  grow.
 - [ ] **2.7** 🚦 **Gate:** run `htop`, close the window, reopen with
   `goatty attach <name>`: same process (same PID), screen restored.
 
@@ -1228,8 +1230,9 @@ the tasks: 1.1 (GUI toolkit), 4.5 (how each agent sends an MCP header), 6.6
 
 - Frames send a full snapshot on attach, then only the cells that changed
   (§4, rule 10).
-- With several windows on one session, the most recently used window sets the
-  grid size; font size belongs to the session (§3.4).
+- With several windows on one session, the grid fits the smallest window (at
+  first the most recently used window decided, but that cut the text off in
+  the others); font size belongs to the session (§3.4).
 - GoaTTY asks for a session's name with a default (`A1`, `B1`, …);
   sub-sessions are named automatically (`A2`, `A3`, …) (§2).
 - Any number of orchestrators, each managing only its own specialists; none is
