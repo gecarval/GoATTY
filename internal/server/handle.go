@@ -69,6 +69,15 @@ func (s *Server) dispatch(c *client, m protocol.Msg) (any, error) {
 		if se.meta.Kind == session.Specialist && r.Sub == "" {
 			return nil, fmt.Errorf("%s is a specialist: attach to its orchestrator's session", se.meta.Name)
 		}
+		top := se
+		for top.parent != nil {
+			top = top.parent
+		}
+		if top.sleeping != nil {
+			if err := s.wake(top); err != nil {
+				return nil, fmt.Errorf("waking %s: %w", top.meta.Name, err)
+			}
+		}
 		s.attach(c, se, r.Cols, r.Rows)
 		if r.Workspace > 0 {
 			se.meta.Workspace = r.Workspace

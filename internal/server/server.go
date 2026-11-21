@@ -154,18 +154,23 @@ func (s *Server) Serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	s.loadSaved()
 	s.log.Printf("listening on %s", s.sockPath)
 	go s.accept(ln)
 	s.watchSkills(ctx)
 
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
+	snaps := time.NewTicker(snapEvery)
+	defer snaps.Stop()
 	for {
 		select {
 		case fn := <-s.loop:
 			fn()
 		case <-tick.C:
 			s.poll()
+		case <-snaps.C:
+			s.snapshotAll()
 		case <-ctx.Done():
 			s.shutdown(ln)
 			return nil
@@ -190,6 +195,7 @@ func (s *Server) accept(ln net.Listener) {
 // shutdown ends every session and closes the socket.
 func (s *Server) shutdown(ln net.Listener) {
 	s.log.Printf("shutting down")
+	s.snapshotAll() // a stop is not an exit: sessions come back (task 8.2)
 	close(s.quit)
 	ln.Close()
 	_ = os.Remove(s.sockPath)

@@ -13,6 +13,7 @@ import (
 	"github.com/gecarval/GoaTTY/internal/emu"
 	"github.com/gecarval/GoaTTY/internal/hypr"
 	"github.com/gecarval/GoaTTY/internal/input"
+	"github.com/gecarval/GoaTTY/internal/pane"
 	"github.com/gecarval/GoaTTY/internal/protocol"
 	"github.com/gecarval/GoaTTY/internal/shellinteg"
 	"github.com/gecarval/GoaTTY/internal/transcript"
@@ -208,6 +209,14 @@ func (s *Server) poll() {
 		s.pollHelpers(se, cmds)
 		pr, err := se.main.Foreground()
 		agent := ""
+		fg := pr
+		if err != nil || se.main.IsShell(pr) {
+			fg = pane.Process{}
+		}
+		if fg.Comm != se.fg.Comm || !slices.Equal(fg.Args, se.fg.Args) {
+			se.fg = fg
+			s.saveSoon(se)
+		}
 		if err == nil && !se.main.IsShell(pr) {
 			agent = agents.Detect(pr.Comm, pr.Args, cmds)
 			if agent == "" && time.Since(se.hookAt) < time.Minute && se.agent != "" {
@@ -381,3 +390,8 @@ func (s *Server) reportState(r protocol.ReportState) error {
 type errNoPane string
 
 func (e errNoPane) Error() string { return "no pane " + string(e) }
+
+// detectAgentName recognises an agent from a saved command.
+func detectAgentName(comm string, args []string, cmds map[string]string) string {
+	return agents.Detect(comm, args, cmds)
+}
