@@ -87,7 +87,9 @@ and GoaTTY asks for a name with a default filled in: `Name this session: B1`.
 Enter keeps `B1`; typing replaces it (`api-work`). Sub-sessions are never
 asked: they're named automatically with their parent's letter, `A2`, `A3`, …,
 and shown with their specialist (`A2 · ui-builder`). Renaming a session keeps
-its letter; after `Z` come `AA`, `AB`, ….
+its letter; after `Z` come `AA`, `AB`, …. Auto mode never asks:
+`goatty --auto` names a new session automatically, and
+`goatty --auto-with-naming` asks like the picker does.
 
 ---
 
@@ -123,11 +125,12 @@ What a GoaTTY window does:
   *(Decided 2026-11-21: ligatures, colour emoji and images by v1.0.)*
 - **Owns all input.** Keys (encoded for the program, including the kitty
   keyboard protocol), mouse, input methods, selection and the Wayland clipboard
-  (§3.9). Nothing else gets to the keys first.
+  (§3.9). Nothing else gets to the keys first. GoaTTY's own shortcuts are
+  Ctrl+Shift combinations, like kitty's (§3.10).
 - **Has its own window class**, `goatty`, and a title per session
   (`goatty: api-work`), so Hyprland binds launch it directly and window rules
   can match it.
-- **Draws GoaTTY's own screens with Bubble Tea** *(proposal)*. The session
+- **Draws GoaTTY's own screens with Bubble Tea** *(decided 2026-11-21)*. The session
   picker, the skill picker, the skills viewer, prompts and the status line are
   Bubble Tea v2 programs that GoaTTY runs in-process; their output feeds an
   emulator grid that the window draws like any other terminal
@@ -150,9 +153,9 @@ Choosing between them is task 1.1, by building the same small spike in both.
 **Goal:** a GoaTTY window should feel like a plain terminal that happens to
 never lose its state.
 
-- **Compact mode is the default:** no borders, no tab bar, no sidebar. The
-  session fills the window, plus **one status line** (session name, agent
-  state, attached clients). Toggle extra UI with a key.
+- **Compact:** no borders, no tab bar, no sidebar. The session fills the
+  window, plus **one status line** (session name, agent state, attached
+  clients).
 - **One GoaTTY window per session (or sub-session).** Hyprland tiles the
   windows; GoaTTY only splits a window for a helper pane.
 - **Window titles** name what's inside, so Hyprland window rules and
@@ -203,7 +206,7 @@ GoaTTY does not try to restore a program's live state. After a reboot:
 | What was running        | What GoaTTY does                                                        |
 | ----------------------- | ----------------------------------------------------------------------- |
 | a plain shell           | starts a fresh shell in the same cwd, with the old **scrollback** above a `── resumed <date> ──` divider, so you can scroll up through every `ls` and its output, plus the session's command **history** |
-| a coding agent          | relaunches it with **the agent's own resume command** (e.g. `claude --resume <id>`), so the conversation continues; the task is not re-sent |
+| a coding agent          | relaunches it with **the agent's own resume command** (e.g. `claude --resume <id>`), so the conversation continues; the task is not re-sent (§3.8: where the id comes from) |
 | an editor (vim, nvim…)  | relaunches it with the same command line and cwd (the same files open)  |
 | anything else           | **not restarted.** The shell shows its scrollback and a note: `── "htop" was running before the reboot; not restarted ──` |
 
@@ -247,9 +250,11 @@ $ goatty
   ├─ connect to $XDG_RUNTIME_DIR/goatty/goatty.sock
   │    └─ not running? → start `goatty server` in the background, retry
   ├─ request: list_sessions
-  ├─ no sessions        → create one (a shell; asks for a name), attach
+  ├─ no sessions        → create one (a shell), attach; it asks for a name,
+  │                       except in auto mode
   ├─ --auto             → attach to the most recently touched session
-  │                       that has NO client attached; none? → create one
+  │                       that has NO client attached; none? → create one,
+  │                       named automatically
   └─ manual (default)   → picker
 ```
 
@@ -300,7 +305,9 @@ smaller) until you use one of them.
 
 ```
 goatty                 # picker (manual mode)
-goatty --auto, -a      # resume last touched, unattached session
+goatty --auto, -a      # resume last touched, unattached session (auto names)
+goatty --auto-with-naming
+                       # the same, but asks for a name when it creates one
 goatty new [name]      # new session (a shell), attach; asks for a name if none
 goatty attach <name>   # attach by name or id
 goatty ls              # list sessions as a tree (for scripts and Hyprland binds)
@@ -360,7 +367,7 @@ The question takes one key (`y`, `n` or Esc) and then gives the keyboard back
 to the agent. **No** (the default) leaves it a **free agent**; **yes** makes
 the session an orchestrator session (`★`). Agents that GoaTTY starts itself
 (specialists, agents relaunched by resume) are never asked. You can promote a
-free agent later: focus its window and press `prefix+O`. When it wasn't
+free agent later: focus its window and press Ctrl+Shift+O. When it wasn't
 started with the orchestration skills, GoaTTY warns first:
 
 ```
@@ -369,7 +376,7 @@ It was not started with the orchestration skills, so it may not know how to
 delegate. [y/N]
 ```
 
-**Specialists can't be promoted.** `prefix+O` in a sub-session is refused:
+**Specialists can't be promoted.** Ctrl+Shift+O in a sub-session is refused:
 `specialists can't become orchestrators`.
 
 **Several orchestrators at once.** GoaTTY manages any number of orchestrators
@@ -385,12 +392,18 @@ max_specialists   = 0   # per orchestrator; 0 = no limit
 
 At a limit, GoaTTY says so instead of going ahead:
 `max orchestrators reached (3)` (shown instead of the launch question, and on
-`prefix+O`) or `max specialists reached for this orchestrator (4)` (returned
+Ctrl+Shift+O) or `max specialists reached for this orchestrator (4)` (returned
 by `spawn_agent`).
 
 **Only orchestrators delegate.** Delegation is exactly one level deep: an
 orchestrator spawns specialists, and a specialist calling `spawn_agent` gets an
 error (`specialists cannot spawn agents`).
+
+**When an orchestrator's agent exits** *(decided 2026-11-21)*, its specialists
+exit with it: GoaTTY ends their agents and closes their sub-sessions and
+windows, and the session goes back to a free session running a shell. Their
+transcripts stay on disk. A reboot or a server stop is not an exit: cold
+resume brings the orchestrator back with its specialists (§3.3).
 
 **Specialist profiles are Markdown**: one folder per specialist with a
 `SPECIALIST.md` (YAML frontmatter + role prompt), mirroring the skills layout.
@@ -519,12 +532,13 @@ GoaTTY combines three signals, most trusted first:
 
 1. **Agent integrations:** hooks installed into each agent that call
    `goatty report-state <state>` (e.g. Claude Code hooks on prompt submit,
-   stop and notification).
+   stop and notification). They also report the agent's name and its own
+   session id, for resume (§3.8).
 2. **Screen detection:** per-agent patterns on the plain-text bottom of the
    screen (approval dialogs → `blocked`, spinners → `working`, an empty input
    box → `idle`).
 3. **Foreground process** of the terminal (`TIOCGPGRP` → `/proc/<pid>/comm`),
-   to know which agent is running at all.
+   to know which agent is running at all (§3.8 has the full order).
 
 When the signals disagree or are missing, the state is `unknown`, never a
 guessed `done`.
@@ -568,8 +582,14 @@ interactive prompt:
 **What you type in a helper pane is never logged.** Transcripts record only the
 command, who asked for it and the exit code.
 
-You can also open a helper pane yourself (`prefix+p`) and close it
-(`prefix+x`).
+You can also open a helper pane yourself (Ctrl+Shift+Enter), move between it
+and the agent (Ctrl+Shift+] and Ctrl+Shift+[), and close it (Ctrl+Shift+W).
+
+**No agents in helper panes** *(decided 2026-11-21)*. Helper panes are for
+typing input, never for agents. If GoaTTY detects an agent as a helper pane's
+foreground process (§3.8), it kills that process (SIGTERM, then SIGKILL if it
+doesn't exit) and prints `agents can't run in helper panes`.
+`open_input_pane` refuses an agent command up front.
 
 ### 3.7 Transcripts
 
@@ -634,9 +654,12 @@ Where entries come from:
   exit code.
 - **Agent turns:** `<prompt>` is the text submitted to the agent (by you or
   the orchestrator); `<result>` is the agent's answer once its state settles,
-  read from the rendered screen (agents are full-screen apps, so the raw byte
-  stream isn't readable text) or, where an agent keeps its own conversation
-  log, from that log.
+  taken from the agent's own conversation log when it has one (exact and
+  complete; Claude Code writes one JSONL file per conversation), and
+  otherwise read from the rendered screen (agents are full-screen apps, so
+  the raw byte stream isn't readable text). *(Decided 2026-11-21.)* Agent
+  entries also carry the agent's session id (`agent_session="…"`), so resume
+  can find it in the transcript.
 - **Helper panes:** only the command and exit code (§3.6).
 
 Cold resume (v0.8) uses `session.json`, `scrollback.snap` and the transcripts
@@ -647,20 +670,48 @@ to rebuild the session tree after a reboot.
 *(Decided 2026-11-20.)* Agent commands live in `config.toml`, so each can be
 adjusted:
 
-| Agent        | Command    | Resume command after a reboot     | State integration |
-| ------------ | ---------- | --------------------------------- | ----------------- |
-| Claude Code  | `claude`   | `claude --resume <id>` (fallback `claude --continue`) | hooks (to build) |
-| Codex        | `codex`    | to research                       | to research       |
-| AGY          | `agy`      | to research                       | to research       |
-| Pi           | `pi`       | to research                       | to research       |
-| OpenCode     | `opencode` | to research                       | to research       |
+| Agent       | Command    | Resume after a reboot                              | Session id comes from                        | Integration          |
+| ----------- | ---------- | -------------------------------------------------- | -------------------------------------------- | -------------------- |
+| Claude Code | `claude`   | `claude --resume <id>`, else `claude --continue`   | hook input `session_id`                      | hooks (to build)     |
+| AGY         | `agy`      | `agy --conversation <id>`, else `agy --continue`   | hook input `conversationId`                  | hooks (to build)     |
+| Pi          | `pi`       | `pi --session <id>`, else `pi --continue`          | extension: `sessionManager.getSessionId()`   | extension (to build) |
+| Codex       | `codex`    | to research (not installed here)                   | to research                                  | to research          |
+| OpenCode    | `opencode` | to research (not installed here)                   | to research                                  | to research          |
+
+The flags were checked with each agent's `--help` on 2026-11-21.
 
 ```toml
 [agents.claude]
-command = "claude"
-resume  = "claude --resume {id}"   # {id} = the agent's own session id, if known
-                                   # fallback when unknown: "claude --continue"
+command  = "claude"
+resume   = "claude --resume {id}"   # {id} = the agent's own session id
+continue = "claude --continue"      # when no id is known
 ```
+
+**Where the resume id comes from** *(decided 2026-11-21)*:
+
+1. **While the agent runs**, its integration reports its own session id
+   (Claude Code's hook input carries `session_id`; AGY's hook reports
+   `conversationId`; Pi's extension asks its session manager). GoaTTY saves it
+   in `session.json` and on the agent's transcript entries.
+2. **On cold resume**, GoaTTY uses the id in `session.json`; if that's
+   missing, the last `agent_session` in the session's transcript.
+3. **No id at all:** the agent's continue flag in the session's cwd
+   (`claude --continue`, `pi --continue`, `agy --continue`).
+
+Specialists that GoaTTY starts itself get their id up front where the agent
+allows it (`claude --session-id <uuid>`, `pi --session-id <id>`).
+
+**How GoaTTY recognises an agent** *(decided 2026-11-21)*, most trusted first:
+
+1. **Its integration:** the agent's hook or extension reports the agent's
+   name, so an agent that runs under node or python is still recognised.
+2. **The foreground process name** (`/proc/<pid>/comm`): `claude` and `agy`
+   are native binaries and show up by name.
+3. **Last resort, the command line:** when the foreground process is an
+   interpreter (`node`, `bun`, `python3`, `deno`), GoaTTY looks for an agent's
+   launcher in its arguments (`/proc/<pid>/cmdline`). `pi`, for example, runs
+   as `node …/node_modules/.bin/pi`. This can misfire, so it's only a
+   fallback.
 
 ### 3.9 Selection, copy and paste
 
@@ -703,6 +754,33 @@ target         = "clipboard"     # "clipboard" | "primary" | "both"
 confirm_multiline_paste = false  # ask before pasting several lines without bracketed paste
 ```
 
+### 3.10 Keys
+
+**Goal:** GoaTTY's shortcuts never take a key that a program needs.
+*(Decided 2026-11-21.)*
+
+GoaTTY works like kitty: there is **no prefix key**. Every GoaTTY shortcut is
+`goatty_mod` plus one key, and `goatty_mod` is Ctrl+Shift by default, the same
+as kitty's `kitty_mod`. Where kitty has the same action, GoaTTY uses kitty's
+key. Every other key goes to the program.
+
+| Key                                              | GoaTTY action                                        | kitty's default on that key  |
+| ------------------------------------------------ | ---------------------------------------------------- | ---------------------------- |
+| Ctrl+Shift+C, Ctrl+Shift+V                       | copy, paste (§3.9)                                   | the same                     |
+| Ctrl+Shift+Up/Down, PageUp/PageDown, Home/End    | scroll the scrollback                                | the same                     |
+| Ctrl+Shift+= / Ctrl+Shift+- / Ctrl+Shift+Backspace | bigger, smaller, reset font size (per session, §3.4) | the same                     |
+| Ctrl+Shift+Enter                                 | open a helper pane (§3.6)                            | new window (a split)         |
+| Ctrl+Shift+W                                     | close the helper pane                                | close window                 |
+| Ctrl+Shift+] / Ctrl+Shift+[                      | focus the next / previous pane                       | next / previous window       |
+| Ctrl+Shift+S                                     | session picker: switch session in this window        | paste from selection         |
+| Ctrl+Shift+O                                     | make this agent an orchestrator (§3.5)               | pass selection to a program  |
+| Ctrl+Shift+F1                                    | help                                                 | show kitty's docs            |
+
+```toml
+[keys]
+goatty_mod = "ctrl+shift"   # like kitty_mod; every shortcut can be rebound
+```
+
 ---
 
 ## 4. Design rules
@@ -727,9 +805,9 @@ confirm_multiline_paste = false  # ask before pasting several lines without brac
 7. **Skills are scoped per sub-session** and limited to the specialist's
    subtag. GoaTTY's metadata never goes into `SKILL.md`.
 8. **Secrets never reach a log.** Helper-pane input is never written anywhere.
-9. **Never take a program's keys.** GoaTTY binds only its prefix key and
-   Ctrl+Shift combinations; Ctrl+C, Ctrl+V and everything else go to the
-   program.
+9. **Never take a program's keys.** Like kitty, GoaTTY has no prefix key and
+   binds only `goatty_mod` (Ctrl+Shift) combinations; Ctrl+C, Ctrl+V and
+   everything else go to the program.
 10. **Frames carry cells, and only the ones that changed.** The socket
     protocol sends the emulator's state (cells, cursor, modes): a full snapshot
     on attach, then diffs of the changed cells, which the window draws. Nothing
@@ -835,9 +913,9 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - [ ] **1.5** Redraw only when something changed, at most ~60 fps. *Done
   when:* `yes` doesn't freeze the window.
 - [ ] **1.6** Keys: encode key presses for the program (legacy encoding, plus
-  the kitty keyboard protocol through `vt.EncodePaneKey`); a prefix key
-  (`ctrl+a`) is reserved for GoaTTY. *Done when:* arrows, `ctrl+c` and `tab`
-  work in bash and vim.
+  the kitty keyboard protocol through `vt.EncodePaneKey`); GoaTTY's own
+  shortcuts are Ctrl+Shift combinations, as in kitty (§3.10). *Done when:*
+  arrows, `ctrl+a`, `ctrl+c` and `tab` work in bash and vim.
 - [ ] **1.7** Resize: window pixels → columns and rows (cell size from the
   font), then the PTY and the emulator together. *Done when:* `tput cols`
   matches after Hyprland re-tiles the window.
@@ -906,11 +984,13 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   *"Which session do you want to resume?"* *Done when:* picking attaches;
   Enter on `+ new` asks for a name, then creates the session.
 - [ ] **3.3** `--auto` mode: most recently touched **unattached** session,
-  else create a new one. *Done when:* `goatty -a` in two windows gives two sessions.
+  else create a new one, named automatically; `--auto-with-naming` asks for
+  the name instead. *Done when:* `goatty -a` in two windows gives two
+  sessions without asking.
 - [ ] **3.4** CLI: `new`, `attach`, `ls`, `kill`; `config.toml` `[resume] mode = "auto"`.
   *Done when:* each command works from a script.
-- [ ] **3.5** Compact status line: session · agent state · clients · prefix
-  hint; `prefix+?` toggles help; `prefix+s` opens the picker to **switch**
+- [ ] **3.5** Compact status line: session · agent state · clients;
+  Ctrl+Shift+F1 shows help; Ctrl+Shift+S opens the picker to **switch**
   session in the same window. *Done when:* switching keeps both sessions running.
 - [ ] **3.6** Window titles (`goatty: <session>`, `goatty: <session> › <sub>`);
   document Hyprland binds and a window rule example in the README.
@@ -952,7 +1032,8 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - [ ] **5.3** Helper-pane input is never logged; transcripts get only the
   command, `by` and the exit code. *Done when:* a test types a fake password
   and `rg` over `~/.local/state/goatty` doesn't find it.
-- [ ] **5.4** `prefix+p` opens a helper pane by hand; `prefix+x` closes it.
+- [ ] **5.4** Ctrl+Shift+Enter opens a helper pane by hand, Ctrl+Shift+W
+  closes it, and Ctrl+Shift+] / Ctrl+Shift+[ move focus between panes.
 - [ ] **5.5** 🚦 **Gate:** an agent runs `sudo true` through
   `open_input_pane`, you type your password, the agent receives exit code 0,
   and the password appears nowhere on disk.
@@ -967,32 +1048,42 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   GoaTTY; marks become entries with cwd and exit code. *Done when:* `ls -la`
   produces the example entry from §3.7.
 - [ ] **6.3** Agent turns: `<prompt>` = submitted text, `<result>` = the
-  answer once the state settles. *Done when:* one Claude Code turn appears as
-  one entry.
+  answer once the state settles, from the agent's log when it has one
+  (Claude Code's JSONL), else from the screen; entries carry
+  `agent_session`. *Done when:* one Claude Code turn appears as one entry
+  with the full answer, even one longer than the screen.
 - [ ] **6.4** `goatty log <session> [--sub NAME] [--tail N] [--grep PATTERN]`
   and MCP `read_transcript(session, sub?, tail?, grep?)`.
 - [ ] **6.5** Agent state detection for Claude Code: hooks calling `goatty
-  report-state`, screen patterns, foreground process; states `working` /
+  report-state` (which also report Claude's `session_id`), screen patterns,
+  foreground process; states `working` /
   `idle` / `blocked` / `done` / `unknown`. *Done when:* the status line follows
   a real turn and an approval prompt shows `blocked`.
-- [ ] **6.6** Research and add Codex, AGY, Pi and OpenCode: hooks, resume
-  command, screen patterns. *Done when:* each has a row filled in §3.8.
+- [ ] **6.6** Add AGY (hook reporting `conversationId`) and Pi (extension);
+  research and add Codex and OpenCode: integration, resume command, session
+  id, screen patterns. Recognise agents by integration, then process name,
+  then (fallback) an interpreter's command line (§3.8). *Done when:* each has
+  a row filled in §3.8, and `pi` is recognised although it runs under node.
 - [ ] **6.7** Notifications: `notify-send` (normal urgency, hides by itself)
   when an agent becomes `blocked` or `done`, skipped when its window is
   focused; `[notify] on` setting. *Done when:* a Claude Code turn finishing in
   a background window shows exactly one notification.
-- [ ] **6.8** 🚦 **Gate:** a shell session and a Claude Code session run for
+- [ ] **6.8** Block agents in helper panes: an agent detected as a helper
+  pane's foreground process is killed with `agents can't run in helper
+  panes`; `open_input_pane` refuses agent commands. *Done when:* typing
+  `claude` in a helper pane ends it with that message.
+- [ ] **6.9** 🚦 **Gate:** a shell session and a Claude Code session run for
   ten minutes; `goatty log --tail 5` shows the right entries and the states
   were correct throughout.
 
 ### v0.7 Shepherd: orchestrator and specialists
 
 - [ ] **7.1** Orchestrator role: on every agent launch, ask whether to make
-  it an orchestrator (default no: a free agent); `prefix+O` promotes a free
+  it an orchestrator (default no: a free agent); Ctrl+Shift+O promotes a free
   agent later, with the warning when it lacks orchestration skills;
   specialists can't be promoted; several orchestrators, each managing only its
   own specialists. *Done when:* two orchestrators each run their own
-  specialist, and `prefix+O` in a sub-session is refused.
+  specialist, and Ctrl+Shift+O in a sub-session is refused.
 - [ ] **7.2** Skills loader: plain `SKILL.md` folders from `[skills] sources`;
   `tags.yaml` (built-in defaults + user additions, two levels, unique
   subtags) and `skills.yaml` (skill → subtags); hot reload with fsnotify.
@@ -1029,7 +1120,11 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   `max specialists reached for this orchestrator (N)`. *Done when:* with
   `max_specialists = 1`, a second `spawn_agent` from one orchestrator is
   refused while another orchestrator can still spawn.
-- [ ] **7.14** 🚦 **Gate:** while you watch something on workspace 2, the
+- [ ] **7.14** When an orchestrator's agent exits, end its specialists and
+  close their sub-sessions and windows; the session becomes a free session
+  with a shell. *Done when:* quitting the orchestrator's `claude` closes both
+  specialist windows and leaves a shell.
+- [ ] **7.15** 🚦 **Gate:** while you watch something on workspace 2, the
   orchestrator on workspace 1 spawns two specialists with different subtags
   (one with skills chosen by the orchestrator, one by you in the picker); their
   windows open on workspace 1 without stealing focus; each sees only its own
@@ -1051,7 +1146,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   sessions have different histories.
 - [ ] **8.5** Relaunch policy: record each terminal's foreground command line
   (`/proc/<pid>/cmdline`) and cwd in `session.json`; on resume relaunch
-  **agents** with their resume command (§3.8) and **editors** from
+  **agents** with their resume command and saved id (§3.8) and **editors** from
   `[resume] relaunch_editors` with the same command line; anything else gets
   the "not restarted" note. *Done when:* a session that ran `htop` comes back
   as a shell with the note, and one that ran `nvim main.go` reopens `main.go`.
@@ -1066,7 +1161,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 
 ### v1.0 GOAT: release
 
-- [ ] **R.1** Config file complete with defaults: prefix key, shell, resume
+- [ ] **R.1** Config file complete with defaults: `goatty_mod` and key bindings, shell, resume
   mode, skills chooser and sources, orchestration limits, MCP listen address
   and token, transcript size, agent commands, clipboard, window and font,
   notifications.
@@ -1097,33 +1192,29 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 
 ## 8. Open questions
 
-- **Agent answers in transcripts:** the `<result>` of an agent turn can be
-  read from the screen once the agent goes idle (works for every agent, but
-  long answers scroll off and the agent's own UI text gets mixed in), or from
-  the agent's conversation log (exact and complete; Claude Code keeps one JSONL
-  file per conversation, but every agent's log is different and some may have
-  none). Proposal: the log where one exists, the screen otherwise.
-- **GoaTTY's own screens** (picker, name prompt, orchestrator question,
-  skills picker, status line): Bubble Tea programs drawn into a cell grid like
-  any terminal program (the proposal in §3.1: the Charm guide applies, they're
-  testable without a window, and they look like the terminal), or native
-  widgets from the GUI toolkit (smooth and pixel-precise, but a second UI
-  framework to learn and test)?
-- **Prefix key:** task 1.6 reserves Ctrl+A, but programs use it too (start of
-  line in shells, increment in vim), against design rule 9. A Ctrl+Shift
-  combination instead, or another key?
-- **When an orchestrator's agent exits:** does its session become a free
-  session, and what happens to its specialists (keep running, close, or wait
-  for a new orchestrator in that session)?
-- **Typing `claude` in a helper pane:** panes never host agents. Refuse it,
-  warn, or just not track it?
-- **Claude's resume id:** where GoaTTY gets the id for `claude --resume {id}`
-  (probably from the hooks' input; not checked).
-- **"Toggle extra UI with a key"** (§3.2): which UI, and which key?
-- **Name prompt in auto mode:** should `goatty --auto` ask for a name when it
-  creates a session, or take the default (`B1`) silently?
-- **Detecting agents by process name:** agents that run on node or bun may
-  show up as `node` in `/proc/<pid>/comm`; check each one (task 6.6).
+None right now; new questions go here. Research that is still left lives in
+the tasks: 1.1 (GUI toolkit), 4.5 (how each agent sends an MCP header), 6.6
+(Codex and OpenCode) and 7.11 (per-agent skill isolation).
+
+**Decided (2026-11-21, second round):**
+
+- Agent answers come from the agent's own log when it has one, otherwise from
+  the screen (§3.7).
+- GoaTTY's own screens are Bubble Tea programs (§3.1).
+- No prefix key: GoaTTY's shortcuts are Ctrl+Shift combinations like kitty's,
+  on kitty's key wherever the action matches (§3.10).
+- When an orchestrator's agent exits, its specialists exit too and the session
+  goes back to a shell (§3.5).
+- Agents are blocked in helper panes: GoaTTY kills one that starts there
+  (§3.6).
+- Resume ids come from each agent's integration and are saved in
+  `session.json` and the transcript; with no id, the agent's continue flag
+  (§3.8).
+- No extra UI: the window is the session plus one status line (§3.2).
+- `goatty --auto` names new sessions automatically; `--auto-with-naming` asks
+  (§2).
+- Agents are recognised by their integration, then the process name, then,
+  as a fallback, an interpreter's command line (§3.8).
 
 **Decided (2026-11-21):**
 
@@ -1155,7 +1246,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   only for interactive input (§2, §3.6).
 - Specialists live in sub-sessions of the orchestrator session, open in their
   own windows on the orchestrator's workspace, and resume with it (§3.2, §3.3).
-- `prefix+O` promotes an agent to orchestrator, with a warning (§3.5). (The
+- Ctrl+Shift+O promotes an agent to orchestrator, with a warning (§3.5). (The
   first-agent and one-orchestrator rules were replaced on 2026-11-21.)
 - Only orchestrators can spawn specialists; one level deep (§3.5).
 - The orchestrator chooses a specialist's skills by default; the user can be
