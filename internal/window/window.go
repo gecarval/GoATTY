@@ -10,6 +10,7 @@ import (
 	"io"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -49,6 +50,12 @@ type Options struct {
 	// (session_picker, open_helper_pane...). It returns false when the action
 	// isn't available.
 	OnAction func(action string) bool
+	// OnEnded is called when the terminal ends (its program exited, its
+	// session ended). It returns the terminal to show next, or nil to close
+	// the window. It runs on its own goroutine.
+	OnEnded func(t Terminal) Terminal
+	// OnClose is called once the window closed.
+	OnClose func()
 	// FontSize, when set, holds the font size shared by every window of a
 	// session (task 2.6); nil keeps it per window.
 	FontSize *FontSize
@@ -127,6 +134,10 @@ type win struct {
 	focusAsked bool
 
 	redraw       *throttle
+	stop         chan struct{}
+	pending      atomic.Pointer[Terminal]
+	current      atomic.Pointer[Terminal]
+	statusMsg    atomic.Pointer[string]
 	lastInput    time.Time
 	defaultShape grid.CursorShape
 }
@@ -140,13 +151,29 @@ func (c contextLike) event(f ...event.Filter) (event.Event, bool) { return c.Eve
 
 func (c contextLike) execute(cmd gioinput.Command) { c.Execute(cmd) }
 
-// Run opens a window on term and runs it until the window closes or the
-// terminal ends. Call it from a goroutine and app.Main from main.
-func Run(term Terminal, opt Options) error {
+// FontSizer is a terminal whose font size lives elsewhere: a session in the
+// server, shared by every window that shows it (task 2.6).
+type FontSizer interface {
+	FontSize() float64 // 0 while unknown
+	SetFontSize(pt float64)
+	ResetFontSize()
+}
+
+// Window is an open GoaTTY window. Its terminal can change while it is open
+// (switching sessions, task 3.5).
+type Window struct{ ww *win }
+
+// Run opens a window on term and runs it until the window closes. Call it
+// from a goroutine and app.Main from main.
+func Run(term Terminal, opt Options) error { return New(opt).Run(term) }
+
+// New prepares a window; Run opens it.
+func New(opt Options) *Window {
 	app.ID = AppID
 	cfg := opt.Config
 	if cfg == nil {
 		cfg = config.Default()
+		opt.Config = cfg
 	}
 	if opt.Title == "" {
 		opt.Title = "goatty"
@@ -158,7 +185,7 @@ func Run(term Terminal, opt Options) error {
 	w := new(app.Window)
 	w.Option(app.Title(opt.Title), app.Size(unit.Dp(900), unit.Dp(560)))
 	ww := &win{
-		w: w, term: term, opt: opt, cfg: cfg,
+		w: w, opt: opt, cfg: cfg,
 		bindings: cfg.Bindings(),
 		tag:      new(int),
 		fontSize: fs,
@@ -174,35 +201,129 @@ func Run(term Terminal, opt Options) error {
 
 			noLigatures: !cfg.Font.Ligatures,
 		},
+		stop: make(chan struct{}),
 	}
 	ww.redraw = newThrottle(frameInterval, w.Invalidate)
-	term.SetNotify(ww.redraw.Kick)
 	fs.subscribe(ww.redraw.Kick)
-	return ww.loop()
+	return &Window{ww: ww}
+}
+
+// Run shows term and runs the window until it closes.
+func (w *Window) Run(term Terminal) error {
+	w.ww.install(term)
+	return w.ww.loop()
+}
+
+// SetTerminal shows another terminal from the next frame on. The old one is
+// left as it is: closing or detaching it is the caller's job. Any goroutine.
+func (w *Window) SetTerminal(t Terminal) {
+	w.ww.pending.Store(&t)
+	w.ww.w.Invalidate()
+}
+
+// Terminal returns the terminal the window shows.
+func (w *Window) Terminal() Terminal {
+	if t := w.ww.current.Load(); t != nil {
+		return *t
+	}
+	return nil
+}
+
+// Close closes the window. Any goroutine.
+func (w *Window) Close() { w.ww.w.Perform(system.ActionClose) }
+
+// Status shows a message in the status line. Any goroutine.
+func (w *Window) Status(msg string) {
+	w.ww.statusMsg.Store(&msg)
+	w.ww.w.Invalidate()
+}
+
+// install makes t the window's terminal. Loop only (or before the loop).
+func (ww *win) install(t Terminal) {
+	if ww.term != nil {
+		ww.term.SetNotify(nil)
+	}
+	ww.term = t
+	ww.current.Store(&t)
+	ww.cols, ww.rows = 0, 0 // the next frame sends the size
+	ww.sel = selection{}
+	ww.pendPaste = ""
+	t.SetNotify(ww.redraw.Kick)
+	go ww.watch(t)
+	ww.w.Invalidate()
+}
+
+// watch waits for t to end: then OnEnded may give the next terminal, or the
+// window closes (task 1.8).
+func (ww *win) watch(t Terminal) {
+	select {
+	case <-t.Done():
+	case <-ww.stop:
+		return
+	}
+	if cur := ww.current.Load(); cur == nil || *cur != t {
+		return // switched away already
+	}
+	if ww.opt.OnEnded != nil {
+		if next := ww.opt.OnEnded(t); next != nil {
+			ww.pending.Store(&next)
+			ww.w.Invalidate()
+			return
+		}
+	}
+	ww.w.Perform(system.ActionClose)
 }
 
 func (ww *win) loop() error {
 	var ops op.Ops
-	stop := make(chan struct{})
-	defer close(stop)
-	go ww.blinker(stop)
-	go func() {
-		select {
-		case <-ww.term.Done():
-			ww.w.Perform(system.ActionClose) // task 1.8: the shell exited
-		case <-stop:
-		}
-	}()
+	defer close(ww.stop)
+	go ww.blinker(ww.stop)
 	for {
 		switch e := ww.w.Event().(type) {
 		case app.DestroyEvent:
 			ww.term.Close()
+			if ww.opt.OnClose != nil {
+				ww.opt.OnClose()
+			}
 			return e.Err
 		case app.FrameEvent:
+			if t := ww.pending.Swap(nil); t != nil {
+				ww.install(*t)
+			}
+			if m := ww.statusMsg.Swap(nil); m != nil {
+				ww.setStatus(*m)
+			}
 			gtx := app.NewContext(&ops, e)
 			ww.frame(gtx.Ops, contextLike{gtx}, e.Size)
 			e.Frame(gtx.Ops)
 		}
+	}
+}
+
+// fontPt is the font size in points: the session's, or this window's.
+func (ww *win) fontPt() float64 {
+	if fs, ok := ww.term.(FontSizer); ok {
+		if pt := fs.FontSize(); pt > 0 {
+			return pt
+		}
+	}
+	return ww.fontSize.Get()
+}
+
+func (ww *win) changeFont(delta float64, reset bool) {
+	if fs, ok := ww.term.(FontSizer); ok {
+		switch {
+		case reset:
+			fs.ResetFontSize()
+		default:
+			fs.SetFontSize(ww.fontPt() + delta)
+		}
+		return
+	}
+	if reset {
+		ww.fontSize.Reset()
+	} else {
+		ww.fontSize.Set(ww.fontSize.Get() + delta)
 	}
 }
 
@@ -226,7 +347,7 @@ func (ww *win) blinker(stop <-chan struct{}) {
 // frame handles input and draws one frame.
 func (ww *win) frame(ops *op.Ops, gtx contextLike, size image.Point) {
 	m := gtx.metric()
-	pxPerEm := float32(ww.fontSize.Get()*96/72) * m.PxPerSp
+	pxPerEm := float32(ww.fontPt()*96/72) * m.PxPerSp
 	if pxPerEm != ww.pxPerEm {
 		ww.pxPerEm = pxPerEm
 		ww.painter.m = measure(ww.painter.shaper, ww.painter.faces.regular, pxPerEm)
@@ -432,11 +553,11 @@ func (ww *win) runAction(gtx contextLike, a string) {
 	case "scroll_bottom":
 		ww.term.ScrollTo(0)
 	case "font_bigger":
-		ww.fontSize.Set(ww.fontSize.Get() + 1)
+		ww.changeFont(1, false)
 	case "font_smaller":
-		ww.fontSize.Set(ww.fontSize.Get() - 1)
+		ww.changeFont(-1, false)
 	case "font_reset":
-		ww.fontSize.Reset()
+		ww.changeFont(0, true)
 	default:
 		if ww.opt.OnAction == nil || !ww.opt.OnAction(a) {
 			if a == "help" {
