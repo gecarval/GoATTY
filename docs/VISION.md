@@ -1091,7 +1091,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   when:* two windows mirror one session, the bigger one shows blank space
   instead of cutting text off, and closing the smaller one lets the grid
   grow.
-- [ ] **2.7** 🚦 **Gate:** run `htop`, close the window, reopen with
+- [x] **2.7** 🚦 **Gate:** run `htop`, close the window, reopen with
   `goatty attach <name>`: same process (same PID), screen restored.
 
 ### v0.3 Homecoming: session resume and Hyprland
@@ -1118,14 +1118,14 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - [x] **3.5** Compact status line: session · agent state · clients;
   Ctrl+Shift+F1 shows help; Ctrl+Shift+S opens the picker to **switch**
   session in the same window. *Done when:* switching keeps both sessions running.
-- [ ] **3.6** Window titles (`goatty: <session>`, `goatty: <session> › <sub>`);
+- [x] **3.6** Window titles (`goatty: <session>`, `goatty: <session> › <sub>`);
   document Hyprland binds and a window rule example in the README.
   *Done when:* `hyprctl clients` shows the names.
 - [ ] **3.7** `internal/hypr`: find a window's workspace (`hyprctl clients -j`,
   by PID or title) and open a window on a given workspace without focusing it
   (`[workspace N silent]`). *Done when:* from a script, a window opens on
   workspace 1 while you stay on workspace 2.
-- [ ] **3.8** 🚦 **Gate:** with `SUPER+Enter` bound to `goatty --auto`: open
+- [x] **3.8** 🚦 **Gate:** with `SUPER+Enter` bound to `goatty --auto`: open
   three windows (three sessions), close all, press `SUPER+Enter` three times,
   get the same three sessions back, most recent first.
 
