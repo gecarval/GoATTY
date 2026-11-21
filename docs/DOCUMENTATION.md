@@ -337,17 +337,19 @@ or `done` (§5).
 ### Starting an agent
 
 Type the agent's command in any session: `claude`, `codex`, `agy`, `pi` or
-`opencode`. GoaTTY notices and asks in the status line:
+`opencode`. GoaTTY notices and asks in a dialog over the middle of the window:
 
 ```
 claude started in D1. Make it an orchestrator? [y/N]
 ```
 
-- Press **n** or **Esc** (the default): it's a **free agent**, just you and
-  the agent.
-- Press **y**: it becomes an **orchestrator** and can start specialists (§6).
+- Press **n** or **Esc**, or choose **No** (the default): it's a **free
+  agent**, just you and the agent.
+- Press **y**, or choose **Yes**: it becomes an **orchestrator** and can
+  start specialists (§6). ←/→ move between the buttons, Enter or a click
+  presses one.
 
-The question takes that one key and then gives the keyboard back to the
+The dialog takes that answer and then gives the keyboard back to the
 agent. It isn't asked for agents GoaTTY starts itself (specialists, and agents
 brought back after a reboot), and when the orchestrator limit is reached the
 status line shows `max orchestrators reached (N)` instead.

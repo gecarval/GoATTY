@@ -53,21 +53,25 @@ func TestScreenshot(t *testing.T) {
 	pt := painter{shaper: newShaper(), faces: newFaces(resolveFamily(cmpOr(os.Getenv("GOATTY_SHOT_FONT"), cfg.Font.Family)), cfg.Font.Emoji), theme: newTheme(cfg.Colors)}
 	pt.m = measure(pt.shaper, pt.faces.regular, float32(cfg.Font.Size*96/72))
 	w, h := s.Cols*pt.m.cellW+16, s.Rows*pt.m.cellH+16
-	win, err := headless.NewWindow(w, h)
+	hw, err := headless.NewWindow(w, h)
 	if err != nil {
 		t.Skip("no headless GPU:", err)
 	}
-	defer win.Release()
+	defer hw.Release()
 	var ops op.Ops
 	fillRect(&ops, image.Rect(0, 0, w, h), pt.theme.bg)
 	sel := selRange{a: inputPos(s, 0, 0), b: inputPos(s, 0, 8), ok: true}
 	pt.draw(&ops, s, image.Pt(8, 8), sel, true, true)
 	pt.drawPictures(&ops, s, image.Pt(8, 8), NewLocal(p))
-	if err := win.Frame(&ops); err != nil {
+	if q := os.Getenv("GOATTY_SHOT_DIALOG"); q != "" {
+		ww := &win{painter: pt, asking: &pendingAsk{title: "Orchestrator", question: q, sel: 1}}
+		ww.drawDialog(&ops, image.Pt(w, h))
+	}
+	if err := hw.Frame(&ops); err != nil {
 		t.Fatal(err)
 	}
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
-	if err := win.Screenshot(img); err != nil {
+	if err := hw.Screenshot(img); err != nil {
 		t.Fatal(err)
 	}
 	f, _ := os.Create(out)

@@ -225,7 +225,7 @@ func (c *controller) onSessionEvent(r *client.Remote, ev protocol.SessionEvent) 
 	case "message":
 		c.win.Status(ev.Message)
 	case "ask":
-		c.win.Ask(ev.Message, func(yes bool) {
+		c.win.Ask("Orchestrator", strings.TrimSuffix(ev.Message, " [y/N]"), func(yes bool) {
 			if yes {
 				if err := r.Action(ev.Action); err != nil {
 					c.win.Status(err.Error())
@@ -439,7 +439,7 @@ func (c *controller) onAction(a string) bool {
 		if err := r.Action(a); err != nil {
 			if q, ok := strings.CutPrefix(err.Error(), "confirm:"); ok {
 				action, question, _ := strings.Cut(q, ":")
-				c.win.Ask(question, func(yes bool) {
+				c.win.Ask("Orchestrator", strings.TrimSuffix(question, " [y/N]"), func(yes bool) {
 					if yes {
 						if err := r.Action(action); err != nil {
 							c.win.Status(err.Error())

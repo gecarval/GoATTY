@@ -411,14 +411,16 @@ the start.
 
 **Who is an orchestrator** *(decided 2026-11-21; replaces the
 one-orchestrator rule)*. GoaTTY never decides for you. Whenever you launch an
-agent in a session (by typing `claude`, `codex`…), it asks in the status line:
+agent in a session (by typing `claude`, `codex`…), it asks in a btop-style
+dialog over the middle of the window *(changed 2026-11-21; was the status
+line)*:
 
 ```
 claude started in D1. Make it an orchestrator? [y/N]
 ```
 
-The question takes one key (`y`, `n` or Esc) and then gives the keyboard back
-to the agent. **No** (the default) leaves it a **free agent**; **yes** makes
+The dialog takes one answer (`y`, `n`/Esc, or a button) and then gives the
+keyboard back to the agent. **No** (the default) leaves it a **free agent**; **yes** makes
 the session an orchestrator session (`★`). Agents that GoaTTY starts itself
 (specialists, agents relaunched by resume) are never asked. You can promote a
 free agent later: focus its window and press Ctrl+Shift+O. When it wasn't
