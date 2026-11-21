@@ -84,6 +84,8 @@ type painter struct {
 	m      metrics
 	theme  theme
 	glyphs []text.Glyph // reused between runs
+	// noLigatures shapes every cell on its own, so -> and != never join.
+	noLigatures bool
 }
 
 func fillRect(ops *op.Ops, r image.Rectangle, c color.NRGBA) {
@@ -166,7 +168,7 @@ func (p *painter) drawText(ops *op.Ops, row []grid.Cell, origin image.Point, y0,
 		if txt == "" || c.Attr&grid.Conceal != 0 {
 			txt = " "
 		}
-		if st != style {
+		if st != style || p.noLigatures {
 			flush()
 			style = st
 		}

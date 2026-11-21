@@ -171,6 +171,8 @@ func Run(term Terminal, opt Options) error {
 			shaper: newShaper(),
 			faces:  newFaces(resolveFamily(cfg.Font.Family)),
 			theme:  newTheme(cfg.Colors),
+
+			noLigatures: !cfg.Font.Ligatures,
 		},
 	}
 	ww.redraw = newThrottle(frameInterval, w.Invalidate)
