@@ -32,6 +32,7 @@ type source interface {
 type sess struct {
 	meta    session.Meta
 	main    *pane.Pane
+	lay     *layout // main plus helper panes: what windows show
 	paneID  string
 	parent  *sess
 	subs    []*sess
@@ -47,16 +48,26 @@ type sess struct {
 	ended        bool
 }
 
-// panes returns every pane of the session itself (not of its subs).
+// panes returns every pane of the session itself, helpers included (not of
+// its subs).
 func (se *sess) panes() []*pane.Pane {
 	if se.main == nil {
 		return nil
 	}
-	return []*pane.Pane{se.main}
+	ps := []*pane.Pane{se.main}
+	for _, h := range se.lay.helperList() {
+		ps = append(ps, h.pane)
+	}
+	return ps
 }
 
 // view is what windows attached to the session show.
-func (se *sess) view() source { return se.main }
+func (se *sess) view() source {
+	if se.lay == nil {
+		return nil
+	}
+	return se.lay
+}
 
 // kick tells every window showing the session to redraw. Any goroutine.
 func (se *sess) kick() {
@@ -106,8 +117,9 @@ func newPaneID() string { return "p-" + strings.TrimPrefix(session.NewID(), "s-"
 // mcpURL is the MCP address programs get in GOATTY_MCP_URL.
 func (s *Server) mcpURL() string { return "http://" + s.cfg.MCP.Listen + "/mcp" }
 
-// startPane starts a terminal for a session.
-func (s *Server) startPane(se *sess, command []string, cwd string, cols, rows int) (*pane.Pane, string, error) {
+// startPane starts a terminal for a session; onExit runs on the loop when
+// its program ends.
+func (s *Server) startPane(se *sess, command []string, cwd string, cols, rows int, onExit func(id string, code int)) (*pane.Pane, string, error) {
 	if len(command) == 0 && s.cfg.Shell != "" {
 		command = []string{s.cfg.Shell}
 	}
@@ -134,7 +146,7 @@ func (s *Server) startPane(se *sess, command []string, cwd string, cols, rows in
 		Env:        env,
 		OnChange:   se.kick,
 		OnExit: func(code int) {
-			s.post(func() { s.paneExited(se, id, code) })
+			s.post(func() { onExit(id, code) })
 		},
 	})
 	if err != nil {
@@ -170,11 +182,12 @@ func (s *Server) createSession(name, cwd string, command []string) (*sess, error
 		clients: map[*client]struct{}{},
 		state:   "",
 	}
-	p, id, err := s.startPane(se, command, cwd, 80, 24)
+	p, id, err := s.startPane(se, command, cwd, 80, 24, func(id string, code int) { s.paneExited(se, id, code) })
 	if err != nil {
 		return nil, err
 	}
 	se.main, se.paneID = p, id
+	se.lay = newLayout(p, 80, 24)
 	se.syncWatchers()
 	s.sessions = append(s.sessions, se)
 	s.log.Printf("session %s (%s) started", se.meta.Name, se.meta.ID)
@@ -302,4 +315,14 @@ func (s *Server) refresh(se *sess) {
 }
 
 // ownsPane reports whether a helper pane id belongs to the session.
-func (se *sess) ownsPane(id string) bool { return false }
+func (se *sess) ownsPane(id string) bool {
+	if se.lay == nil {
+		return false
+	}
+	for _, h := range se.lay.helperList() {
+		if h.id == id {
+			return true
+		}
+	}
+	return false
+}

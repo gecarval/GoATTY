@@ -1125,17 +1125,17 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 
 ### v0.5 Pasture: helper panes
 
-- [ ] **5.1** Helper panes inside a session or sub-session, as splits of the
+- [x] **5.1** Helper panes inside a session or sub-session, as splits of the
   window (like tmux panes): the agent's terminal on top, helper panes stacked
   below. *Done when:* a session shows
   and closes a helper pane.
-- [ ] **5.2** MCP `open_input_pane(command, reason)`: open the pane, run the
+- [x] **5.2** MCP `open_input_pane(command, reason)`: open the pane, run the
   command, notify (normal urgency, hides by itself), wait for exit, return exit
   code + last lines, close the pane.
-- [ ] **5.3** Helper-pane input is never logged; transcripts get only the
+- [x] **5.3** Helper-pane input is never logged; transcripts get only the
   command, `by` and the exit code. *Done when:* a test types a fake password
   and `rg` over `~/.local/state/goatty` doesn't find it.
-- [ ] **5.4** Ctrl+Shift+Enter opens a helper pane by hand, Ctrl+Shift+W
+- [x] **5.4** Ctrl+Shift+Enter opens a helper pane by hand, Ctrl+Shift+W
   closes it, and Ctrl+Shift+] / Ctrl+Shift+[ move focus between panes.
 - [ ] **5.5** 🚦 **Gate:** an agent runs `sudo true` through
   `open_input_pane`, you type your password, the agent receives exit code 0,
