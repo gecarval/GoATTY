@@ -177,6 +177,9 @@ func (s *Server) SendText(ctx context.Context, by, name, sub, text string, submi
 	_ = s.ask(ctx, func() {
 		if se, err := s.lookup(name, sub); err == nil {
 			se.lastInputBy = by
+			if by == "user" {
+				se.inputAt.Store(time.Now().UnixNano())
+			}
 			if se.agent != "" && submit {
 				se.turn = &agentTurn{prompt: text, by: by, at: time.Now()}
 			}

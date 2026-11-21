@@ -5,6 +5,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -18,10 +19,17 @@ import (
 )
 
 type orchEnv struct {
-	srv  *server.Server
-	sock string
-	mu   sync.Mutex
-	wins [][]string
+	srv    *server.Server
+	sock   string
+	mu     sync.Mutex
+	wins   [][]string
+	notes_ []string
+}
+
+func (e *orchEnv) notes() []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return append([]string(nil), e.notes_...)
 }
 
 func (e *orchEnv) windows() [][]string {
@@ -50,7 +58,11 @@ func newOrchEnv(t *testing.T, maxSpecialists int) *orchEnv {
 	cfg.Orchestration.MaxSpecialists = maxSpecialists
 	e := &orchEnv{sock: filepath.Join(dir, "s.sock")}
 	e.srv = server.New(server.Options{Config: cfg, Socket: e.sock, StateDir: filepath.Join(dir, "state"),
-		ConfigDir: cfgDir, Logger: log.New(io.Discard, "", 0), Notify: func(string, string) {},
+		ConfigDir: cfgDir, Logger: log.New(io.Discard, "", 0), Notify: func(title, body string) {
+			e.mu.Lock()
+			e.notes_ = append(e.notes_, title+": "+body)
+			e.mu.Unlock()
+		},
 		OpenWindow: func(ws int, argv []string) error {
 			e.mu.Lock()
 			e.wins = append(e.wins, argv)
@@ -205,4 +217,70 @@ func TestSpecialistCantBePromoted(t *testing.T) {
 	if err := r.Action("make_orchestrator"); err == nil || err.Error() != "specialists can't become orchestrators" {
 		t.Fatalf("promote specialist: %v", err)
 	}
+}
+
+// TestSpecialistWaitsForStartupQuestion: the task is never typed into an
+// agent's startup question (Claude Code's folder trust prompt); the person
+// is notified and answers it, then the task goes in.
+func TestSpecialistWaitsForStartupQuestion(t *testing.T) {
+	e := newOrchEnv(t, 0)
+	ctx := context.Background()
+	orchR, orch := startOrchestrator(t, e, "api")
+	// From now on "claude" asks first, as Claude Code does in a new folder.
+	bin := filepath.Dir(mustLook(t, "claude"))
+	os.WriteFile(filepath.Join(bin, "claude"), []byte(`#!/bin/sh
+printf 'Do you trust the files in this folder?\n> 1. Yes, proceed\n  2. No, exit\n'
+read -r answer
+[ "$answer" = 1 ] || { echo exiting; exit 1; }
+echo fake-agent-ready
+while read -r line; do echo "got: $line"; done
+`), 0o700)
+
+	if _, err := e.srv.SpawnAgent(ctx, orch.ID, "go-tester", "write the tests", nil); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the trust question", func() bool {
+		text, _ := e.srv.ReadPane(ctx, "api", "A2", 10)
+		return strings.Contains(text, "Do you trust")
+	})
+	time.Sleep(2 * time.Second) // long enough that the old code typed the task
+	if text, _ := e.srv.ReadPane(ctx, "api", "A2", 10); strings.Contains(text, "got:") || strings.Contains(text, "exiting") {
+		t.Fatalf("the task went into the question:\n%s", text)
+	}
+	if n := e.notes(); len(n) == 0 || !strings.Contains(n[len(n)-1], "needs you before it can start") {
+		t.Fatalf("notifications %q", n)
+	}
+
+	// The person answers in the specialist's window.
+	if err := e.srv.SendText(ctx, "user", "api", "A2", "1", true); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the task after the answer", func() bool {
+		text, _ := e.srv.ReadPane(ctx, "api", "A2", 30)
+		return strings.Contains(text, "got: Task: write the tests")
+	})
+	_ = orchR
+}
+
+func TestSpecialistThatExitsIsReported(t *testing.T) {
+	e := newOrchEnv(t, 0)
+	ctx := context.Background()
+	orchR, orch := startOrchestrator(t, e, "api")
+	bin := filepath.Dir(mustLook(t, "claude"))
+	os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\nsleep 1\nexit 1\n"), 0o700)
+	if _, err := e.srv.SpawnAgent(ctx, orch.ID, "go-tester", "t", nil); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the failure at the orchestrator", func() bool {
+		return strings.Contains(screenText(orchR.Screen()), "Specialist A2 (go-tester) could not start: claude exited")
+	})
+}
+
+func mustLook(t *testing.T, name string) string {
+	t.Helper()
+	p, err := exec.LookPath(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
 }
