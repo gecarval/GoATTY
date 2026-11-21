@@ -36,7 +36,7 @@ func (s *Server) dispatch(c *client, m protocol.Msg) (any, error) {
 		if err := m.Decode(&h); err != nil {
 			return nil, err
 		}
-		c.kind = h.Client
+		c.kind, c.pid = h.Client, h.PID
 		return protocol.Hello{Proto: protocol.Version, Client: "server", Version: Version, PID: os.Getpid()}, nil
 
 	case protocol.TypeListSessions:
@@ -232,35 +232,18 @@ func (s *Server) input(c *client, r protocol.Input) error {
 	case r.Key != nil:
 		se.meta.Touch(time.Now())
 		c.scrollTo(0)
+		s.noteInput(se, "user", r.Key, nil)
 		return v.Key(*r.Key)
 	case r.Paste != nil:
 		se.meta.Touch(time.Now())
 		c.scrollTo(0)
+		s.noteInput(se, "user", nil, r.Paste)
 		return v.Paste(*r.Paste)
 	case r.Mouse != nil:
 		_, err := v.Mouse(*r.Mouse)
 		return err
 	}
 	return nil
-}
-
-// reportState records an agent state from a hook (task 6.5).
-func (s *Server) reportState(r protocol.ReportState) error {
-	for _, se := range s.allSessions() {
-		if se.paneID != r.PaneID {
-			continue
-		}
-		se.state = r.State
-		if r.Agent != "" {
-			se.agent = r.Agent
-		}
-		if r.AgentSession != "" {
-			se.agentSession = r.AgentSession
-		}
-		s.refresh(se)
-		return nil
-	}
-	return fmt.Errorf("no pane %q", r.PaneID)
 }
 
 // action carries out a window's action for its session.

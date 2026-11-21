@@ -769,10 +769,12 @@ adjusted:
 | Claude Code | `claude`   | `claude --resume <id>`, else `claude --continue` | hook input `session_id`                    | hooks (to build)     |
 | AGY         | `agy`      | `agy --conversation <id>`, else `agy --continue` | hook input `conversationId`                | hooks (to build)     |
 | Pi          | `pi`       | `pi --session <id>`, else `pi --continue`        | extension: `sessionManager.getSessionId()` | extension (to build) |
-| Codex       | `codex`    | to research (not installed here)                 | to research                                | to research          |
-| OpenCode    | `opencode` | to research (not installed here)                 | to research                                | to research          |
+| Codex       | `codex`    | `codex resume <id>`, else `codex resume --last`  | hook input `session_id`                    | hooks (like Claude Code's; not tried here) |
+| OpenCode    | `opencode` | `opencode --session <id>`, else `opencode --continue` | plugin events (`session.idle`)        | plugin (not tried here) |
 
-The flags were checked with each agent's `--help` on 2026-11-21.
+The flags were checked with each agent's `--help` on 2026-11-21; Codex's and
+OpenCode's come from their documentation (2026-11-21), since neither is
+installed here.
 
 ```toml
 [agents.claude]
@@ -1143,21 +1145,21 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 
 ### v0.6 Scribe: transcripts and agent state
 
-- [ ] **6.1** Transcript writer: `<entry>`/`<prompt>`/`<result>` format,
+- [x] **6.1** Transcript writer: `<entry>`/`<prompt>`/`<result>` format,
   escaping, truncation, one file per session and sub-session, capped at
   `[transcripts] max_size` (oldest entries dropped). *Done when:* golden-file
   tests pass and a transcript never grows past the cap.
-- [ ] **6.2** Shell integration (OSC 133) injected into zsh and bash started by
+- [x] **6.2** Shell integration (OSC 133) injected into zsh and bash started by
   GoaTTY; marks become entries with cwd and exit code. *Done when:* `ls -la`
   produces the example entry from §3.7.
-- [ ] **6.3** Agent turns: `<prompt>` = submitted text, `<result>` = the
+- [x] **6.3** Agent turns: `<prompt>` = submitted text, `<result>` = the
   answer once the state settles, from the agent's log when it has one
   (Claude Code's JSONL), else from the screen; entries carry
   `agent_session`. *Done when:* one Claude Code turn appears as one entry
   with the full answer, even one longer than the screen.
-- [ ] **6.4** `goatty log <session> [--sub NAME] [--tail N] [--grep PATTERN]`
+- [x] **6.4** `goatty log <session> [--sub NAME] [--tail N] [--grep PATTERN]`
   and MCP `read_transcript(session, sub?, tail?, grep?)`.
-- [ ] **6.5** Agent state detection for Claude Code: hooks calling `goatty
+- [x] **6.5** Agent state detection for Claude Code: hooks calling `goatty
   report-state` (which also report Claude's `session_id`), screen patterns,
   foreground process; states `working` /
   `idle` / `blocked` / `done` / `unknown`. *Done when:* the status line follows
@@ -1167,15 +1169,15 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   id, screen patterns. Recognise agents by integration, then process name,
   then (fallback) an interpreter's command line (§3.8). *Done when:* each has
   a row filled in §3.8, and `pi` is recognised although it runs under node.
-- [ ] **6.7** Notifications: `notify-send` (normal urgency, hides by itself)
+- [x] **6.7** Notifications: `notify-send` (normal urgency, hides by itself)
   when an agent becomes `blocked` or `done`, skipped when its window is
   focused; `[notify] on` setting. *Done when:* a Claude Code turn finishing in
   a background window shows exactly one notification.
-- [ ] **6.8** Block agents in helper panes: an agent detected as a helper
+- [x] **6.8** Block agents in helper panes: an agent detected as a helper
   pane's foreground process is killed with `agents can't run in helper
   panes`; `open_input_pane` refuses agent commands. *Done when:* typing
   `claude` in a helper pane ends it with that message.
-- [ ] **6.9** Redaction (§3.7): known values from secret-named env vars
+- [x] **6.9** Redaction (§3.7): known values from secret-named env vars
   and the MCP token, gitleaks default rules, GoaTTY's command-shape rules,
   `[transcripts.redact]`; applied to transcripts, snapshots, `session.json`,
   the server log, `read_transcript` and `read_pane`; commands starting with

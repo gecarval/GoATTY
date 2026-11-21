@@ -131,7 +131,11 @@ func (m *MCP) addSessionTools() {
 		if in.Text == "" && !in.Submit {
 			return nil, okOut{}, errors.New("text is empty")
 		}
-		err := m.srv.SendText(ctx, in.Session, in.Sub, in.Text, in.Submit)
+		by := "agent"
+		if c, err := m.caller(ctx, req, in.Caller, false); err == nil && c.Kind == "orchestrator" {
+			by = "orchestrator"
+		}
+		err := m.srv.SendText(ctx, by, in.Session, in.Sub, in.Text, in.Submit)
 		return nil, okOut{OK: err == nil}, err
 	})
 }

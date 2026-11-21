@@ -145,13 +145,17 @@ func TestToken(t *testing.T) {
 	cs := connect(t, url, http.Header{"Authorization": {"Bearer s3cret"}})
 	call(t, cs, "list_sessions", nil, nil)
 
-	// A program GoaTTY starts gets the token in its environment.
+	// A program GoaTTY starts gets the token in its environment, and it is
+	// censored on its way out to an agent.
 	call(t, cs, "new_session", map[string]any{"name": "t"}, nil)
 	call(t, cs, "send_text", map[string]any{"session": "t", "text": "echo tok=$GOATTY_MCP_TOKEN", "submit": true}, nil)
 	var pane struct{ Text string }
 	for range 100 {
 		call(t, cs, "read_pane", map[string]any{"session": "t"}, &pane)
-		if strings.Contains(pane.Text, "tok=s3cret") {
+		if strings.Contains(pane.Text, "s3cret") {
+			t.Fatalf("the token reached an agent: %q", pane.Text)
+		}
+		if strings.Contains(pane.Text, "tok=«redacted:GOATTY_MCP_TOKEN»") {
 			return
 		}
 		time.Sleep(50 * time.Millisecond)

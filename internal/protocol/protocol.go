@@ -193,7 +193,10 @@ type ReportState struct {
 	State        string `json:"state"`
 	Agent        string `json:"agent,omitempty"`
 	AgentSession string `json:"agent_session,omitempty"`
-	Transcript   string `json:"transcript,omitempty"`
+	Transcript   string `json:"transcript,omitempty"` // the agent's own conversation log
+	Event        string `json:"event,omitempty"`      // the hook's event name
+	Prompt       string `json:"prompt,omitempty"`     // the prompt just submitted
+	Message      string `json:"message,omitempty"`
 }
 
 // Action asks the server to do something for the attached session, such as

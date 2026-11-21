@@ -3,16 +3,20 @@ package server
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
 
+	"github.com/gecarval/GoaTTY/internal/emu"
 	"github.com/gecarval/GoaTTY/internal/grid"
 	"github.com/gecarval/GoaTTY/internal/input"
 	"github.com/gecarval/GoaTTY/internal/pane"
 	"github.com/gecarval/GoaTTY/internal/protocol"
 	"github.com/gecarval/GoaTTY/internal/session"
+	"github.com/gecarval/GoaTTY/internal/shellinteg"
+	"github.com/gecarval/GoaTTY/internal/transcript"
 )
 
 // source is what a window shows and types into: a pane, or a session's
@@ -46,6 +50,16 @@ type sess struct {
 	agent        string // agent name when one runs
 	agentSession string // the agent's own session id, for resume
 	ended        bool
+
+	// Transcript (scribe.go).
+	tw          *transcript.Writer
+	pend        *pendingCmd // a shell command between its C and D marks
+	privCmd     string      // the command line zsh reported before C
+	turn        *agentTurn  // an agent turn in progress
+	typed       []rune      // what was typed to the agent since the last Enter
+	lastInputBy string      // "user", "agent" or "orchestrator"
+	hookAt      time.Time   // the last state report from an integration
+	agentLog    string      // the agent's conversation log, from its hook
 }
 
 // panes returns every pane of the session itself, helpers included (not of
@@ -119,9 +133,25 @@ func (s *Server) mcpURL() string { return "http://" + s.cfg.MCP.Listen + "/mcp" 
 
 // startPane starts a terminal for a session; onExit runs on the loop when
 // its program ends.
-func (s *Server) startPane(se *sess, command []string, cwd string, cols, rows int, onExit func(id string, code int)) (*pane.Pane, string, error) {
+// A main pane (not a helper) gets shell integration and feeds the
+// transcript.
+func (s *Server) startPane(se *sess, command []string, cwd string, cols, rows int, main bool, onExit func(id string, code int)) (*pane.Pane, string, error) {
 	if len(command) == 0 && s.cfg.Shell != "" {
 		command = []string{s.cfg.Shell}
+	}
+	var integEnv []string
+	if main && len(command) == 0 {
+		var err error
+		command, integEnv, err = shellinteg.Prepare(filepath.Join(s.stateDir, "shell"), pane.DefaultCommand())
+		if err != nil {
+			s.log.Printf("shell integration: %v", err)
+			command, integEnv = nil, nil
+		}
+	} else if main && len(command) == 1 {
+		var err error
+		if command, integEnv, err = shellinteg.Prepare(filepath.Join(s.stateDir, "shell"), command); err != nil {
+			s.log.Printf("shell integration: %v", err)
+		}
 	}
 	if cwd == "" {
 		cwd, _ = os.UserHomeDir()
@@ -137,7 +167,13 @@ func (s *Server) startPane(se *sess, command []string, cwd string, cols, rows in
 	if s.mcpToken != "" {
 		env = append(env, "GOATTY_MCP_TOKEN="+s.mcpToken)
 	}
+	env = append(env, integEnv...)
+	var cb emu.Callbacks
+	if main {
+		cb = s.scribeCallbacks(se)
+	}
 	p, err := pane.New(pane.Options{
+		Callbacks:  cb,
 		Command:    command,
 		Dir:        cwd,
 		Cols:       cols,
@@ -182,7 +218,8 @@ func (s *Server) createSession(name, cwd string, command []string) (*sess, error
 		clients: map[*client]struct{}{},
 		state:   "",
 	}
-	p, id, err := s.startPane(se, command, cwd, 80, 24, func(id string, code int) { s.paneExited(se, id, code) })
+	s.openTranscript(se)
+	p, id, err := s.startPane(se, command, cwd, 80, 24, true, func(id string, code int) { s.paneExited(se, id, code) })
 	if err != nil {
 		return nil, err
 	}
