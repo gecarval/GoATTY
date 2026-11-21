@@ -370,7 +370,9 @@ name := strings.TrimSpace(string(comm)) // "claude", "nvim", "zsh", …
   (NUL-separated) is the full command line, which is what cold resume saves to
   relaunch an editor with the same files.
 - When `name` is the shell itself, nothing is running in the foreground.
-- Some agents run as `node` or a version-named binary: match on `cmdline` too.
+- Some agents run as `node` (pi runs `node …/node_modules/.bin/pi`) or a
+  version-named binary. Match on `cmdline` only as a last resort, after the
+  agent's own integration and `comm` (VISION §3.8).
 
 ---
 
