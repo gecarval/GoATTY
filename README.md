@@ -25,6 +25,28 @@ make check    # the pre-PR gates from CONTRIBUTING.md
 Run it with `bin/vulkan/goatty` or `bin/opengl/goatty` (or `go run
 ./cmd/goatty`). It opens a window running your shell.
 
+## Hyprland
+
+Windows have the class `goatty` and titles like `goatty: api-work` (a
+specialist's: `goatty: api-work › A3 · go-tester`), so binds and rules can
+find them. In `hyprland.conf`:
+
+```ini
+bind = SUPER, Return,       exec, goatty --auto   # resume the last session
+bind = SUPER SHIFT, Return, exec, goatty          # pick a session
+bind = SUPER ALT, Return,   exec, goatty new      # always a new session
+
+windowrule {
+    name = goatty
+    match:class = ^(goatty)$
+    opacity = 0.95
+}
+```
+
+The first `goatty` starts the server in the background (log:
+`~/.local/state/goatty/server.log`). Closing a window only detaches: the
+session keeps running, and `goatty ls` lists it.
+
 ## Keys
 
 | Key                      | Action             |
