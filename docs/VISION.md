@@ -1049,7 +1049,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   highlight, selection into the scrollback; text taken from the cells with
   trailing spaces trimmed and soft wraps joined. *Done when:* selecting a long
   wrapped command gives one line.
-- [ ] **1.10** Copy: copy on select (default on, `[clipboard] copy_on_select`)
+- [x] **1.10** Copy: copy on select (default on, `[clipboard] copy_on_select`)
   and `ctrl+shift+c`, to the Wayland clipboard and/or primary selection per
   `target` (primary selection is not in Gio: own `zwp_primary_selection`
   code or `wl-copy --primary`); `copied N chars` in the status line. *Done when:* `wl-paste`
@@ -1063,7 +1063,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   output into an emulator grid and draw it in the window (the
   under-construction page is the first one). *Done when:* the page shows in a
   GoaTTY window and quits on its key.
-- [ ] **1.13** 🚦 **Gate:** `vim`, `htop`, `less`, `claude`, `codex` all render
+- [x] **1.13** 🚦 **Gate:** `vim`, `htop`, `less`, `claude`, `codex` all render
   and accept input in a GoaTTY window, and copy/paste work (a selection lands
   in the clipboard, Ctrl+Shift+V pastes safely, Ctrl+V reaches the program). If
   Claude Code's input line is wrong, switch to the x/vt adapter before going
@@ -1143,7 +1143,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   most one), off by default; required when `listen` isn't localhost. *Done
   when:* with a token set, a request without it is refused and an agent
   started by GoaTTY still connects.
-- [ ] **4.6** 🚦 **Gate:** Claude Code (added with `claude mcp add --transport
+- [x] **4.6** 🚦 **Gate:** Claude Code (added with `claude mcp add --transport
   http goatty …`) reads another session's screen and runs a command there.
 
 ### v0.5 Pasture: helper panes
