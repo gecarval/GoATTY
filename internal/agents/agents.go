@@ -100,9 +100,29 @@ var screenRules = map[string][]screenRule{
 	},
 }
 
+// startupRe matches the questions agents ask before they take any work:
+// trusting the folder, first-run setup, a login. Every agent has some.
+var startupRe = regexp.MustCompile(`(?i)do you trust|trust (this|the) (folder|directory|workspace|files|project)|` +
+	`(security|safety) (check|warning)|yes, (i trust|proceed)|no, exit|choose (a|the) (theme|text style)|` +
+	`select login method|log ?in to continue|press enter to continue`)
+
+// StartupPrompt returns the line of a question an agent asks before it can
+// start (a folder trust prompt, a login), or "" when there is none.
+func StartupPrompt(lines []string) string {
+	for _, l := range lines {
+		if startupRe.MatchString(l) {
+			return strings.TrimSpace(l)
+		}
+	}
+	return ""
+}
+
 // ScreenState guesses an agent's state from the last lines of its screen:
 // blocked on a prompt, working, or idle.
 func ScreenState(agent string, lines []string) string {
+	if StartupPrompt(lines) != "" {
+		return Blocked
+	}
 	text := strings.Join(lines, "\n")
 	for _, r := range screenRules[agent] {
 		if r.re.MatchString(text) {
