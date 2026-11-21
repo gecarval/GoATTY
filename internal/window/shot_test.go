@@ -1,0 +1,83 @@
+//go:build headless
+
+package window
+
+import (
+	"image"
+	"image/png"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"gioui.org/gpu/headless"
+	"gioui.org/op"
+
+	"github.com/gecarval/GoaTTY/internal/config"
+	"github.com/gecarval/GoaTTY/internal/grid"
+	"github.com/gecarval/GoaTTY/internal/input"
+	"github.com/gecarval/GoaTTY/internal/pane"
+)
+
+// TestScreenshot draws a real shell's screen offscreen and saves a PNG to
+// $GOATTY_SHOT, to look at the renderer without opening a window:
+//
+//	GOATTY_SHOT=/tmp/shot.png go test -tags headless -run Screenshot ./internal/window
+func TestScreenshot(t *testing.T) {
+	out := os.Getenv("GOATTY_SHOT")
+	if out == "" {
+		t.Skip("set GOATTY_SHOT")
+	}
+	cmd := os.Getenv("GOATTY_SHOT_CMD")
+	if cmd == "" {
+		cmd = "ls --color=always /usr; printf '\\e[1mbold\\e[0m \\e[3mitalic\\e[0m \\e[4munder\\e[0m \\e[9mstrike\\e[0m \\e[7mreverse\\e[0m \\e[38;2;255;128;0mrgb\\e[0m 名前 🐐 -> != \\n'"
+	}
+	p, err := pane.New(pane.Options{Command: []string{"bash", "--norc", "-i"}, Env: []string{"PS1=\\u@goatty:\\w\\$ "}, Cols: 90, Rows: 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Kill()
+	time.Sleep(300 * time.Millisecond)
+	p.Write([]byte(cmd + "\n"))
+	time.Sleep(time.Second)
+	s := p.Screen(0)
+	if !strings.Contains(p.String(), "bin") {
+		t.Logf("screen:\n%s", p.String())
+	}
+
+	cfg := config.Default()
+	pt := painter{shaper: newShaper(), faces: newFaces(resolveFamily(cmpOr(os.Getenv("GOATTY_SHOT_FONT"), cfg.Font.Family))), theme: newTheme(cfg.Colors)}
+	pt.m = measure(pt.shaper, pt.faces.regular, float32(cfg.Font.Size*96/72))
+	w, h := s.Cols*pt.m.cellW+16, s.Rows*pt.m.cellH+16
+	win, err := headless.NewWindow(w, h)
+	if err != nil {
+		t.Skip("no headless GPU:", err)
+	}
+	defer win.Release()
+	var ops op.Ops
+	fillRect(&ops, image.Rect(0, 0, w, h), pt.theme.bg)
+	sel := selRange{a: inputPos(s, 0, 0), b: inputPos(s, 0, 8), ok: true}
+	pt.draw(&ops, s, image.Pt(8, 8), sel, true, true)
+	if err := win.Frame(&ops); err != nil {
+		t.Fatal(err)
+	}
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	if err := win.Screenshot(img); err != nil {
+		t.Fatal(err)
+	}
+	f, _ := os.Create(out)
+	defer f.Close()
+	png.Encode(f, img)
+	t.Logf("cell %dx%d, saved %s", pt.m.cellW, pt.m.cellH, out)
+}
+
+func inputPos(s *grid.Screen, y, x int) input.Pos {
+	return input.Pos{Line: s.History - s.Scroll + y, Col: x}
+}
+
+func cmpOr(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}

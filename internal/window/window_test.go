@@ -1,0 +1,104 @@
+package window
+
+import (
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"gioui.org/io/key"
+	uv "github.com/charmbracelet/ultraviolet"
+
+	"github.com/gecarval/GoaTTY/internal/config"
+	"github.com/gecarval/GoaTTY/internal/grid"
+	"github.com/gecarval/GoaTTY/internal/input"
+)
+
+func TestKeyFor(t *testing.T) {
+	cases := []struct {
+		name string
+		e    key.Event
+		want input.Key
+		ok   bool
+	}{
+		{"plain letter is text", key.Event{Name: "A"}, input.Key{}, false},
+		{"shift letter is text", key.Event{Name: "A", Modifiers: key.ModShift}, input.Key{}, false},
+		{"ctrl+a", key.Event{Name: "A", Modifiers: key.ModCtrl}, input.Key{Code: 'a', Mod: uv.ModCtrl}, true},
+		{"ctrl+c", key.Event{Name: "C", Modifiers: key.ModCtrl}, input.Key{Code: 'c', Mod: uv.ModCtrl}, true},
+		{"alt+.", key.Event{Name: ".", Modifiers: key.ModAlt}, input.Key{Code: '.', Mod: uv.ModAlt}, true},
+		{"tab", key.Event{Name: key.NameTab}, input.Key{Code: uv.KeyTab}, true},
+		{"enter", key.Event{Name: key.NameReturn}, input.Key{Code: uv.KeyEnter}, true},
+		{"up", key.Event{Name: key.NameUpArrow}, input.Key{Code: uv.KeyUp}, true},
+		{"space is text", key.Event{Name: key.NameSpace}, input.Key{}, false},
+		{"ctrl+space", key.Event{Name: key.NameSpace, Modifiers: key.ModCtrl}, input.Key{Code: uv.KeySpace, Mod: uv.ModCtrl}, true},
+		{"shift alone", key.Event{Name: key.NameShift, Modifiers: key.ModShift}, input.Key{}, false},
+	}
+	for _, c := range cases {
+		got, ok := keyFor(c.e)
+		if ok != c.ok || got != c.want {
+			t.Errorf("%s: %+v %v, want %+v %v", c.name, got, ok, c.want, c.ok)
+		}
+	}
+}
+
+func TestShortcutOf(t *testing.T) {
+	cfg := config.Default()
+	b := cfg.Bindings()
+	cs := key.ModCtrl | key.ModShift
+	for name, e := range map[string]key.Event{
+		"copy":           {Name: "C", Modifiers: cs},
+		"paste":          {Name: "V", Modifiers: cs},
+		"font_bigger":    {Name: "+", Modifiers: cs},
+		"font_smaller":   {Name: "_", Modifiers: cs},
+		"next_pane":      {Name: "}", Modifiers: cs},
+		"scroll_page_up": {Name: key.NamePageUp, Modifiers: cs},
+		"help":           {Name: key.NameF1, Modifiers: cs},
+	} {
+		if got := shortcutOf(e); got != b[name] {
+			t.Errorf("%s: %+v, want %+v", name, got, b[name])
+		}
+	}
+	if got := shortcutOf(key.Event{Name: "V", Modifiers: key.ModCtrl}); got == b["paste"] {
+		t.Error("ctrl+v matched paste: it belongs to the program")
+	}
+}
+
+func screenWith(lines ...string) *grid.Screen {
+	cols := 0
+	for _, l := range lines {
+		cols = max(cols, len(l))
+	}
+	s := grid.NewScreen(cols, len(lines))
+	for y, l := range lines {
+		for x, r := range l {
+			s.Set(x, y, grid.Cell{Text: string(r)})
+		}
+	}
+	return s
+}
+
+func TestWordAndLineSelection(t *testing.T) {
+	s := screenWith("ls /usr/bin x", "abcdefghijkl", "mn          ")
+	s.Wrapped[1] = true
+	sel := selection{active: true, mode: selWord, anchor: input.Pos{Line: 0, Col: 6}, head: input.Pos{Line: 0, Col: 6}}
+	r := sel.rangeOn(s)
+	if r.a.Col != 3 || r.b.Col != 10 {
+		t.Fatalf("word = %d..%d, want 3..10 (/usr/bin)", r.a.Col, r.b.Col)
+	}
+	sel = selection{active: true, mode: selLine, anchor: input.Pos{Line: 2, Col: 1}, head: input.Pos{Line: 2, Col: 1}}
+	r = sel.rangeOn(s)
+	if r.a != (input.Pos{Line: 1, Col: 0}) || r.b.Line != 2 {
+		t.Fatalf("wrapped line = %+v..%+v, want rows 1-2", r.a, r.b)
+	}
+}
+
+func TestThrottle(t *testing.T) {
+	var n atomic.Int32
+	th := newThrottle(50*time.Millisecond, func() { n.Add(1) })
+	for range 100 {
+		th.Kick()
+	}
+	time.Sleep(120 * time.Millisecond)
+	if got := n.Load(); got != 2 {
+		t.Fatalf("ran %d times, want 2 (one now, one after the burst)", got)
+	}
+}

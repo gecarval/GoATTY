@@ -2,7 +2,7 @@
 
 A terminal emulator for running and managing coding agents, written in Go. Its own screens are built with [Bubble Tea v2](https://github.com/charmbracelet/bubbletea).
 
-> 🚧 Early stage: right now it only shows an "under construction" page.
+> 🚧 Early stage: see the [roadmap](docs/VISION.md#7-tasks) for what works.
 
 ## Requirements
 
@@ -16,39 +16,39 @@ GoaTTY draws with the GPU through Gio, and each build uses one graphics
 backend:
 
 ```sh
-make vulkan   # Vulkan only        → bin/vulkan/goatty, bin/vulkan/gio-spike
-make opengl   # OpenGL (EGL) only  → bin/opengl/goatty, bin/opengl/gio-spike
+make vulkan   # Vulkan only        → bin/vulkan/goatty
+make opengl   # OpenGL (EGL) only  → bin/opengl/goatty
 make          # both
 make check    # the pre-PR gates from CONTRIBUTING.md
 ```
 
-`gio-spike` is the window test from task 1.1: a grid of cells that logs your
-key presses, with the renderer in its title. Try both:
-
-```sh
-bin/vulkan/gio-spike
-bin/opengl/gio-spike
-```
-
-Or run GoaTTY directly: `go run ./cmd/goatty`.
+Run it with `bin/vulkan/goatty` or `bin/opengl/goatty` (or `go run
+./cmd/goatty`). It opens a window running your shell.
 
 ## Keys
 
-| Key      | Action       |
-| -------- | ------------ |
-| `ctrl+c` | Quit         |
-| `ctrl+l` | Clear screen |
+| Key                      | Action             |
+| ------------------------ | ------------------ |
+| `ctrl+shift+c`           | Copy the selection |
+| `ctrl+shift+v`           | Paste              |
+| `ctrl+shift+up` / `down` | Scroll             |
+| `ctrl+shift+=` / `-`     | Font size          |
+
+The full list is in the [user guide](docs/DOCUMENTATION.md#keys).
 
 ## Project layout
 
 ```
 .
 ├── Makefile        # vulkan, opengl and check targets
-├── cmd/goatty/
-│   └── main.go     # program entry point
-├── cmd/gio-spike/  # Gio window spike (task 1.1), one renderer per build
-├── internal/ui/
-│   └── simplepage.go # under-construction page (tea.Model)
+├── cmd/goatty/        # program entry point
+├── internal/config/  # config.toml
+├── internal/grid/    # screen model and frames (what a window draws)
+├── internal/input/   # key, mouse and paste events
+├── internal/emu/     # terminal emulator adapter (tuios.dev/vt)
+├── internal/pane/    # a program on a PTY; GoaTTY's own screens in-process
+├── internal/window/  # the Gio window: drawing, input, selection, clipboard
+├── internal/ui/      # GoaTTY's screens as Bubble Tea programs
 ├── CONTRIBUTING.md # how to contribute
 └── docs/
     ├── CHARM_API_GUIDE.md # the Charm APIs GoaTTY uses, with recipes
