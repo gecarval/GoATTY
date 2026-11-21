@@ -10,6 +10,7 @@ import (
 	"github.com/gecarval/GoaTTY/internal/input"
 	"github.com/gecarval/GoaTTY/internal/protocol"
 	"github.com/gecarval/GoaTTY/internal/session"
+	"github.com/gecarval/GoaTTY/internal/transcript"
 )
 
 // This file is the server's API for the MCP tools (VISION §3.4, tasks
@@ -167,11 +168,20 @@ func lastLines(v source, n int) string {
 
 // SendText types text into a terminal as one paste, and presses Enter when
 // submit is set. It is not human input: last_touched_at stays.
-func (s *Server) SendText(ctx context.Context, name, sub, text string, submit bool) error {
+// by is "agent" or "orchestrator", for the transcript.
+func (s *Server) SendText(ctx context.Context, by, name, sub, text string, submit bool) error {
 	v, err := s.viewOf(ctx, name, sub)
 	if err != nil {
 		return err
 	}
+	_ = s.ask(ctx, func() {
+		if se, err := s.lookup(name, sub); err == nil {
+			se.lastInputBy = by
+			if se.agent != "" && submit {
+				se.turn = &agentTurn{prompt: text, by: by, at: time.Now()}
+			}
+		}
+	})
 	if text != "" {
 		if err := v.Paste(text); err != nil {
 			return err
@@ -182,4 +192,25 @@ func (s *Server) SendText(ctx context.Context, name, sub, text string, submit bo
 		return v.Key(input.Key{Code: '\r'})
 	}
 	return nil
+}
+
+// ReadTranscript returns a session's transcript entries, the last tail ones
+// or those matching grep (task 6.4). Entries were censored when written.
+func (s *Server) ReadTranscript(ctx context.Context, name, sub string, tail int, grep string) (string, error) {
+	var path string
+	var lerr error
+	if err := s.ask(ctx, func() {
+		se, err := s.lookup(name, sub)
+		if err != nil {
+			lerr = err
+			return
+		}
+		path = s.transcriptPath(se)
+	}); err != nil {
+		return "", err
+	}
+	if lerr != nil {
+		return "", lerr
+	}
+	return transcript.Show(path, tail, grep)
 }

@@ -21,6 +21,7 @@ import (
 	"github.com/gecarval/GoaTTY/internal/config"
 	"github.com/gecarval/GoaTTY/internal/notify"
 	"github.com/gecarval/GoaTTY/internal/protocol"
+	"github.com/gecarval/GoaTTY/internal/redact"
 )
 
 // Server is the daemon.
@@ -29,6 +30,7 @@ type Server struct {
 	log      *log.Logger
 	mcpToken string
 	notify   func(title, body string)
+	redactor *redact.Redactor
 	sockPath string
 	stateDir string
 
@@ -84,7 +86,7 @@ func New(o Options) *Server {
 	if o.Logger == nil {
 		o.Logger = log.New(os.Stderr, "goatty server: ", log.LstdFlags)
 	}
-	return &Server{
+	s := &Server{
 		cfg:      o.Config,
 		log:      o.Logger,
 		mcpToken: o.MCPToken,
@@ -95,6 +97,8 @@ func New(o Options) *Server {
 		quit:     make(chan struct{}),
 		clients:  map[*client]struct{}{},
 	}
+	s.newRedactor()
+	return s
 }
 
 // ErrRunning is returned when another server already listens on the socket.
@@ -134,10 +138,14 @@ func (s *Server) Serve(ctx context.Context) error {
 	s.log.Printf("listening on %s", s.sockPath)
 	go s.accept(ln)
 
+	tick := time.NewTicker(time.Second)
+	defer tick.Stop()
 	for {
 		select {
 		case fn := <-s.loop:
 			fn()
+		case <-tick.C:
+			s.poll()
 		case <-ctx.Done():
 			s.shutdown(ln)
 			return nil

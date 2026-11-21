@@ -23,6 +23,7 @@ type client struct {
 	sess       *sess
 	cols, rows int
 	kind       string // from hello: "window", "cli", "hook"
+	pid        int    // the client process, to ask Hyprland about focus
 
 	// Shared with the writer goroutine.
 	mu        sync.Mutex

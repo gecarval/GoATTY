@@ -152,6 +152,9 @@ func readHookJSON(in io.Reader, r *protocol.ReportState) {
 		SessionID      string `json:"session_id"`
 		ConversationID string `json:"conversationId"`
 		TranscriptPath string `json:"transcript_path"`
+		Event          string `json:"hook_event_name"`
+		Prompt         string `json:"prompt"`
+		Message        string `json:"message"`
 	}
 	if json.Unmarshal(data, &h) != nil {
 		return
@@ -165,6 +168,7 @@ func readHookJSON(in io.Reader, r *protocol.ReportState) {
 	if r.Transcript == "" {
 		r.Transcript = h.TranscriptPath
 	}
+	r.Event, r.Prompt, r.Message = h.Event, h.Prompt, h.Message
 }
 
 // cmdLog prints a transcript (task 6.4).

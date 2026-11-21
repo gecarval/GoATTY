@@ -65,7 +65,7 @@ func (s *Server) openHelper(se *sess, command, reason, by string) (*helper, erro
 		cwd = pr.Cwd
 	}
 	h := &helper{command: command, reason: reason, by: by, done: make(chan helperResult, 1)}
-	p, id, err := s.startPane(se, argv, cwd, 80, 5, func(id string, code int) { s.helperExited(se, id, code) })
+	p, id, err := s.startPane(se, argv, cwd, 80, 5, false, func(id string, code int) { s.helperExited(se, id, code) })
 	if err != nil {
 		return nil, err
 	}
@@ -94,6 +94,7 @@ func (s *Server) helperExited(se *sess, id string, code int) {
 		return
 	}
 	s.log.Printf("session %s: helper pane %s exited with %d", se.meta.Name, id, code)
+	s.recordHelper(se, h, code)
 	if s.hooks.HelperDone != nil {
 		s.hooks.HelperDone(se.meta.ID, h.command, h.by, code)
 	}

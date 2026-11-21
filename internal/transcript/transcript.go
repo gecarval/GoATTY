@@ -323,3 +323,24 @@ func Filter(es []Entry, tail int, pattern string) ([]Entry, error) {
 	}
 	return es, nil
 }
+
+// Show reads a transcript and returns the chosen entries as text: the last
+// tail ones (tail ≤ 0: all) of those matching pattern ("" : all).
+func Show(path string, tail int, pattern string) (string, error) {
+	es, err := ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	es, err = Filter(es, tail, pattern)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	for _, e := range es {
+		b.WriteString(Format(e))
+	}
+	return b.String(), nil
+}
