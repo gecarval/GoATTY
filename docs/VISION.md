@@ -1261,28 +1261,28 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 
 ### v0.8 Hibernate: cold resume across reboots
 
-- [ ] **8.1** Persist the session tree to `session.json` files (§3.7): names,
+- [x] **8.1** Persist the session tree to `session.json` files (§3.7): names,
   kinds, cwd, commands, agents, timestamps, Hyprland workspace; written on
   change, debounced.
-- [ ] **8.2** Scrollback snapshots (`scrollback.snap`) on shutdown and every N
+- [x] **8.2** Scrollback snapshots (`scrollback.snap`) on shutdown and every N
   minutes, compressed and size-capped.
-- [ ] **8.3** On server start, saved sessions show as **sleeping** (`◌`) in the
+- [x] **8.3** On server start, saved sessions show as **sleeping** (`◌`) in the
   picker; attaching starts a fresh shell in its cwd and shows the old
   scrollback above a `── resumed <date> ──` divider.
-- [ ] **8.4** Per-session shell history (`HISTFILE` per session), so ↑ in a
+- [x] **8.4** Per-session shell history (`HISTFILE` per session), so ↑ in a
   resumed shell shows that session's commands. *Done when:* two resumed
   sessions have different histories.
-- [ ] **8.5** Relaunch policy: record each terminal's foreground command line
+- [x] **8.5** Relaunch policy: record each terminal's foreground command line
   (`/proc/<pid>/cmdline`) and cwd in `session.json`; on resume relaunch
   **agents** with their resume command and saved id (§3.8) and **editors** from
   `[resume] relaunch_editors` with the same command line; anything else gets
   the "not restarted" note. *Done when:* a session that ran `htop` comes back
   as a shell with the note, and one that ran `nvim main.go` reopens `main.go`.
-- [ ] **8.6** An orchestrator session comes back with its specialists in their
+- [x] **8.6** An orchestrator session comes back with its specialists in their
   windows, each agent resumed with its own resume command.
-- [ ] **8.7** Optional systemd user unit (`goatty.service`) or Hyprland
+- [x] **8.7** Optional systemd user unit (`goatty.service`) or Hyprland
   `exec-once = goatty server`.
-- [ ] **8.8** Restore each window to its saved Hyprland workspace.
+- [x] **8.8** Restore each window to its saved Hyprland workspace.
 - [ ] **8.9** 🚦 **Gate:** reboot; `goatty --auto` brings back the last
   session tree: shells with their scrollback and history, Claude Code
   conversations resumed, `nvim` reopened, and `htop` **not** restarted.

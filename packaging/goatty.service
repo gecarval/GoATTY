@@ -1,0 +1,19 @@
+# GoaTTY server as a systemd user service (optional; the first goatty window
+# starts the server by itself too).
+#
+#   cp packaging/goatty.service ~/.config/systemd/user/
+#   systemctl --user enable --now goatty.service
+[Unit]
+Description=GoaTTY server (sessions, transcripts, MCP)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/goatty server
+Restart=on-failure
+# A stop is not an exit: sessions are saved and come back as sleeping ones.
+KillSignal=SIGTERM
+TimeoutStopSec=10
+
+[Install]
+WantedBy=graphical-session.target

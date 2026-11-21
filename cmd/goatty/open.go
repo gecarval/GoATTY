@@ -187,8 +187,22 @@ func (c *controller) list() ([]protocol.SessionInfo, error) {
 	return l.Sessions, err
 }
 
-// attachTo attaches the window to a session.
+// attachTo attaches the window to a session. A session that slept through
+// a reboot also gets its window back on its saved workspace (task 8.8).
 func (c *controller) attachTo(name, sub string) (window.Terminal, error) {
+	if l, err := c.list(); err == nil {
+		key := name
+		if sub != "" {
+			key = sub
+		}
+		if s := find(l, key); s != nil && s.Sleeping && s.Workspace > 0 && hypr.Available() {
+			ws := s.Workspace
+			go func() {
+				time.Sleep(500 * time.Millisecond) // the window must exist first
+				_ = hypr.MoveToWorkspace(os.Getpid(), ws)
+			}()
+		}
+	}
 	r, err := client.Attach(c.conn, name, sub, 0, 0)
 	if err != nil {
 		return nil, err
