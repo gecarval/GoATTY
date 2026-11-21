@@ -142,15 +142,45 @@ What a GoaTTY window does:
   [CHARM_API_GUIDE.md](CHARM_API_GUIDE.md) still applies, and these screens can
   be tested headlessly.
 
-Building blocks (versions checked to exist; APIs not studied yet):
+Building blocks:
 
-| Need                                   | Candidates                                                         |
+| Need                                   | Library                                                            |
 | -------------------------------------- | ------------------------------------------------------------------ |
-| Window, drawing, input, clipboard      | Gio (`gioui.org` v0.10.3, pure Go, native Wayland) or Ebitengine (`github.com/hajimehoshi/ebiten/v2` v2.10.6) |
-| Fonts: loading, shaping, fallback      | `github.com/go-text/typesetting` v0.3.5, `golang.org/x/image` v0.48.0 |
+| Window, drawing, input, clipboard      | **Gio** (`gioui.org` v0.10.3)                                       |
+| Fonts: loading, shaping, fallback      | `github.com/go-text/typesetting` v0.3.5 (Gio's own text stack), `golang.org/x/image` |
 | Images                                 | parsed by `tuios.dev/vt` (kitty graphics, sixel); drawing them is the window's job |
 
-Choosing between them is task 1.1, by building the same small spike in both.
+**The GUI toolkit is Gio** *(decided 2026-11-21, task 1.1)*. The same spike
+(an 80×24 grid of monospace cells from a font, logging key presses and typed
+text, copying a row with Ctrl+Shift+C) was written for Gio v0.10.3 and
+Ebitengine v2.10.6. Both compile on this machine. They weren't opened here (no
+GUI programs during development sessions), so the comparison reads each
+toolkit's source:
+
+| Criterion | Gio | Ebitengine |
+| --------- | --- | ---------- |
+| Wayland | **native** (`app/os_wayland.go`, xdg-shell, xdg-decoration); `app.ID = "goatty"` sets the Wayland app id, which Hyprland matches as `class:goatty` | **none**: its GLFW is X11-only, so on Hyprland it runs through XWayland |
+| Clipboard | `clipboard.WriteCmd` / `ReadCmd` over `wl_data_device` | no clipboard API |
+| Input methods | `zwp_text_input_v3`; typed and composed text arrives as `key.EditEvent` | `exp/textinput` (through X11 on Linux) |
+| Text | go-text/typesetting v0.3.5, the library already planned | the same library, via `text/v2` |
+| Redraw | only when asked (`FrameEvent`), which is what task 1.5 wants | a game loop at a fixed tick by default; `FPSModeVsyncOffMinimum` makes it on-demand |
+| Fit with the rest | a UI toolkit (layout, widgets) if GoaTTY ever needs native widgets | a game engine |
+
+Gio fits best with what GoaTTY already uses: Hyprland and Wayland (window
+class, clipboard, input methods), go-text/typesetting, and on-demand
+redrawing. Text quality and frame time still have to be measured when the
+spike first runs on a desktop (tasks 1.4 and 1.5).
+
+Things to know about Gio:
+
+- **It needs cgo** and the Wayland, EGL and xkbcommon development files
+  (present on Arch). Its Vulkan backend also needs `vulkan-headers`; without
+  them, build with `-tags novulkan` (OpenGL through EGL), which is how the
+  spike compiled.
+- **No primary selection.** Gio's Wayland code has no
+  `zwp_primary_selection` support, so middle-click paste
+  (`[clipboard] target = "primary"`) needs its own small piece of Wayland code
+  or `wl-copy --primary` as a fallback (task 1.10).
 
 ### 3.2 Compact and Hyprland-native
 
@@ -885,7 +915,7 @@ The name of every shortcut is in
 
 | Need                         | Library                                   |
 | ---------------------------- | ----------------------------------------- |
-| Window, drawing, input, clipboard | Gio or Ebitengine (decided in task 1.1) |
+| Window, drawing, input, clipboard | Gio (`gioui.org`; cgo, build with `-tags novulkan` without `vulkan-headers`) |
 | Fonts                        | `github.com/go-text/typesetting`, `golang.org/x/image` |
 | GoaTTY's screens (picker, prompts, status line) | `charm.land/bubbletea/v2` |
 | Styling, layout              | `charm.land/lipgloss/v2`                  |
@@ -960,7 +990,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 
 ### v0.1 Kid: a native terminal window
 
-- [ ] **1.1** Pick the GUI toolkit: build the same spike in Gio and in
+- [x] **1.1** Pick the GUI toolkit: build the same spike in Gio and in
   Ebitengine (a Wayland window that draws a grid of monospace cells from a font
   and receives key presses) and compare Wayland support, text quality, input
   methods, clipboard and frame time. *Done when:* the choice and the reasons
@@ -993,7 +1023,8 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   wrapped command gives one line.
 - [ ] **1.10** Copy: copy on select (default on, `[clipboard] copy_on_select`)
   and `ctrl+shift+c`, to the Wayland clipboard and/or primary selection per
-  `target`; `copied N chars` in the status line. *Done when:* `wl-paste`
+  `target` (primary selection is not in Gio: own `zwp_primary_selection`
+  code or `wl-copy --primary`); `copied N chars` in the status line. *Done when:* `wl-paste`
   prints the selection, with copy on select both on and off.
 - [ ] **1.11** Paste: `ctrl+shift+v` goes through `vt.SanitizePaste` and
   bracketed paste; optional multi-line confirmation; `ctrl+c` and `ctrl+v`
@@ -1292,6 +1323,8 @@ the tasks: 1.1 (GUI toolkit), 4.5 (how each agent sends an MCP header), 6.6
   (§2).
 - Agents are recognised by their integration, then the process name, then,
   as a fallback, an interpreter's command line (§3.8).
+- The GUI toolkit is Gio: native Wayland, clipboard and input methods, the
+  same text library, on-demand redraws (§3.1, task 1.1).
 - Secrets are redacted before anything reaches disk or an agent: known values
   of secret-named env vars, gitleaks' rules, and GoaTTY's command-shape rules
   (§3.7).
