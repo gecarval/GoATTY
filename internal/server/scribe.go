@@ -313,7 +313,19 @@ func (s *Server) notifyState(se *sess, st string) {
 				return // you're looking at it
 			}
 		}
-		s.notify(title, body)
+		s.notifyOpen(title, body, func() {
+			// Open focuses the session's window, when it has one.
+			cs, err := hypr.Clients()
+			if err != nil {
+				return
+			}
+			for _, pid := range pids {
+				if c, ok := hypr.Find(cs, pid, ""); ok {
+					_ = hypr.FocusWindow(c.Address)
+					return
+				}
+			}
+		})
 	}()
 }
 
