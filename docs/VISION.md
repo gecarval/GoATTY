@@ -21,7 +21,7 @@ ghostty, and there's no other terminal in between. It has four jobs:
 2. **Resume anywhere.** Opening a GoaTTY window asks the server what's running and
    lets you pick up any session, the way `claude --resume` picks up a
    conversation.
-3. **Orchestrate specialists.** One orchestrator agent delegates tasks to
+3. **Orchestrate specialists.** Orchestrator agents delegate tasks to
    specialist agents, each in its own sub-session with its own skills.
 4. **Remember everything.** Every session writes a transcript of
    `<prompt>`/`<result>` entries, so agents can catch up on what happened and
@@ -48,23 +48,25 @@ tiles windows, and does it better. GoaTTY flips this around:
 
 ```
 goatty server
-├── ★ session "api-work"              orchestrator · agent: claude   (Hyprland WS 1)
-│   ├── ◆ sub-session "ui-builder"     specialist · agent: codex      (own window, WS 1)
+├── ★ session "api-work" (A)          orchestrator · agent: claude   (Hyprland WS 1)
+│   ├── ◆ sub-session "A2"             specialist ui-builder · codex  (own window, WS 1)
 │   │   └── ▫ pane: sudo pacman -S go  helper input pane
-│   └── ◆ sub-session "go-tester"      specialist · agent: claude     (own window, WS 1)
-├── session "notes"                    plain · nvim
-└── session "infra"                    plain · zsh
+│   └── ◆ sub-session "A3"             specialist go-tester · claude  (own window, WS 1)
+├── ★ session "B1"                    orchestrator · agent: codex    (Hyprland WS 3)
+├── session "notes" (C)                free · nvim
+└── session "D1"                       free · agent: claude           (a free agent)
 ```
 
 | Term            | Meaning |
 | --------------- | ------- |
 | **Server**      | The `goatty server` daemon. Owns every terminal, agent, transcript and the MCP server. One per user. |
 | **Window**      | A GoaTTY window: a native Wayland terminal window showing one session or sub-session. A client of the server; closing it detaches. |
-| **Session**     | A top-level unit you can attach to. It **starts as a terminal** (`$SHELL`), not an agent, and holds **at most one agent**. Two kinds: the **orchestrator session** (its agent is the orchestrator, and it owns sub-sessions) and **plain sessions** (nvim, tmux, a shell, or an agent that isn't orchestrating). |
+| **Session**     | A top-level unit you can attach to. It **starts as a terminal** (`$SHELL`), not an agent, and holds **at most one agent**. Two kinds: **orchestrator sessions** (the agent is an orchestrator, and the session owns its sub-sessions) and **free sessions** (a shell, an editor, or a free agent). |
 | **Sub-session** | A specialist's terminal, a child of the orchestrator session. Runs exactly one specialist agent. **Not attachable on its own**: it opens, resumes and closes with its parent. In Hyprland mode it gets its own window. |
 | **Pane**        | A helper terminal inside a session or sub-session, **only for interactive input**: `sudo` passwords, SSH passwords, y/n prompts. Panes never host agents. |
 | **Agent**       | A coding agent process: Claude Code, Codex, AGY, Pi or OpenCode. |
-| **Orchestrator**| The single agent allowed to spawn specialists. Zero or one per server. |
+| **Orchestrator**| An agent allowed to spawn specialists; it manages only its own. Any number per server, up to `max_orchestrators` (§3.5). |
+| **Free agent**  | An agent in a free session: neither an orchestrator nor a specialist. It can be promoted to orchestrator (§3.5). |
 | **Specialist**  | An agent in a sub-session, started from a specialist profile, with skills from its subtag. Cannot spawn agents. |
 | **Skill**       | A `SKILL.md` folder in plain Claude Code format; GoaTTY gives it subtags in `skills.yaml`. |
 | **Transcript**  | The `<prompt>`/`<result>` log each session and sub-session writes. |
@@ -74,10 +76,18 @@ goatty server
 - Sessions open terminals, not agents: `goatty new` gives you a shell. A
   session becomes an **agent session** when you type `claude`, `codex`, `agy`,
   `pi` or `opencode` in it (GoaTTY detects the agent from the terminal's
-  foreground process), and goes back to a plain shell when the agent exits.
+  foreground process), and goes back to a shell when the agent exits.
   Only sub-sessions start with an agent directly, launched by the orchestrator.
 - One agent per session or sub-session.
-- One orchestrator per server.
+- Any number of orchestrators, each with its own specialists, within the
+  optional limits in `[orchestration]` (§3.5).
+
+**Names** *(decided 2026-11-21)*. Each new session gets the next free letter,
+and GoaTTY asks for a name with a default filled in: `Name this session: B1`.
+Enter keeps `B1`; typing replaces it (`api-work`). Sub-sessions are never
+asked: they're named automatically with their parent's letter, `A2`, `A3`, …,
+and shown with their specialist (`A2 · ui-builder`). Renaming a session keeps
+its letter; after `Z` come `AA`, `AB`, ….
 
 ---
 
@@ -105,8 +115,12 @@ What a GoaTTY window does:
 
 - **Draws the cells itself.** The server's emulator keeps the screen; the
   window draws it with real fonts (colours, bold/italic, cursor shapes, wide
-  characters and emoji; ligatures optional) at the window's pixel size, and
+  characters, ligatures and colour emoji) at the window's pixel size, and
   turns that size into columns and rows for the PTY.
+- **Shows images**, like kitty: programs draw pictures with the kitty graphics
+  protocol (or sixel). `tuios.dev/vt` already parses both and keeps the image
+  state (`KittyState`, sixel markers in cells); the window draws the pictures.
+  *(Decided 2026-11-21: ligatures, colour emoji and images by v1.0.)*
 - **Owns all input.** Keys (encoded for the program, including the kitty
   keyboard protocol), mouse, input methods, selection and the Wayland clipboard
   (§3.9). Nothing else gets to the keys first.
@@ -127,6 +141,7 @@ Building blocks (versions checked to exist; APIs not studied yet):
 | -------------------------------------- | ------------------------------------------------------------------ |
 | Window, drawing, input, clipboard      | Gio (`gioui.org` v0.10.3, pure Go, native Wayland) or Ebitengine (`github.com/hajimehoshi/ebiten/v2` v2.10.6) |
 | Fonts: loading, shaping, fallback      | `github.com/go-text/typesetting` v0.3.5, `golang.org/x/image` v0.48.0 |
+| Images                                 | parsed by `tuios.dev/vt` (kitty graphics, sixel); drawing them is the window's job |
 
 Choosing between them is task 1.1, by building the same small spike in both.
 
@@ -142,15 +157,15 @@ never lose its state.
   windows; GoaTTY only splits a window for a helper pane.
 - **Window titles** name what's inside, so Hyprland window rules and
   `hyprctl clients` can identify it: `goatty: api-work` and
-  `goatty: api-work › go-tester`.
-- **Sub-sessions open on the orchestrator's workspace, not the focused one.**
+  `goatty: api-work › A3 · go-tester`.
+- **Sub-sessions open on their orchestrator's workspace, not the focused one.**
   If you're watching a video on workspace 2 while the orchestrator works on
   workspace 1, a new specialist window opens on **workspace 1**, silently (no
   focus change). GoaTTY finds the orchestrator window's workspace through
   Hyprland IPC (`hyprctl clients -j`, matched by PID or title) and launches with
   an exec rule:
   ```sh
-  hyprctl dispatch exec "[workspace 1 silent] goatty attach api-work --sub go-tester"
+  hyprctl dispatch exec "[workspace 1 silent] goatty attach api-work --sub A3"
   ```
 - **Hyprland keybinds** (documented, not required; hyprlang syntax, adapt for
   a Lua config):
@@ -172,9 +187,9 @@ What "resume" means, in two levels:
 | **Live resume** (v0.3)         | server still running (window closed, client crashed, Hyprland restarted) | everything: the same processes, screen, scrollback and agents mid-task |
 | **Cold resume** (v0.8)         | after a reboot or a server restart            | the session tree, names, cwd, Hyprland workspace, transcripts and **the shell's scrollback**; only agents and editors are relaunched (see the policy below) |
 
-Each session records: `id`, `name`, `kind` (`orchestrator` | `plain`), `cwd`,
-`command`, `agent`, `created_at`, **`last_touched_at`**, agent state, attached
-clients, and its sub-sessions.
+Each session records: `id`, `letter`, `name`, `kind` (`orchestrator` | `free`),
+`cwd`, `command`, `agent`, `created_at`, **`last_touched_at`**, agent state,
+attached clients, font size, and its sub-sessions.
 
 **"Last touched" means the last human activity** *(decided 2026-11-20)*.
 `last_touched_at` updates only on **keystrokes, pastes and Enter from a human**
@@ -232,7 +247,7 @@ $ goatty
   ├─ connect to $XDG_RUNTIME_DIR/goatty/goatty.sock
   │    └─ not running? → start `goatty server` in the background, retry
   ├─ request: list_sessions
-  ├─ no sessions        → create one (a shell), attach
+  ├─ no sessions        → create one (a shell; asks for a name), attach
   ├─ --auto             → attach to the most recently touched session
   │                       that has NO client attached; none? → create one
   └─ manual (default)   → picker
@@ -241,15 +256,17 @@ $ goatty
 ```
 Which session do you want to resume?
 ▸ ★ api-work        claude   working   2 min ago
-      ├ ◆ ui-builder   codex    idle
-      └ ◆ go-tester    claude   working
+      ├ ◆ A2 · ui-builder   codex    idle
+      └ ◆ A3 · go-tester    claude   working
+  ★ B1              codex    idle      20 min ago
   ● notes           nvim     idle      1 h ago    attached
-    infra           zsh      idle      3 h ago
+    D1              claude   blocked   3 h ago
   + new session
 ```
 
-`★` is the orchestrator session, `◆` its specialists (listed for information;
-they come with their parent) and `●` a session already open in another window.
+`★` marks orchestrator sessions, `◆` their specialists (listed for
+information; they come with their parent) and `●` a session already open in
+another window.
 
 > **Why "no client attached" in auto mode:** in Hyprland you open a *second*
 > window to work on something *else*. If auto mode picked a session that's
@@ -257,26 +274,34 @@ they come with their parent) and `●` a session already open in another window.
 > attached sessions; the manual picker shows them (marked `● attached`) in
 > case you *want* to mirror.
 
-**Worked example** (one existing session, `S1`, with no window open):
+**Worked example** (one existing session, `A1`, with no window open):
 
 | Step | Action                       | Auto mode (`goatty --auto`)                       | Manual mode (`goatty`)                                   |
 | ---- | ---------------------------- | ------------------------------------------------- | -------------------------------------------------------- |
-| 1    | Open terminal **A**          | A resumes `S1` (last touched, unattached)         | Picker: `S1`, `+ new session` → pick `S1`; A shows `S1`   |
-| 2    | Open terminal **B**          | `S1` is attached to A → B **creates `S2`**        | Picker: `S1 ● attached`, `+ new session`                 |
-| 2a   | (manual) pick `S1`           | n/a                                               | A and B are **linked**: both show `S1`, typing in either reaches the same shell |
-| 2b   | (manual) pick `+ new session`| n/a                                               | B gets a new `S2`, independent of A                      |
-| 3    | Close A, then open **C**     | `S1` is unattached again and was touched last → C resumes `S1` | Picker lists `S1` and `S2` (`S2` marked attached if B is still open) |
+| 1    | Open terminal **A**          | A resumes `A1` (last touched, unattached)         | Picker: `A1`, `+ new session` → pick `A1`; A shows `A1`   |
+| 2    | Open terminal **B**          | `A1` is attached to A → B **creates `B1`**        | Picker: `A1 ● attached`, `+ new session`                 |
+| 2a   | (manual) pick `A1`           | n/a                                               | A and B are **linked**: both show `A1`, typing in either reaches the same shell |
+| 2b   | (manual) pick `+ new session`| n/a                                               | B gets a new `B1`, independent of A                      |
+| 3    | Close A, then open **C**     | `A1` is unattached again and was touched last → C resumes `A1` | Picker lists `A1` and `B1` (`B1` marked attached if B is still open) |
 
 Rule of thumb: **auto mode never links two windows to one session; manual
-mode lets you choose to link or to create a new session.** If `S1` were the
+mode lets you choose to link or to create a new session.** If `A1` were the
 orchestrator session, steps 1 and 3 would also reopen its specialists' windows.
+
+**Size with several windows** *(decided 2026-11-21)*. When windows are
+linked to one session, the **most recently used** window (the last one you
+typed or clicked in) sets the session's grid: its columns and rows. Font size
+belongs to the session, so zooming in one window zooms that session in every
+window that shows it, and each session keeps its own. The other windows draw
+the same grid (blank space around it if they're bigger, cut off if they're
+smaller) until you use one of them.
 
 **CLI shape:**
 
 ```
 goatty                 # picker (manual mode)
 goatty --auto, -a      # resume last touched, unattached session
-goatty new [name]      # new session (a shell), attach
+goatty new [name]      # new session (a shell), attach; asks for a name if none
 goatty attach <name>   # attach by name or id
 goatty ls              # list sessions as a tree (for scripts and Hyprland binds)
 goatty log <name>      # print a transcript (--sub, --tail N, --grep PATTERN)
@@ -290,6 +315,23 @@ a specialist's window; the picker never offers it.
 Config: `~/.config/goatty/config.toml` with `[resume] mode = "manual" | "auto"`,
 so `goatty` alone can default to auto mode.
 
+**MCP access** *(decided 2026-11-21)*. By default the MCP server listens on
+localhost only and needs no token, and the Unix socket is user-only (`0600`).
+A token is optional and can come from one of three places:
+
+```toml
+[mcp]
+listen     = "127.0.0.1:7777"            # localhost by default
+token      = ""                          # the token itself, or
+token_file = "~/.config/goatty/mcp.key"  # a file that holds it, or
+token_env  = "GOATTY_MCP_TOKEN"          # an environment variable
+```
+
+Set at most one of the three. With a token set, GoaTTY refuses MCP requests
+that don't carry it and hands it to the agents it starts (how each agent sends
+an MCP header is still to check). Listening beyond localhost, for example for
+agents on another machine, requires a token.
+
 ### 3.5 Orchestrator and specialists
 
 **Goal:** one **orchestrator** agent delegates work to **specialist** agents.
@@ -299,29 +341,54 @@ the start.
 ```
  ★ orchestrator session "api-work"                  skills: orchestration
    │  spawn_agent(specialist="go-tester", task="add tests for pane.Resize")
-   ├──────────────► ◆ sub-session "go-tester"        skills: go-testing, go-race
+   ├──────────────► ◆ sub-session A3 · go-tester     skills: go-testing, go-race
    │  spawn_agent(specialist="ui-builder", task="build the session picker")
-   └──────────────► ◆ sub-session "ui-builder"       skills: bubbletea, lipgloss-layout
+   └──────────────► ◆ sub-session A2 · ui-builder    skills: bubbletea, lipgloss-layout
             ▲                    │
             └── report_result ───┘
 ```
 
-**Who is the orchestrator** *(decided 2026-11-20)*. The first agent you
-launch in GoaTTY (by typing `claude`, `codex`… in any session, while there is
-no orchestrator) becomes the orchestrator, and its session becomes the
-orchestrator session. To change it, focus another agent's
-session and press `prefix+O`. When that agent wasn't started with the
-orchestration skills, GoaTTY warns first:
+**Who is an orchestrator** *(decided 2026-11-21; replaces the
+one-orchestrator rule)*. GoaTTY never decides for you. Whenever you launch an
+agent in a session (by typing `claude`, `codex`…), it asks in the status line:
 
 ```
-Make "infra · claude" the orchestrator?
+claude started in D1. Make it an orchestrator? [y/N]
+```
+
+The question takes one key (`y`, `n` or Esc) and then gives the keyboard back
+to the agent. **No** (the default) leaves it a **free agent**; **yes** makes
+the session an orchestrator session (`★`). Agents that GoaTTY starts itself
+(specialists, agents relaunched by resume) are never asked. You can promote a
+free agent later: focus its window and press `prefix+O`. When it wasn't
+started with the orchestration skills, GoaTTY warns first:
+
+```
+Make "D1 · claude" an orchestrator?
 It was not started with the orchestration skills, so it may not know how to
 delegate. [y/N]
 ```
 
-There is never more than one orchestrator.
+**Specialists can't be promoted.** `prefix+O` in a sub-session is refused:
+`specialists can't become orchestrators`.
 
-**Only the orchestrator delegates.** Delegation is exactly one level deep: the
+**Several orchestrators at once.** GoaTTY manages any number of orchestrators
+side by side. Each one spawns and manages only its own specialists, and
+starting a new one never freezes or suspends the others. Both counts can be
+limited:
+
+```toml
+[orchestration]
+max_orchestrators = 0   # per user; 0 = no limit
+max_specialists   = 0   # per orchestrator; 0 = no limit
+```
+
+At a limit, GoaTTY says so instead of going ahead:
+`max orchestrators reached (3)` (shown instead of the launch question, and on
+`prefix+O`) or `max specialists reached for this orchestrator (4)` (returned
+by `spawn_agent`).
+
+**Only orchestrators delegate.** Delegation is exactly one level deep: an
 orchestrator spawns specialists, and a specialist calling `spawn_agent` gets an
 error (`specialists cannot spawn agents`).
 
@@ -401,8 +468,8 @@ A skill with no entry is **untagged**: the skills viewer shows it and offers to
 tag it, but no specialist can load it until it has a subtag. GoaTTY enforces
 subtags on every path (orchestrator choice, user choice, profile defaults) and
 rejects a skill outside the specialist's subtag with an error that lists the
-valid ones. The orchestrator loads the `orchestration` subtag and can search
-every skill, so it can choose skills for its specialists.
+valid ones. Orchestrators load the `orchestration` subtag and can search
+every skill, so they can choose skills for their specialists.
 
 **Who chooses a specialist's skills?**
 
@@ -491,8 +558,9 @@ Agents can't type passwords. When one needs `sudo`, an SSH password or any
 interactive prompt:
 
 1. The agent calls `open_input_pane(command, reason)`.
-2. GoaTTY opens a helper pane in that agent's window, runs the command there
-   and notifies you (`notify-send`, normal urgency, hides by itself).
+2. GoaTTY opens a helper pane in that agent's window (a split, like a tmux
+   pane; never a floating window), runs the command there and notifies you
+   (`notify-send`, normal urgency, hides by itself).
 3. You type the password into the pane.
 4. GoaTTY waits for the command to exit, returns the **exit code and the last
    lines of output** to the agent, and closes the pane.
@@ -517,7 +585,7 @@ Each session and sub-session appends to its own transcript:
 │   ├── transcript.log          # <prompt>/<result> entries
 │   ├── scrollback.snap         # rendered screen + scrollback, for cold resume
 │   └── subs/
-│       └── go-tester/          # same three files per sub-session
+│       └── A3/                 # same three files per sub-session
 └── notes/
 ```
 
@@ -547,6 +615,16 @@ Rules: ANSI codes are stripped; a literal `</result>` inside output is written
 as `&lt;/result>`; long results keep the first and last 100 lines around a
 `<truncated lines="1234"/>` marker (the full output stays in the scrollback
 snapshot). `by` is `user`, `orchestrator` or `agent`.
+
+**Size cap** *(decided 2026-11-21)*. A transcript file never grows past
+`max_size`, 1 MB by default. When a new entry would push it over, the oldest
+entries are dropped (the scrollback snapshot is separate and capped on its
+own).
+
+```toml
+[transcripts]
+max_size = "1MB"   # per transcript file, e.g. "512KB" or "5MB"
+```
 
 Where entries come from:
 
@@ -644,17 +722,19 @@ confirm_multiline_paste = false  # ask before pasting several lines without brac
    has no screen.
 5. **Compact first.** Every UI element must justify its rows; the default
    view is content + one status line.
-6. **Sessions start as terminals; one agent per session or sub-session; one
-   orchestrator per server.**
+6. **Sessions start as terminals; one agent per session or sub-session; each
+   orchestrator manages only its own specialists.**
 7. **Skills are scoped per sub-session** and limited to the specialist's
    subtag. GoaTTY's metadata never goes into `SKILL.md`.
 8. **Secrets never reach a log.** Helper-pane input is never written anywhere.
 9. **Never take a program's keys.** GoaTTY binds only its prefix key and
    Ctrl+Shift combinations; Ctrl+C, Ctrl+V and everything else go to the
    program.
-10. **Frames carry cells.** The socket protocol sends the emulator's state
-    (cells, cursor, modes), which the window draws; nothing between server and
-    window is pre-rendered ANSI text.
+10. **Frames carry cells, and only the ones that changed.** The socket
+    protocol sends the emulator's state (cells, cursor, modes): a full snapshot
+    on attach, then diffs of the changed cells, which the window draws. Nothing
+    between server and window is pre-rendered ANSI text. *(Diffs decided
+    2026-11-21.)*
 
 ---
 
@@ -712,9 +792,9 @@ that has to pass before the next version starts.
 | v0.4    | **Bleat**      | MCP server                                   | an agent reads another session's screen and sends it a command |
 | v0.5    | **Pasture**    | helper panes for interactive input           | an agent runs `sudo`, you type the password, the agent gets exit 0, the password is logged nowhere |
 | v0.6    | **Scribe**     | transcripts and agent state detection        | `goatty log` shows correct entries; states are right during a real Claude Code turn |
-| v0.7    | **Shepherd**   | orchestrator + specialists, skills, subtags    | the orchestrator runs two specialists in their own windows on its workspace; both report back |
+| v0.7    | **Shepherd**   | orchestrators + specialists, skills, subtags   | the orchestrator runs two specialists in their own windows on its workspace; both report back |
 | v0.8    | **Hibernate**  | cold resume across reboots                   | reboot; shells come back with scrollback, agents and editors relaunch, nothing else restarts |
-| v1.0    | **GOAT**       | polish, config, packaging                    | AUR package installs and passes the full run-through twice |
+| v1.0    | **GOAT**       | fonts, images, config, packaging             | AUR package installs and passes the full run-through twice |
 
 Milestones (for GitHub): **M1 Usable terminal** = v0.1 · **M2 Never lose a
 session** = v0.2 + v0.3 · **M3 Agents drive** = v0.4 to v0.7 · **M4 Survives
@@ -796,30 +876,35 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   (mode `0600`), single event loop owning sessions. *Done when:* `goatty server`
   runs and accepts connections.
 - [ ] **2.3** Move terminals from the window into the server; the server sends
-  cell frames (a snapshot on attach, then throttled updates).
-  *Done when:* a window draws a terminal it doesn't own.
+  cell frames (a full snapshot on attach, then diffs of the changed cells).
+  *Done when:* a window draws a terminal it doesn't own, and typing one
+  character sends a few cells, not a whole screen.
 - [ ] **2.4** A window starts the server if the socket is missing (`setsid`,
   logs to `$XDG_STATE_HOME/goatty/server.log`). *Done when:* the first
   `goatty` after a fresh boot just works.
 - [ ] **2.5** Detach on window close (closing the window never sends SIGHUP to
   the shell). *Done when:* closing the Hyprland window leaves `htop` running in `goatty ls`.
-- [ ] **2.6** Multiple windows per session: input from any, resize policy =
-  smallest attached window. *Done when:* two windows mirror one session.
+- [ ] **2.6** Multiple windows per session: input from any; the most recently
+  used window sets the grid size; font size is per session (§3.4). *Done
+  when:* two windows mirror one session, and typing in the smaller one
+  resizes the grid to fit it.
 - [ ] **2.7** 🚦 **Gate:** run `htop`, close the window, reopen with
   `goatty attach <name>`: same process (same PID), screen restored.
 
 ### v0.3 Homecoming: session resume and Hyprland
 
-- [ ] **3.1** Session metadata: `name` (auto: cwd basename + command, e.g.
-  `api·claude`), `kind`, `created_at`, `last_touched_at`, `attached_clients`.
+- [ ] **3.1** Session metadata: `letter`, `name` (asked on create, default
+  `<letter>1`; sub-sessions named `<letter>2`, `<letter>3`, … without asking),
+  `kind`, `created_at`, `last_touched_at`, `attached_clients`.
   `last_touched_at` counts only human keystrokes, pastes and Enter.
-  *Done when:* `goatty ls` sorts by last touched, and re-tiling Hyprland
-  changes no `last_touched_at`.
-- [ ] **3.2** Session picker (Bubbles `list`): tree with `★` orchestrator and
+  *Done when:* `goatty ls` sorts by last touched, Enter at the name prompt of
+  a second session gives `B1`, and re-tiling Hyprland changes no
+  `last_touched_at`.
+- [ ] **3.2** Session picker (Bubbles `list`): tree with `★` orchestrators and
   nested `◆` specialists (not selectable on their own), `● attached` marker,
   relative time, `+ new session`, filter by typing, `ctrl+x` to kill. Prompt:
   *"Which session do you want to resume?"* *Done when:* picking attaches;
-  Enter on `+ new` creates a session.
+  Enter on `+ new` asks for a name, then creates the session.
 - [ ] **3.3** `--auto` mode: most recently touched **unattached** session,
   else create a new one. *Done when:* `goatty -a` in two windows gives two sessions.
 - [ ] **3.4** CLI: `new`, `attach`, `ls`, `kill`; `config.toml` `[resume] mode = "auto"`.
@@ -848,13 +933,18 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   `$GOATTY_SESSION` / `$GOATTY_PANE_ID`).
 - [ ] **4.4** Tools: `list_sessions`, `new_session`, `read_pane` (last N lines,
   ANSI stripped), `send_text` (bracketed paste + optional submit).
-- [ ] **4.5** 🚦 **Gate:** Claude Code (added with `claude mcp add --transport
+- [ ] **4.5** Optional token (`[mcp] token`, `token_file` or `token_env`; at
+  most one), off by default; required when `listen` isn't localhost. *Done
+  when:* with a token set, a request without it is refused and an agent
+  started by GoaTTY still connects.
+- [ ] **4.6** 🚦 **Gate:** Claude Code (added with `claude mcp add --transport
   http goatty …`) reads another session's screen and runs a command there.
 
 ### v0.5 Pasture: helper panes
 
-- [ ] **5.1** Helper panes inside a session or sub-session: the agent's
-  terminal on top, helper panes stacked below. *Done when:* a session shows
+- [ ] **5.1** Helper panes inside a session or sub-session, as splits of the
+  window (like tmux panes): the agent's terminal on top, helper panes stacked
+  below. *Done when:* a session shows
   and closes a helper pane.
 - [ ] **5.2** MCP `open_input_pane(command, reason)`: open the pane, run the
   command, notify (normal urgency, hides by itself), wait for exit, return exit
@@ -870,8 +960,9 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 ### v0.6 Scribe: transcripts and agent state
 
 - [ ] **6.1** Transcript writer: `<entry>`/`<prompt>`/`<result>` format,
-  escaping, truncation, one file per session and sub-session. *Done when:*
-  golden-file tests pass.
+  escaping, truncation, one file per session and sub-session, capped at
+  `[transcripts] max_size` (oldest entries dropped). *Done when:* golden-file
+  tests pass and a transcript never grows past the cap.
 - [ ] **6.2** Shell integration (OSC 133) injected into zsh and bash started by
   GoaTTY; marks become entries with cwd and exit code. *Done when:* `ls -la`
   produces the example entry from §3.7.
@@ -896,10 +987,12 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 
 ### v0.7 Shepherd: orchestrator and specialists
 
-- [ ] **7.1** Orchestrator role: the first agent started becomes the
-  orchestrator; `prefix+O` promotes another agent, with the warning when it
-  lacks orchestration skills; only one orchestrator. *Done when:* promoting
-  shows the warning and the picker's `★` moves.
+- [ ] **7.1** Orchestrator role: on every agent launch, ask whether to make
+  it an orchestrator (default no: a free agent); `prefix+O` promotes a free
+  agent later, with the warning when it lacks orchestration skills;
+  specialists can't be promoted; several orchestrators, each managing only its
+  own specialists. *Done when:* two orchestrators each run their own
+  specialist, and `prefix+O` in a sub-session is refused.
 - [ ] **7.2** Skills loader: plain `SKILL.md` folders from `[skills] sources`;
   `tags.yaml` (built-in defaults + user additions, two levels, unique
   subtags) and `skills.yaml` (skill → subtags); hot reload with fsnotify.
@@ -913,9 +1006,9 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   are rejected with the list of valid ones.
 - [ ] **7.5** `skills_chooser = "orchestrator" | "user"` and the multi-select
   picker. *Done when:* both modes start a specialist with the expected skills.
-- [ ] **7.6** `spawn_agent(specialist, task, skills?)`: only from the
+- [ ] **7.6** `spawn_agent(specialist, task, skills?)`: only from an
   orchestrator (specialists get an error); creates a sub-session (a terminal)
-  in the orchestrator session, opens its window on the orchestrator's
+  in the caller's session, opens its window on that orchestrator's
   workspace silently, starts the agent, sends the first prompt; returns the
   sub-session id and transcript path.
 - [ ] **7.7** Per-sub-session skill scoping for `list_skills`, `read_skill`
@@ -931,7 +1024,12 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - [ ] **7.12** Ship an `orchestration` skill (when to delegate, choosing a
   specialist and skills, catching up: report → transcript → screen, not
   closing specialists) and two example specialists.
-- [ ] **7.13** 🚦 **Gate:** while you watch something on workspace 2, the
+- [ ] **7.13** `[orchestration] max_orchestrators` and `max_specialists` (0 =
+  no limit); at a limit, refuse with `max orchestrators reached (N)` or
+  `max specialists reached for this orchestrator (N)`. *Done when:* with
+  `max_specialists = 1`, a second `spawn_agent` from one orchestrator is
+  refused while another orchestrator can still spawn.
+- [ ] **7.14** 🚦 **Gate:** while you watch something on workspace 2, the
   orchestrator on workspace 1 spawns two specialists with different subtags
   (one with skills chosen by the orchestrator, one by you in the picker); their
   windows open on workspace 1 without stealing focus; each sees only its own
@@ -969,14 +1067,21 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 ### v1.0 GOAT: release
 
 - [ ] **R.1** Config file complete with defaults: prefix key, shell, resume
-  mode, skills chooser and sources, MCP port, agent commands, clipboard,
-  window and font, notifications.
+  mode, skills chooser and sources, orchestration limits, MCP listen address
+  and token, transcript size, agent commands, clipboard, window and font,
+  notifications.
 - [ ] **R.2** Clean shutdown: SIGHUP every process group, close PTYs,
   `http.Server.Shutdown`, restore the terminal; no orphans.
 - [ ] **R.3** CI on GitHub Actions: `go vet`, `gofmt`, `go test -race`.
 - [ ] **R.4** Releases with GoReleaser; AUR package `goatty-bin`.
 - [ ] **R.5** Docs: README with Hyprland setup, a GIF, and a man page.
-- [ ] **R.6** 🚦 **Gate:** fresh Arch install → `yay -S goatty-bin` → the full
+- [ ] **R.6** Fonts: ligatures and colour emoji (shaping with
+  `go-text/typesetting`, fallback to an emoji font). *Done when:* `->` and
+  `!=` join in a ligature font and 🐐 draws in colour.
+- [ ] **R.7** Images: draw kitty graphics protocol images (and sixel) from the
+  emulator's image state. *Done when:* `kitten icat` shows a picture in a
+  GoaTTY window and it scrolls with the text.
+- [ ] **R.8** 🚦 **Gate:** fresh Arch install → `yay -S goatty-bin` → the full
   run-through passes twice.
 
 ### Later (unscheduled)
@@ -986,38 +1091,61 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - Search across every transcript (`goatty log --all --grep`).
 - Splits and tabs inside a GoaTTY window, for desktops without tiling.
 - A text-mode client (Bubble Tea, cells drawn as ANSI) to attach over SSH or
-  from a plain TTY.
+  from a plain TTY: not before v1.1 *(decided 2026-11-21)*.
 
 ---
 
 ## 8. Open questions
 
-- **Frame protocol:** send full emulator snapshots throttled at ~30 fps
-  (simple), or cell diffs (efficient)? Start simple, measure with `yes` and
-  `htop`.
-- **Resize with several clients:** the smallest client wins (tmux default), or
-  the most recently active client?
-- **Session naming:** auto names from cwd + command, or ask on create?
-- **Promoting while an orchestrator exists:** what happens to the old
-  orchestrator and its specialists? (a) it becomes a plain session and its
-  specialists move to the new orchestrator; (b) it becomes plain and keeps its
-  specialists, read-only; (c) promotion is refused while it has specialists.
-- **"First agent becomes the orchestrator":** if you start Claude Code in a
-  plain session just to ask a quick question, it becomes the orchestrator.
-  Fine, or should the first promotion also ask?
-- **Helper pane placement in Hyprland mode:** a split inside the agent's
-  window (current plan), or a small floating Hyprland window?
-- **Agent results in transcripts:** reading the answer from the screen is a
-  heuristic for full-screen agents. Prefer the agent's own conversation log
-  where one exists (Claude Code keeps per-session JSONL files)?
-- **Transcript retention:** how long are transcripts kept, and how big can one
-  get before rotating?
-- **GoaTTY's own screens:** Bubble Tea programs drawn into an emulator grid
-  (the proposal in §3.1), or native widgets drawn by the GUI toolkit?
-- **Fonts:** ligatures and colour emoji in v1.0, or later?
-- **A text-mode client** for SSH and plain TTYs: later, or never?
-- **Security:** the Unix socket is user-only (`0600`) and the MCP port listens
-  on localhost only. Is a token on the MCP endpoint needed?
+- **Agent answers in transcripts:** the `<result>` of an agent turn can be
+  read from the screen once the agent goes idle (works for every agent, but
+  long answers scroll off and the agent's own UI text gets mixed in), or from
+  the agent's conversation log (exact and complete; Claude Code keeps one JSONL
+  file per conversation, but every agent's log is different and some may have
+  none). Proposal: the log where one exists, the screen otherwise.
+- **GoaTTY's own screens** (picker, name prompt, orchestrator question,
+  skills picker, status line): Bubble Tea programs drawn into a cell grid like
+  any terminal program (the proposal in §3.1: the Charm guide applies, they're
+  testable without a window, and they look like the terminal), or native
+  widgets from the GUI toolkit (smooth and pixel-precise, but a second UI
+  framework to learn and test)?
+- **Prefix key:** task 1.6 reserves Ctrl+A, but programs use it too (start of
+  line in shells, increment in vim), against design rule 9. A Ctrl+Shift
+  combination instead, or another key?
+- **When an orchestrator's agent exits:** does its session become a free
+  session, and what happens to its specialists (keep running, close, or wait
+  for a new orchestrator in that session)?
+- **Typing `claude` in a helper pane:** panes never host agents. Refuse it,
+  warn, or just not track it?
+- **Claude's resume id:** where GoaTTY gets the id for `claude --resume {id}`
+  (probably from the hooks' input; not checked).
+- **"Toggle extra UI with a key"** (§3.2): which UI, and which key?
+- **Name prompt in auto mode:** should `goatty --auto` ask for a name when it
+  creates a session, or take the default (`B1`) silently?
+- **Detecting agents by process name:** agents that run on node or bun may
+  show up as `node` in `/proc/<pid>/comm`; check each one (task 6.6).
+
+**Decided (2026-11-21):**
+
+- Frames send a full snapshot on attach, then only the cells that changed
+  (§4, rule 10).
+- With several windows on one session, the most recently used window sets the
+  grid size; font size belongs to the session (§3.4).
+- GoaTTY asks for a session's name with a default (`A1`, `B1`, …);
+  sub-sessions are named automatically (`A2`, `A3`, …) (§2).
+- Any number of orchestrators, each managing only its own specialists; none is
+  frozen when another starts; optional limits per user and per orchestrator;
+  specialists can't be promoted (§3.5).
+- Every agent launch asks whether to make it an orchestrator (default no);
+  agents that are neither orchestrator nor specialist are free agents, in free
+  sessions (§2, §3.5).
+- Helper panes are splits of the window, like tmux panes (§3.6).
+- Transcripts are capped at 1 MB by default, configurable; the oldest entries
+  are dropped (§3.7).
+- Ligatures, colour emoji and kitty-protocol images by v1.0 (§3.1).
+- A text-mode client comes no earlier than v1.1 (§7, Later).
+- MCP listens on localhost with no token by default; a token can come from the
+  config, a file or an environment variable (§3.4).
 
 **Decided (2026-11-20):**
 
@@ -1027,9 +1155,9 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   only for interactive input (§2, §3.6).
 - Specialists live in sub-sessions of the orchestrator session, open in their
   own windows on the orchestrator's workspace, and resume with it (§3.2, §3.3).
-- The first agent started becomes the orchestrator; `prefix+O` promotes
-  another, with a warning; only one orchestrator (§3.5).
-- Only the orchestrator can spawn specialists; one level deep (§3.5).
+- `prefix+O` promotes an agent to orchestrator, with a warning (§3.5). (The
+  first-agent and one-orchestrator rules were replaced on 2026-11-21.)
+- Only orchestrators can spawn specialists; one level deep (§3.5).
 - The orchestrator chooses a specialist's skills by default; the user can be
   the chooser instead (§3.5).
 - A session becomes an agent session when you launch an agent in it (§2).
