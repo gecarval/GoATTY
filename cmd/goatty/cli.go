@@ -16,6 +16,7 @@ import (
 
 	"github.com/gecarval/GoaTTY/internal/client"
 	"github.com/gecarval/GoaTTY/internal/config"
+	"github.com/gecarval/GoaTTY/internal/mcpserver"
 	"github.com/gecarval/GoaTTY/internal/protocol"
 	"github.com/gecarval/GoaTTY/internal/server"
 	"github.com/gecarval/GoaTTY/internal/session"
@@ -83,10 +84,21 @@ func cmdServer(cfg *config.Config) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 	signal.Ignore(syscall.SIGHUP) // never die with the terminal that started us
-	srv := server.New(server.Options{
-		Config: cfg,
-		Logger: log.New(os.Stderr, "goatty server: ", log.LstdFlags),
-	})
+	token, err := cfg.MCPToken()
+	if err != nil {
+		return err
+	}
+	logger := log.New(os.Stderr, "goatty server: ", log.LstdFlags)
+	srv := server.New(server.Options{Config: cfg, Logger: logger, MCPToken: token})
+	m := mcpserver.New(srv, mcpserver.Options{Listen: cfg.MCP.Listen, Token: token})
+	go func() {
+		if err := m.Serve(ctx); err != nil {
+			logger.Printf("MCP server on %s: %v (agents can't reach GoaTTY's tools)", cfg.MCP.Listen, err)
+		} else {
+			logger.Printf("MCP server stopped")
+		}
+	}()
+	logger.Printf("MCP server on http://%s/mcp", cfg.MCP.Listen)
 	return srv.Serve(ctx)
 }
 
