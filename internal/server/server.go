@@ -26,6 +26,7 @@ import (
 type Server struct {
 	cfg      *config.Config
 	log      *log.Logger
+	mcpToken string
 	sockPath string
 	stateDir string
 
@@ -54,6 +55,9 @@ type Options struct {
 	Socket   string // "" = config.SocketPath()
 	StateDir string // "" = config.StateDir()
 	Logger   *log.Logger
+	// MCPToken is handed to every program in GOATTY_MCP_TOKEN, so agents
+	// GoaTTY starts can send it (task 4.5).
+	MCPToken string
 }
 
 // New returns a server; Serve runs it.
@@ -73,6 +77,7 @@ func New(o Options) *Server {
 	return &Server{
 		cfg:      o.Config,
 		log:      o.Logger,
+		mcpToken: o.MCPToken,
 		sockPath: o.Socket,
 		stateDir: o.StateDir,
 		loop:     make(chan func(), 256),
