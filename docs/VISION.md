@@ -1160,7 +1160,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   and `rg` over `~/.local/state/goatty` doesn't find it.
 - [x] **5.4** Ctrl+Shift+Enter opens a helper pane by hand, Ctrl+Shift+W
   closes it, and Ctrl+Shift+] / Ctrl+Shift+[ move focus between panes.
-- [ ] **5.5** 🚦 **Gate:** an agent runs `sudo true` through
+- [x] **5.5** 🚦 **Gate:** an agent runs `sudo true` through
   `open_input_pane`, you type your password, the agent receives exit code 0,
   and the password appears nowhere on disk.
 
@@ -1206,7 +1206,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   after `export GITHUB_TOKEN=ghp_…; echo $GITHUB_TOKEN`, curl with a Bearer
   header and `git clone https://user:pass@…`, `rg` over
   `~/.local/state/goatty` finds none of the secrets.
-- [ ] **6.10** 🚦 **Gate:** a shell session and a Claude Code session run for
+- [x] **6.10** 🚦 **Gate:** a shell session and a Claude Code session run for
   ten minutes; `goatty log --tail 5` shows the right entries and the states
   were correct throughout.
 
