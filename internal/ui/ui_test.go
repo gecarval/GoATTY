@@ -1,0 +1,98 @@
+package ui
+
+import (
+	"io"
+	"strings"
+	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/gecarval/GoaTTY/internal/protocol"
+)
+
+// run drives a model with keys and returns the final model.
+func run(t *testing.T, m tea.Model, keys string) tea.Model {
+	t.Helper()
+	p := tea.NewProgram(m, tea.WithInput(strings.NewReader(keys)), tea.WithOutput(io.Discard), tea.WithWindowSize(80, 20))
+	done := make(chan tea.Model, 1)
+	go func() {
+		out, err := p.Run()
+		if err != nil {
+			t.Error(err)
+		}
+		done <- out
+	}()
+	select {
+	case out := <-done:
+		return out
+	case <-time.After(5 * time.Second):
+		p.Kill()
+		t.Fatal("program did not quit")
+		return nil
+	}
+}
+
+func sessions() []protocol.SessionInfo {
+	now := time.Now()
+	return []protocol.SessionInfo{
+		{ID: "s1", Name: "api-work", Kind: "orchestrator", LastTouched: now, Agent: "claude", State: "working",
+			Subs: []protocol.SessionInfo{{ID: "s2", Name: "A2", Specialist: "ui-builder", Kind: "specialist"}}},
+		{ID: "s3", Name: "notes", Kind: "free", Clients: 1, LastTouched: now.Add(-time.Hour)},
+	}
+}
+
+func TestPickerPicksAndSkipsSpecialists(t *testing.T) {
+	// Down from api-work skips its specialist A2 and lands on notes.
+	m := run(t, NewPicker(sessions(), nil), "\x1b[B\r").(*Picker)
+	if m.Choice != (Choice{Kind: "attach", ID: "s3", Name: "notes"}) {
+		t.Fatalf("choice %+v", m.Choice)
+	}
+}
+
+func TestPickerNewAndFilter(t *testing.T) {
+	m := run(t, NewPicker(sessions(), nil), "\x1b[B\x1b[B\r").(*Picker)
+	if m.Choice.Kind != "new" {
+		t.Fatalf("choice %+v, want new", m.Choice)
+	}
+	m = run(t, NewPicker(sessions(), nil), "not\r").(*Picker)
+	if m.Choice.ID != "s3" {
+		t.Fatalf("filtered choice %+v, want notes", m.Choice)
+	}
+}
+
+func TestPickerKill(t *testing.T) {
+	var killed string
+	kill := func(id string) ([]protocol.SessionInfo, error) {
+		killed = id
+		return sessions()[1:], nil
+	}
+	m := run(t, NewPicker(sessions(), kill), "\x18\r").(*Picker)
+	if killed != "s1" || m.Choice.ID != "s3" {
+		t.Fatalf("killed %q, choice %+v", killed, m.Choice)
+	}
+}
+
+func TestPickerView(t *testing.T) {
+	v := NewPicker(sessions(), nil).View().Content
+	for _, want := range []string{PickerTitle, "★ api-work", "◆ A2 · ui-builder", "● attached", "+ new session"} {
+		if !strings.Contains(v, want) {
+			t.Errorf("view lacks %q:\n%s", want, v)
+		}
+	}
+}
+
+func TestNamePrompt(t *testing.T) {
+	m := run(t, NewNamePrompt("B1", nil), "\r").(*NamePrompt)
+	if m.Name != "B1" {
+		t.Fatalf("Enter gave %q, want the default B1", m.Name)
+	}
+	m = run(t, NewNamePrompt("B1", nil), "api-work\r").(*NamePrompt)
+	if m.Name != "api-work" {
+		t.Fatalf("typed name %q", m.Name)
+	}
+	m = run(t, NewNamePrompt("B1", []string{"x"}), "x\r\x1b").(*NamePrompt)
+	if m.Name != "" {
+		t.Fatalf("taken name accepted: %q", m.Name)
+	}
+}
