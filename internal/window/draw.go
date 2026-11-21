@@ -169,6 +169,14 @@ func (p *painter) drawText(ops *op.Ops, row []grid.Cell, origin image.Point, y0,
 		if txt == "" || c.Attr&grid.Conceal != 0 {
 			txt = " "
 		}
+		if rs := []rune(txt); len(rs) == 1 && cellDrawn(rs[0]) {
+			w := p.m.cellW
+			if c.Wide {
+				w *= 2
+			}
+			drawCellGlyph(ops, rs[0], origin.X+x*p.m.cellW, y0, w, p.m.cellH, fg)
+			txt = " " // keep the run's columns; the shape is drawn
+		}
 		if st != style || p.noLigatures {
 			flush()
 			style = st

@@ -236,17 +236,12 @@ func (w *Window) Terminal() Terminal {
 // Close closes the window. Any goroutine.
 func (w *Window) Close() { w.ww.w.Perform(system.ActionClose) }
 
-// Ask shows a y/N question in the status line; the next key answers it
-// (y yes; anything else no) and goes no further. Any goroutine.
-func (w *Window) Ask(question string, answer func(yes bool)) {
-	w.ww.askMsg.Store(&pendingAsk{question: question, answer: answer})
+// Ask shows a yes/no question in a dialog over the middle of the window
+// (dialog.go); No is the default. Keys and clicks answer it and go no
+// further. Any goroutine.
+func (w *Window) Ask(title, question string, answer func(yes bool)) {
+	w.ww.askMsg.Store(&pendingAsk{title: title, question: question, answer: answer, sel: 1})
 	w.ww.w.Invalidate()
-}
-
-// pendingAsk is a question waiting for its key.
-type pendingAsk struct {
-	question string
-	answer   func(bool)
 }
 
 // Status shows a message in the status line. Any goroutine.
@@ -412,6 +407,9 @@ func (ww *win) frame(ops *op.Ops, gtx contextLike, size image.Point) {
 		ww.painter.drawPictures(ops, ww.scr, image.Pt(ww.pad, ww.pad), ps)
 	}
 	ww.drawStatus(ops, size)
+	if ww.asking != nil {
+		ww.drawDialog(ops, size)
+	}
 }
 
 // updateTitle sets the window title from the program's title.
@@ -435,9 +433,7 @@ func (ww *win) drawStatus(ops *op.Ops, size image.Point) {
 	bar := blend(t.bg, t.fg, 0.08)
 	fillRect(ops, image.Rect(0, y0-ww.pad/2, size.X, size.Y), bar)
 	left := ww.scr.Title
-	if ww.asking != nil {
-		left = ww.asking.question
-	} else if ww.pendPaste != "" {
+	if ww.pendPaste != "" {
 		left = "paste " + itoa(strings.Count(ww.pendPaste, "\n")+1) + " lines? Enter pastes, Esc cancels"
 	} else if time.Now().Before(ww.statusUntil) {
 		left = ww.status
@@ -518,6 +514,12 @@ func (ww *win) handleEvents(gtx contextLike) {
 			gtx.execute(key.SnippetCmd{Tag: ww.tag})
 			gtx.execute(key.SelectionCmd{Tag: ww.tag})
 		case pointer.Event:
+			if ww.asking != nil {
+				if e.Kind == pointer.Press {
+					ww.dialogClick(e.Position)
+				}
+				continue
+			}
 			ww.onPointer(gtx, e)
 		case transfer.DataEvent:
 			if r := e.Open(); r != nil {
@@ -541,13 +543,8 @@ func (ww *win) action(e key.Event) string {
 }
 
 func (ww *win) onKey(gtx contextLike, e key.Event) {
-	if q := ww.asking; q != nil {
-		if isModifierKey(e.Name) {
-			return
-		}
-		ww.asking = nil
-		yes := (e.Name == "Y" || e.Name == "y") && e.Modifiers&^key.ModShift == 0
-		go q.answer(yes)
+	if ww.asking != nil {
+		ww.dialogKey(e)
 		return
 	}
 	if ww.pendPaste != "" {
