@@ -1051,19 +1051,19 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - [x] **2.1** `internal/protocol`: messages `hello`, `list_sessions`,
   `create_session`, `attach`, `detach`, `input`, `resize`, `frame`,
   `session_event`. Versioned (`proto: 1`). *Done when:* round-trip unit tests pass.
-- [ ] **2.2** `goatty server`: Unix socket at `$XDG_RUNTIME_DIR/goatty/goatty.sock`
+- [x] **2.2** `goatty server`: Unix socket at `$XDG_RUNTIME_DIR/goatty/goatty.sock`
   (mode `0600`), single event loop owning sessions. *Done when:* `goatty server`
   runs and accepts connections.
-- [ ] **2.3** Move terminals from the window into the server; the server sends
+- [x] **2.3** Move terminals from the window into the server; the server sends
   cell frames (a full snapshot on attach, then diffs of the changed cells).
   *Done when:* a window draws a terminal it doesn't own, and typing one
   character sends a few cells, not a whole screen.
-- [ ] **2.4** A window starts the server if the socket is missing (`setsid`,
+- [x] **2.4** A window starts the server if the socket is missing (`setsid`,
   logs to `$XDG_STATE_HOME/goatty/server.log`). *Done when:* the first
   `goatty` after a fresh boot just works.
-- [ ] **2.5** Detach on window close (closing the window never sends SIGHUP to
+- [x] **2.5** Detach on window close (closing the window never sends SIGHUP to
   the shell). *Done when:* closing the Hyprland window leaves `htop` running in `goatty ls`.
-- [ ] **2.6** Multiple windows per session: input from any; the grid fits
+- [x] **2.6** Multiple windows per session: input from any; the grid fits
   the smallest attached window; font size is per session (§3.4). *Done
   when:* two windows mirror one session, the bigger one shows blank space
   instead of cutting text off, and closing the smaller one lets the grid
@@ -1073,26 +1073,26 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 
 ### v0.3 Homecoming: session resume and Hyprland
 
-- [ ] **3.1** Session metadata: `letter`, `name` (asked on create, default
+- [x] **3.1** Session metadata: `letter`, `name` (asked on create, default
   `<letter>1`; sub-sessions named `<letter>2`, `<letter>3`, … without asking),
   `kind`, `created_at`, `last_touched_at`, `attached_clients`.
   `last_touched_at` counts only human keystrokes, pastes and Enter.
   *Done when:* `goatty ls` sorts by last touched, Enter at the name prompt of
   a second session gives `B1`, and re-tiling Hyprland changes no
   `last_touched_at`.
-- [ ] **3.2** Session picker (Bubbles `list`): tree with `★` orchestrators and
+- [x] **3.2** Session picker (Bubbles `list`): tree with `★` orchestrators and
   nested `◆` specialists (not selectable on their own), `● attached` marker,
   relative time, `+ new session`, filter by typing, `ctrl+x` to kill. Prompt:
   *"Which session do you want to resume?"* *Done when:* picking attaches;
   Enter on `+ new` asks for a name, then creates the session.
-- [ ] **3.3** `--auto` mode: most recently touched **unattached** session,
+- [x] **3.3** `--auto` mode: most recently touched **unattached** session,
   else create a new one, named automatically; `--auto-with-naming` asks for
   the name instead. *Done when:* `goatty -a` in two windows gives two
   sessions without asking.
-- [ ] **3.4** CLI: `new`, `attach`, `ls`, `kill`; `config.toml` `[resume] mode = "auto"`.
+- [x] **3.4** CLI: `new`, `attach`, `ls`, `kill`; `config.toml` `[resume] mode = "auto"`.
   *Done when:* each command works from a script, and `goatty --help` prints
   the text in DOCUMENTATION.md §4.
-- [ ] **3.5** Compact status line: session · agent state · clients;
+- [x] **3.5** Compact status line: session · agent state · clients;
   Ctrl+Shift+F1 shows help; Ctrl+Shift+S opens the picker to **switch**
   session in the same window. *Done when:* switching keeps both sessions running.
 - [ ] **3.6** Window titles (`goatty: <session>`, `goatty: <session> › <sub>`);

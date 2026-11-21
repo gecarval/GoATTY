@@ -1,0 +1,298 @@
+package server
+
+import (
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"github.com/gecarval/GoaTTY/internal/grid"
+	"github.com/gecarval/GoaTTY/internal/input"
+	"github.com/gecarval/GoaTTY/internal/pane"
+	"github.com/gecarval/GoaTTY/internal/protocol"
+	"github.com/gecarval/GoaTTY/internal/session"
+)
+
+// source is what a window shows and types into: a pane, or a session's
+// layout of panes.
+type source interface {
+	Screen(scroll int) *grid.Screen
+	HistoryLen() int
+	Text(a, b input.Pos) string
+	Key(k input.Key) error
+	Paste(text string) error
+	Mouse(m input.Mouse) (bool, error)
+	Resize(cols, rows int) error
+}
+
+// sess is a running session or sub-session. Its fields belong to the loop,
+// except watchers, read by the panes' reader goroutines.
+type sess struct {
+	meta    session.Meta
+	main    *pane.Pane
+	paneID  string
+	parent  *sess
+	subs    []*sess
+	clients map[*client]struct{}
+
+	// watchers is a copy of clients for the PTY reader goroutines, which
+	// tell windows to redraw without going through the loop.
+	watchers atomic.Pointer[[]*client]
+
+	state        string // agent state: working, idle, blocked, done, unknown
+	agent        string // agent name when one runs
+	agentSession string // the agent's own session id, for resume
+	ended        bool
+}
+
+// panes returns every pane of the session itself (not of its subs).
+func (se *sess) panes() []*pane.Pane {
+	if se.main == nil {
+		return nil
+	}
+	return []*pane.Pane{se.main}
+}
+
+// view is what windows attached to the session show.
+func (se *sess) view() source { return se.main }
+
+// kick tells every window showing the session to redraw. Any goroutine.
+func (se *sess) kick() {
+	if ws := se.watchers.Load(); ws != nil {
+		for _, c := range *ws {
+			c.kick()
+		}
+	}
+}
+
+// syncWatchers copies clients into watchers. Loop only.
+func (se *sess) syncWatchers() {
+	ws := make([]*client, 0, len(se.clients))
+	for c := range se.clients {
+		ws = append(ws, c)
+	}
+	se.watchers.Store(&ws)
+}
+
+// allSessions returns every session and sub-session. Loop only.
+func (s *Server) allSessions() []*sess {
+	var out []*sess
+	var walk func(list []*sess)
+	walk = func(list []*sess) {
+		for _, se := range list {
+			out = append(out, se)
+			walk(se.subs)
+		}
+	}
+	walk(s.sessions)
+	return out
+}
+
+// find returns the session or sub-session with an id or name. Loop only.
+func (s *Server) find(key string) *sess {
+	for _, se := range s.allSessions() {
+		if se.meta.ID == key || se.meta.Name == key {
+			return se
+		}
+	}
+	return nil
+}
+
+// newPaneID returns a pane id.
+func newPaneID() string { return "p-" + strings.TrimPrefix(session.NewID(), "s-") }
+
+// mcpURL is the MCP address programs get in GOATTY_MCP_URL.
+func (s *Server) mcpURL() string { return "http://" + s.cfg.MCP.Listen + "/mcp" }
+
+// startPane starts a terminal for a session.
+func (s *Server) startPane(se *sess, command []string, cwd string, cols, rows int) (*pane.Pane, string, error) {
+	if len(command) == 0 && s.cfg.Shell != "" {
+		command = []string{s.cfg.Shell}
+	}
+	if cwd == "" {
+		cwd, _ = os.UserHomeDir()
+	}
+	id := newPaneID()
+	p, err := pane.New(pane.Options{
+		Command:    command,
+		Dir:        cwd,
+		Cols:       cols,
+		Rows:       rows,
+		Scrollback: s.cfg.Window.ScrollbackLines,
+		Env: []string{
+			"GOATTY_SESSION=" + se.meta.ID,
+			"GOATTY_SESSION_NAME=" + se.meta.Name,
+			"GOATTY_PANE_ID=" + id,
+			"GOATTY_MCP_URL=" + s.mcpURL(),
+			"GOATTY_SOCKET=" + s.sockPath,
+		},
+		OnChange: se.kick,
+		OnExit: func(code int) {
+			s.post(func() { s.paneExited(se, id, code) })
+		},
+	})
+	if err != nil {
+		return nil, "", err
+	}
+	return p, id, nil
+}
+
+// createSession starts a new top-level session running the shell (or
+// command). An empty name takes the default, <letter>1. Loop only.
+func (s *Server) createSession(name, cwd string, command []string) (*sess, error) {
+	var letters, names []string
+	for _, se := range s.allSessions() {
+		letters = append(letters, se.meta.Letter)
+		names = append(names, se.meta.Name)
+	}
+	letter := session.NextLetter(letters)
+	if name == "" {
+		name = session.DefaultName(letter)
+	}
+	if !session.ValidName(name) {
+		return nil, fmt.Errorf("%q is not a valid session name", name)
+	}
+	if slices.Contains(names, name) {
+		return nil, fmt.Errorf("a session named %q already exists", name)
+	}
+	now := time.Now()
+	se := &sess{
+		meta: session.Meta{
+			ID: session.NewID(), Letter: letter, Name: name, Kind: session.Free,
+			CreatedAt: now, LastTouched: now, Cwd: cwd,
+		},
+		clients: map[*client]struct{}{},
+		state:   "",
+	}
+	p, id, err := s.startPane(se, command, cwd, 80, 24)
+	if err != nil {
+		return nil, err
+	}
+	se.main, se.paneID = p, id
+	se.syncWatchers()
+	s.sessions = append(s.sessions, se)
+	s.log.Printf("session %s (%s) started", se.meta.Name, se.meta.ID)
+	return se, nil
+}
+
+// paneExited handles a terminal's program ending. Loop only.
+func (s *Server) paneExited(se *sess, paneID string, code int) {
+	if se.ended || paneID != se.paneID {
+		return
+	}
+	s.log.Printf("session %s ended (exit %d)", se.meta.Name, code)
+	s.endSession(se)
+}
+
+// endSession removes a session and its sub-sessions and tells their windows.
+// Loop only.
+func (s *Server) endSession(se *sess) {
+	if se.ended {
+		return
+	}
+	se.ended = true
+	for _, sub := range slices.Clone(se.subs) {
+		if sub.main != nil {
+			sub.main.Close()
+		}
+		s.endSession(sub)
+	}
+	ev := protocol.SessionEvent{Kind: "ended", Session: s.info(se)}
+	for c := range se.clients {
+		c.queueEvent(ev)
+		c.setSource(nil, nil)
+		c.sess = nil
+	}
+	se.clients = map[*client]struct{}{}
+	se.syncWatchers()
+	if se.parent != nil {
+		se.parent.subs = slices.DeleteFunc(se.parent.subs, func(x *sess) bool { return x == se })
+	} else {
+		s.sessions = slices.DeleteFunc(s.sessions, func(x *sess) bool { return x == se })
+	}
+	if s.hooks.SessionEnded != nil {
+		s.hooks.SessionEnded(se.meta.ID)
+	}
+}
+
+// killSession hangs up a session and its sub-sessions; they end when their
+// programs exit. Loop only.
+func (s *Server) killSession(se *sess) {
+	for _, sub := range se.subs {
+		s.killSession(sub)
+	}
+	for _, p := range se.panes() {
+		p.Close()
+	}
+	// A program that ignores SIGHUP gets SIGKILL a little later.
+	ps := se.panes()
+	time.AfterFunc(3*time.Second, func() {
+		for _, p := range ps {
+			p.Kill()
+		}
+	})
+}
+
+// info describes a session for windows and the CLI. Loop only.
+func (s *Server) info(se *sess) protocol.SessionInfo {
+	in := protocol.SessionInfo{
+		ID: se.meta.ID, Letter: se.meta.Letter, Name: se.meta.Name, Kind: string(se.meta.Kind),
+		Specialist: se.meta.Specialist, CreatedAt: se.meta.CreatedAt, LastTouched: se.meta.LastTouched,
+		Clients: len(se.clients), Agent: se.agent, State: se.state, Cwd: se.meta.Cwd,
+		Workspace: se.meta.Workspace,
+	}
+	if se.parent != nil {
+		in.Parent = se.parent.meta.ID
+	}
+	if se.main != nil {
+		if pr, err := se.main.Foreground(); err == nil {
+			in.Command = pr.Comm
+			if pr.Cwd != "" {
+				in.Cwd = pr.Cwd
+			}
+		}
+	}
+	for _, sub := range se.subs {
+		in.Subs = append(in.Subs, s.info(sub))
+	}
+	return in
+}
+
+// fontSize is the session's font size in points.
+func (s *Server) fontSize(se *sess) float64 {
+	if se.meta.FontSize > 0 {
+		return se.meta.FontSize
+	}
+	return s.cfg.Font.Size
+}
+
+// fit resizes the session to the smallest window that shows it (task 2.6).
+// Loop only.
+func (s *Server) fit(se *sess) {
+	cols, rows := 0, 0
+	for c := range se.clients {
+		if c.cols <= 0 || c.rows <= 0 {
+			continue
+		}
+		if cols == 0 || c.cols < cols {
+			cols = c.cols
+		}
+		if rows == 0 || c.rows < rows {
+			rows = c.rows
+		}
+	}
+	if cols > 0 && rows > 0 && se.view() != nil {
+		_ = se.view().Resize(cols, rows)
+	}
+}
+
+// refresh sends every window of the session its current details. Loop only.
+func (s *Server) refresh(se *sess) {
+	in := s.info(se)
+	fs := s.fontSize(se)
+	for c := range se.clients {
+		c.setInfo(in, fs)
+	}
+}

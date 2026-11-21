@@ -98,3 +98,20 @@ func TestCloseHangsUp(t *testing.T) {
 		t.Fatal("SIGHUP did not end the program")
 	}
 }
+
+func TestForeground(t *testing.T) {
+	p, err := New(Options{Command: []string{"/bin/sh"}, Env: []string{"PS1=$ "}, Cols: 80, Rows: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Kill()
+	waitFor(t, "the shell in front", func() bool {
+		pr, err := p.Foreground()
+		return err == nil && p.IsShell(pr)
+	})
+	p.Write([]byte("sleep 5\n"))
+	waitFor(t, "sleep in front", func() bool {
+		pr, err := p.Foreground()
+		return err == nil && pr.Comm == "sleep" && len(pr.Args) == 2 && pr.Args[1] == "5" && !p.IsShell(pr)
+	})
+}

@@ -142,7 +142,12 @@ GoaTTY windows have the class `goatty` and titles like `goatty: api-work` or
 bind = SUPER, Return,       exec, goatty --auto   # resume the last session
 bind = SUPER SHIFT, Return, exec, goatty          # pick a session
 bind = SUPER ALT, Return,   exec, goatty new      # always a new session
-windowrule = opacity 0.95, class:goatty
+
+windowrule {
+    name = goatty
+    match:class = ^(goatty)$
+    opacity = 0.95
+}
 ```
 
 A specialist's window opens on **its orchestrator's workspace**, without
