@@ -164,6 +164,9 @@ func (s *Server) recordHelper(se *sess, h *helper, code int) {
 // the agent has no integration). Loop only.
 func (s *Server) noteInput(se *sess, by string, k *input.Key, paste *string) {
 	se.lastInputBy = by
+	if by == "user" {
+		se.inputAt.Store(time.Now().UnixNano())
+	}
 	if se.agent == "" {
 		se.typed = se.typed[:0]
 		return
@@ -286,7 +289,7 @@ func (s *Server) setState(se *sess, st string) {
 	}
 	se.state = st
 	s.refresh(se)
-	if slices.Contains(s.cfg.Notify.On, st) {
+	if slices.Contains(s.cfg.Notify.On, st) && !se.starting {
 		s.notifyState(se, st)
 	}
 }

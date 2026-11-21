@@ -333,19 +333,17 @@ func (s *Server) startSpecialist(sub *sess) {
 	launch := s.agentLaunch(prof.Agent, sub.agentSession)
 	prompt := s.firstPrompt(sub)
 	p := sub.main
+	agent := prof.Agent
+	sub.starting = true // waitReady notifies about startup questions itself
 	go func() {
 		time.Sleep(300 * time.Millisecond) // let the shell print its prompt
 		_ = p.Paste(launch)
 		_ = p.Key(enterKey)
-		// Wait for the agent to take the foreground and settle.
-		deadline := time.Now().Add(30 * time.Second)
-		for time.Now().Before(deadline) {
-			time.Sleep(500 * time.Millisecond)
-			pr, err := p.Foreground()
-			if err == nil && !p.IsShell(pr) {
-				time.Sleep(2 * time.Second)
-				break
-			}
+		why := s.waitReady(sub, agent)
+		s.post(func() { sub.starting = false })
+		if why != "" {
+			s.post(func() { s.specialistFailed(sub, why) })
+			return
 		}
 		_ = p.Paste(prompt)
 		time.Sleep(100 * time.Millisecond)
@@ -683,4 +681,95 @@ func (s *Server) ListSpecialists(ctx context.Context) ([]SpecialistOut, error) {
 	}
 	slices.SortFunc(out, func(a, b SpecialistOut) int { return strings.Compare(a.Name, b.Name) })
 	return out, nil
+}
+
+// readyTimeout bounds how long a specialist's agent may take to be ready,
+// the person's answers to its startup questions included.
+var readyTimeout = 15 * time.Minute
+
+// waitReady waits until a specialist's agent sits idle at its input, so its
+// first task isn't typed into a startup question (a folder trust prompt
+// answered by the task's keys made Claude Code exit). While the agent asks
+// such a question, the person is notified once: answering it is their call.
+// It returns why the agent never got ready, or "".
+func (s *Server) waitReady(sub *sess, agent string) string {
+	p := sub.main
+	deadline := time.Now().Add(readyTimeout)
+	started := false
+	var askedQ string
+	var askedAt int64
+	var last string
+	var stableSince time.Time
+	for time.Now().Before(deadline) {
+		time.Sleep(250 * time.Millisecond)
+		pr, err := p.Foreground()
+		if err != nil {
+			return "its terminal closed"
+		}
+		if p.IsShell(pr) {
+			if started {
+				return agent + " exited before it took the task"
+			}
+			if time.Now().After(deadline.Add(-readyTimeout + 30*time.Second)) {
+				return agent + " did not start"
+			}
+			continue
+		}
+		started = true
+		lines := p.TailText(20)
+		q := agents.StartupPrompt(lines)
+		// A question stays on some agents' screens after it was answered:
+		// once the person typed after GoaTTY asked, only a new one counts.
+		if q != "" && q == askedQ && sub.inputAt.Load() > askedAt {
+			q = ""
+		}
+		if q != "" {
+			if q != askedQ {
+				askedQ, askedAt = q, time.Now().UnixNano()
+				s.post(func() {
+					s.notify("GoaTTY · "+sub.meta.Name+" · "+agent, "needs you before it can start: "+q)
+					s.message(sub, agent+" asks: "+q+" (answer it in this window; the task waits)")
+				})
+			}
+			stableSince = time.Time{}
+			continue
+		}
+		st := agents.ScreenState(agent, lines)
+		if askedQ != "" && st == agents.Blocked && agents.StartupPrompt(lines) == askedQ {
+			st = agents.Idle // the old, answered question
+		}
+		if st == agents.Working || st == agents.Blocked {
+			stableSince = time.Time{}
+			continue
+		}
+		text := strings.Join(lines, "\n")
+		if text != last || stableSince.IsZero() {
+			last, stableSince = text, time.Now()
+			continue
+		}
+		if time.Since(stableSince) >= 1500*time.Millisecond {
+			return "" // idle and quiet: ready for its task
+		}
+	}
+	return agent + " was not ready after " + readyTimeout.String()
+}
+
+// specialistFailed tells the orchestrator's agent that a specialist never
+// took its task. Loop only.
+func (s *Server) specialistFailed(sub *sess, why string) {
+	s.log.Printf("session %s: specialist did not start: %s", sub.meta.Name, why)
+	sub.report = &report{Summary: "did not start: " + why, Status: "failed", At: time.Now()}
+	orch := sub.parent
+	if orch == nil || orch.main == nil {
+		return
+	}
+	msg := fmt.Sprintf("[GoaTTY] Specialist %s (%s) could not start: %s. Its window shows why.",
+		sub.meta.Name, sub.meta.Specialist, why)
+	p := orch.main
+	go func() {
+		_ = p.Paste(msg)
+		time.Sleep(50 * time.Millisecond)
+		_ = p.Key(enterKey)
+	}()
+	s.refresh(orch)
 }

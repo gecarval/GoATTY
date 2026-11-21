@@ -68,6 +68,8 @@ type sess struct {
 	profile         skills.Specialist // a specialist's profile
 	task            string            // a specialist's first task
 	choosing        bool              // waiting for the person to pick skills
+	starting        bool              // its agent isn't ready for its first task yet
+	inputAt         atomic.Int64      // unix nanoseconds of the last input a person typed
 	report          *report           // a specialist's last report
 
 	// Persistence (persist.go).
