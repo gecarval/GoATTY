@@ -94,6 +94,11 @@ func (v *VT) SetCallbacks(cb Callbacks) {
 				cb.Clipboard(sel, text)
 			}
 		},
+		PrivateOSC: func(n int, data []byte) {
+			if cb.Private != nil {
+				cb.Private(n, data)
+			}
+		},
 		SemanticMark: func(m vt.SemanticMarker) {
 			if cb.Mark != nil {
 				cb.Mark(byte(m.Type), m.AbsLine, m.CapturedText, m.ExitCode)

@@ -27,6 +27,9 @@ type Callbacks struct {
 	// Mark is an OSC 133 shell mark: kind 'A' prompt, 'B' input, 'C' command
 	// executed (cmd holds the command line), 'D' finished (exit, -1 unknown).
 	Mark func(kind byte, line int, cmd string, exit int)
+	// Private is an OSC whose number the emulator doesn't know (GoaTTY's own
+	// shell integration uses one). data is valid only during the call.
+	Private func(n int, data []byte)
 }
 
 // Emulator keeps the screen a program draws.
