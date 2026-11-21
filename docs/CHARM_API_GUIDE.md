@@ -902,7 +902,7 @@ func main() {
 ```
 
 To try it: `go get charm.land/bubbles/v2` (the project doesn't depend on Bubbles
-yet), then paste it into `main.go`.
+yet), then paste it into `cmd/goatty/main.go`.
 
 > Why `*strings.Builder` and not `strings.Builder`? The model is copied on
 > every `Update`, and Go **panics** when a non-empty `strings.Builder` is copied

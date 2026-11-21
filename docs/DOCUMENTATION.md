@@ -73,7 +73,7 @@ session keeps its letter. After `Z` come `AA`, `AB`, and so on.
 ```sh
 git clone git@github.com:gecarval/GoaTTY.git
 cd GoaTTY
-go build -o goatty .
+go build -o goatty ./cmd/goatty
 ```
 
 Copy `goatty` to a folder on your `PATH`. From v1.0 there is an AUR package:

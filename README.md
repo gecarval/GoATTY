@@ -11,14 +11,14 @@ A terminal emulator for running and managing coding agents, written in Go. Its o
 ## Build and run
 
 ```sh
-go build -o goatty .
+go build -o goatty ./cmd/goatty
 ./goatty
 ```
 
 Or run it directly:
 
 ```sh
-go run .
+go run ./cmd/goatty
 ```
 
 ## Keys
@@ -32,8 +32,10 @@ go run .
 
 ```
 .
-├── main.go         # program entry point
-├── simplepage.go   # under-construction page (tea.Model)
+├── cmd/goatty/
+│   └── main.go     # program entry point
+├── internal/ui/
+│   └── simplepage.go # under-construction page (tea.Model)
 ├── CONTRIBUTING.md # how to contribute
 └── docs/
     ├── CHARM_API_GUIDE.md # the Charm APIs GoaTTY uses, with recipes

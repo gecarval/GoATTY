@@ -955,7 +955,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - [x] **0.1** Go module, Bubble Tea v2 + Lip Gloss v2, builds clean.
 - [x] **0.2** Under-construction page (`View() tea.View`, quit key).
 - [x] **0.3** README, CONTRIBUTING, Charm API guide, learning resources, vision.
-- [ ] **0.4** Move to the target layout (`cmd/goatty`, `internal/…`).
+- [x] **0.4** Move to the target layout (`cmd/goatty`, `internal/…`).
   *Done when:* `go build ./...` and `go vet ./...` pass and `go run ./cmd/goatty` shows the page.
 
 ### v0.1 Kid: a native terminal window
