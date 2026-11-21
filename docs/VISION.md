@@ -998,10 +998,10 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   and receives key presses) and compare Wayland support, text quality, input
   methods, clipboard and frame time. *Done when:* the choice and the reasons
   are written into §3.1.
-- [ ] **1.2** `pane.New(cmd, cols, rows)` spawns `$SHELL` with
+- [x] **1.2** `pane.New(cmd, cols, rows)` spawns `$SHELL` with
   `pty.StartWithSize` and the `GOATTY_*` env vars. *Done when:* code can write
   `ls\n` and read the output.
-- [ ] **1.3** Emulator interface + `tuios.dev/vt` adapter; emulator replies
+- [x] **1.3** Emulator interface + `tuios.dev/vt` adapter; emulator replies
   (cursor position, device attributes) go back to the PTY. *Done when:* a test
   feeds `printf` output and reads the right cells.
 - [ ] **1.4** Window and renderer: draw the emulator's cells (colours,
