@@ -45,13 +45,17 @@ type faces struct {
 	regular, bold, italic, boldItalic font.Font
 }
 
+// fallbackFonts are tried for characters the terminal font lacks (⏵ and
+// other symbols), before Gio's own search, which misses some of them.
+const fallbackFonts = "Noto Sans Symbols 2, Noto Sans Symbols, Noto Sans CJK JP, DejaVu Sans Mono, Adwaita Mono"
+
 // emoji is the colour emoji font tried after the terminal font.
 func newFaces(family, emoji string) faces {
 	list := family
 	if emoji != "" {
 		list += ", " + emoji
 	}
-	f := font.Font{Typeface: font.Typeface(list + ", Go Mono")}
+	f := font.Font{Typeface: font.Typeface(list + ", " + fallbackFonts + ", Go Mono")}
 	b, i, bi := f, f, f
 	b.Weight = font.Bold
 	i.Style = font.Italic
