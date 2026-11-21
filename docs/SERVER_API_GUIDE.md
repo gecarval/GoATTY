@@ -146,7 +146,7 @@ go func() {
         if n > 0 {
             p.mu.Lock()
             term.Write(buf[:n])
-            p.dirty = true // the ~60 fps tick redraws only dirty panes (task 1.4)
+            p.dirty = true // the ~60 fps tick redraws only dirty panes (task 1.5)
             p.mu.Unlock()
         }
         if err != nil {
@@ -317,6 +317,13 @@ json.Unmarshal(data, &back)
 dst := vt.New(w, h)
 snapshot.Apply(dst, &back) // dst.String() == src.String()
 ```
+
+**After attach, frames are diffs** (VISION design rule 10). `tuios.dev/vt`
+v0.3.3 has no changed-cell tracking (no damage or dirty API), so the server
+keeps the last grid it sent to each window and compares it with
+`term.CellAt(x, y)`, sending only the cells that differ, plus the cursor and
+modes. `Capture`'s `have` argument already avoids resending scrollback rows a
+window holds.
 
 ### 2.7 The adapter (design rule 2)
 
