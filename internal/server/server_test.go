@@ -6,7 +6,9 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -250,3 +252,48 @@ loop:
 
 // ctrlD ends a program reading from the terminal.
 var ctrlD = input.Key{Code: 'd', Mod: uv.ModCtrl}
+
+// TestShutdownLeavesNoOrphans is task R.2: stopping the server hangs up
+// every terminal, background jobs included.
+func TestShutdownLeavesNoOrphans(t *testing.T) {
+	dir := t.TempDir()
+	sock := filepath.Join(dir, "s.sock")
+	cfg := config.Default()
+	cfg.Shell = "/bin/sh"
+	t.Setenv("PS1", "$ ")
+	ctx, cancel := context.WithCancel(context.Background())
+	srv := server.New(server.Options{Config: cfg, Socket: sock, StateDir: filepath.Join(dir, "state"),
+		ConfigDir: filepath.Join(dir, "cfg"), Logger: log.New(io.Discard, "", 0)})
+	done := make(chan error, 1)
+	go func() { done <- srv.Serve(ctx) }()
+	waitFor(t, "socket", func() bool { _, err := os.Stat(sock); return err == nil })
+	c := dial(t, sock)
+	c.Call(protocol.TypeCreateSession, protocol.CreateSession{Name: "x"}, nil)
+	pids := filepath.Join(dir, "pids")
+	if err := srv.SendText(context.Background(), "agent", "x", "", "echo $$ > "+pids+"; sleep 301 & echo $! >> "+pids+"; sleep 302", true); err != nil {
+		t.Fatal(err)
+	}
+	var list []int
+	waitFor(t, "pids", func() bool {
+		b, _ := os.ReadFile(pids)
+		list = nil
+		for _, f := range strings.Fields(string(b)) {
+			n, _ := strconv.Atoi(f)
+			list = append(list, n)
+		}
+		return len(list) == 2
+	})
+	cancel()
+	<-done
+	if _, err := os.Stat(sock); err == nil {
+		t.Fatal("the socket is still there")
+	}
+	waitFor(t, "every process gone", func() bool {
+		for _, pid := range list {
+			if syscall.Kill(pid, 0) == nil {
+				return false
+			}
+		}
+		return true
+	})
+}

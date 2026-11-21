@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      # Gio needs cgo with the Wayland, EGL, xkbcommon and Vulkan headers;
+      # the tests use zsh and bash for shell integration.
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libegl1-mesa-dev \
+            libgles2-mesa-dev libx11-dev libx11-xcb-dev libxcursor-dev libxfixes-dev \
+            libvulkan-dev libffi-dev zsh
+
+      - name: Build
+        run: go build ./...
+
+      - name: Vet (Vulkan and OpenGL builds)
+        run: |
+          go vet -tags noopengl ./...
+          go vet -tags novulkan ./...
+
+      - name: gofmt
+        run: test -z "$(gofmt -l .)"
+
+      - name: Test
+        run: go test -race -count=1 ./...
+
+      - name: go mod tidy
+        run: go mod tidy && git diff --exit-code go.mod go.sum

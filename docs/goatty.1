@@ -1,0 +1,128 @@
+.TH GOATTY 1 "2026-11-21" "GoaTTY 1.0" "User Commands"
+.SH NAME
+goatty \- a terminal emulator for running and managing coding agents
+.SH SYNOPSIS
+.B goatty
+.RB [ \-a | \-\-auto | \-\-auto\-with\-naming ]
+.br
+.B goatty
+.I command
+.RI [ arguments ]
+.SH DESCRIPTION
+GoaTTY is a native Wayland terminal emulator. Its server owns every session,
+so closing a window only detaches; sessions survive until their shell exits,
+and come back after a reboot as sleeping sessions. Agents (Claude Code,
+Codex, AGY, Pi, OpenCode) can drive sessions through GoaTTY's MCP server,
+ask you for passwords in helper panes, and, as orchestrators, start
+specialist agents in their own windows.
+.PP
+With no options,
+.B goatty
+opens the session picker.
+.SH OPTIONS
+.TP
+.BR \-a ", " \-\-auto
+Open the most recently touched session that no window shows; if every
+session is open, create one and name it automatically.
+.TP
+.B \-\-auto\-with\-naming
+Like \-\-auto, but ask for a name when creating a session.
+.TP
+.BR \-h ", " \-\-help
+Show the help;
+.B goatty
+.I command
+.B \-\-help
+for one command.
+.SH COMMANDS
+.TP
+.BR new " [\fIname\fR]"
+Create a session (a shell) and open it. Without a name, GoaTTY asks, with
+the next default filled in.
+.TP
+.BI attach " name"
+Open a session by name or id.
+.TP
+.B ls
+List sessions as a tree: \(** orchestrators, \(rh specialists, \(bu sessions
+open in a window.
+.TP
+.BI log " name"
+Print a session's transcript.
+.B \-\-sub
+.I name
+reads a sub-session's,
+.B \-\-tail
+.I N
+keeps the last N entries and
+.B \-\-grep
+.I pattern
+only the matching ones.
+.TP
+.BI kill " name"
+End a session and its sub-sessions.
+.TP
+.B server
+Run the server in the foreground (for debugging).
+.TP
+.BI report\-state " state"
+For agent hooks: tell GoaTTY the agent in this terminal is
+.BR working ", " idle ", " blocked " or " done .
+.SH KEYS
+Every GoaTTY shortcut is Ctrl+Shift plus one key, as in kitty; every other
+key goes to the program. Ctrl+C and Ctrl+V always belong to the program.
+.TP
+.B Ctrl+Shift+C ", " Ctrl+Shift+V
+Copy the selection; paste safely.
+.TP
+.B Ctrl+Shift+Up ", " Down ", " PageUp ", " PageDown ", " Home ", " End
+Scroll the scrollback.
+.TP
+.B Ctrl+Shift+= ", " \- ", " Backspace
+Bigger, smaller, reset font size (per session).
+.TP
+.B Ctrl+Shift+Enter ", " W ", " ] ", " [
+Open and close a helper pane; move between panes.
+.TP
+.B Ctrl+Shift+S
+Switch session.
+.TP
+.B Ctrl+Shift+O
+Make this window's agent an orchestrator.
+.TP
+.B Ctrl+Shift+F1
+Help.
+.SH FILES
+.TP
+.I ~/.config/goatty/config.toml
+Configuration; every option has a default.
+.TP
+.IR ~/.config/goatty/ { tags.yaml , skills.yaml , skills/ , specialists/ }
+Skills, their subtags and specialist profiles.
+.TP
+.I ~/.local/state/goatty/sessions/
+Each session's
+.IR session.json ,
+.IR transcript.log ,
+.I scrollback.snap
+and shell history. Secrets are censored before anything is written.
+.TP
+.I ~/.local/state/goatty/server.log
+The background server's log.
+.TP
+.I $XDG_RUNTIME_DIR/goatty/goatty.sock
+The socket windows use to reach the server.
+.SH ENVIRONMENT
+Programs GoaTTY starts get
+.BR GOATTY_SESSION ,
+.BR GOATTY_SESSION_NAME ,
+.BR GOATTY_PANE_ID ,
+.B GOATTY_MCP_URL
+and
+.BR GOATTY_SOCKET ,
+and
+.B GOATTY_MCP_TOKEN
+when an MCP token is set.
+.SH SEE ALSO
+The full user guide: DOCUMENTATION.md in the source tree, or
+/usr/share/doc/goatty/DOCUMENTATION.md.

@@ -32,6 +32,7 @@ type Server struct {
 	log        *log.Logger
 	mcpToken   string
 	notify     func(title, body string)
+	notifyOpen func(title, body string, open func()) // with an Open button
 	redactor   *redact.Redactor
 	lib        *skills.Library
 	configDir  string
@@ -96,8 +97,10 @@ func New(o Options) *Server {
 	if o.OpenWindow == nil {
 		o.OpenWindow = hypr.OpenSilently
 	}
+	notifyOpen := func(title, body string, open func()) { o.Notify(title, body) }
 	if o.Notify == nil {
 		o.Notify = notify.Send
+		notifyOpen = notify.SendWithOpen
 	}
 	if o.Logger == nil {
 		o.Logger = log.New(os.Stderr, "goatty server: ", log.LstdFlags)
@@ -107,6 +110,7 @@ func New(o Options) *Server {
 		log:        o.Logger,
 		mcpToken:   o.MCPToken,
 		notify:     o.Notify,
+		notifyOpen: notifyOpen,
 		configDir:  o.ConfigDir,
 		openWindow: o.OpenWindow,
 		sockPath:   o.Socket,

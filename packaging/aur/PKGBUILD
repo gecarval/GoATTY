@@ -1,0 +1,27 @@
+# Maintainer: gecarval <42workprogramme@gmail.com>
+# AUR package goatty-bin (task R.4): the release binary from GitHub.
+pkgname=goatty-bin
+pkgver=1.0.0
+pkgrel=1
+pkgdesc='A terminal emulator for running and managing coding agents'
+arch=('x86_64')
+url='https://github.com/gecarval/GoaTTY'
+license=('custom')
+depends=('wayland' 'libxkbcommon' 'vulkan-icd-loader' 'libglvnd')
+optdepends=('wl-clipboard: primary selection'
+            'libnotify: notifications'
+            'hyprland: workspaces and silent windows'
+            'noto-fonts-emoji: colour emoji')
+provides=('goatty')
+conflicts=('goatty')
+source=("${url}/releases/download/v${pkgver}/goatty_${pkgver}_linux_amd64.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+  install -Dm755 goatty "${pkgdir}/usr/bin/goatty"
+  install -Dm644 docs/goatty.1 "${pkgdir}/usr/share/man/man1/goatty.1"
+  install -Dm644 docs/DOCUMENTATION.md "${pkgdir}/usr/share/doc/goatty/DOCUMENTATION.md"
+  install -Dm644 README.md "${pkgdir}/usr/share/doc/goatty/README.md"
+  sed 's|%h/.local/bin/goatty|/usr/bin/goatty|' packaging/goatty.service \
+    | install -Dm644 /dev/stdin "${pkgdir}/usr/lib/systemd/user/goatty.service"
+}

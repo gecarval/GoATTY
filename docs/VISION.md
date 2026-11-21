@@ -219,7 +219,11 @@ never lose its state.
   bind = SUPER, Return,       exec, goatty --auto   # resume last session
   bind = SUPER SHIFT, Return, exec, goatty          # pick a session
   bind = SUPER ALT, Return,   exec, goatty new      # always a new session
-  windowrule = opacity 0.95, class:goatty           # rules can match GoaTTY windows
+  windowrule {                                      # rules can match GoaTTY windows
+      name = goatty
+      match:class = ^(goatty)$
+      opacity = 0.95
+  }
   ```
 
 ### 3.3 Terminal session resume
@@ -1289,16 +1293,16 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 
 ### v1.0 GOAT: release
 
-- [ ] **R.1** Config file complete with defaults: `goatty_mod` and key bindings, shell, resume
+- [x] **R.1** Config file complete with defaults: `goatty_mod` and key bindings, shell, resume
   mode, skills chooser and sources, orchestration limits, MCP listen address
   and token, transcript size, agent commands, clipboard, `[font]`,
   `[window]`, `[colors]`, notifications; exactly the options documented in
   DOCUMENTATION.md §12.
-- [ ] **R.2** Clean shutdown: SIGHUP every process group, close PTYs,
+- [x] **R.2** Clean shutdown: SIGHUP every process group, close PTYs,
   `http.Server.Shutdown`, restore the terminal; no orphans.
 - [ ] **R.3** CI on GitHub Actions: `go vet`, `gofmt`, `go test -race`.
 - [ ] **R.4** Releases with GoReleaser; AUR package `goatty-bin`.
-- [ ] **R.5** Docs: README with Hyprland setup, a GIF, and a man page;
+- [x] **R.5** Docs: README with Hyprland setup, a GIF, and a man page;
   DOCUMENTATION.md matches what shipped.
 - [ ] **R.6** Fonts: ligatures and colour emoji (shaping with
   `go-text/typesetting`, fallback to an emoji font). *Done when:* `->` and
