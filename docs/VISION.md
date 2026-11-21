@@ -1004,22 +1004,22 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - [x] **1.3** Emulator interface + `tuios.dev/vt` adapter; emulator replies
   (cursor position, device attributes) go back to the PTY. *Done when:* a test
   feeds `printf` output and reads the right cells.
-- [ ] **1.4** Window and renderer: draw the emulator's cells (colours,
+- [x] **1.4** Window and renderer: draw the emulator's cells (colours,
   bold/italic, wide characters, cursor shapes) with the configured font; window
   class `goatty` and a title. *Done when:* bash's prompt and `ls --color` look
   right.
-- [ ] **1.5** Redraw only when something changed, at most ~60 fps. *Done
+- [x] **1.5** Redraw only when something changed, at most ~60 fps. *Done
   when:* `yes` doesn't freeze the window.
-- [ ] **1.6** Keys: encode key presses for the program (legacy encoding, plus
+- [x] **1.6** Keys: encode key presses for the program (legacy encoding, plus
   the kitty keyboard protocol through `vt.EncodePaneKey`); GoaTTY's own
   shortcuts are Ctrl+Shift combinations, as in kitty (§3.10). *Done when:*
   arrows, `ctrl+a`, `ctrl+c` and `tab` work in bash and vim.
-- [ ] **1.7** Resize: window pixels → columns and rows (cell size from the
+- [x] **1.7** Resize: window pixels → columns and rows (cell size from the
   font), then the PTY and the emulator together. *Done when:* `tput cols`
   matches after Hyprland re-tiles the window.
-- [ ] **1.8** Shell exit closes the window cleanly. *Done when:* `exit` leaves
+- [x] **1.8** Shell exit closes the window cleanly. *Done when:* `exit` leaves
   no orphan processes.
-- [ ] **1.9** Mouse selection: drag (Shift+drag when the program enabled mouse
+- [x] **1.9** Mouse selection: drag (Shift+drag when the program enabled mouse
   reporting, `term.HasMouseMode()`), double-click word, triple-click line,
   highlight, selection into the scrollback; text taken from the cells with
   trailing spaces trimmed and soft wraps joined. *Done when:* selecting a long
@@ -1029,12 +1029,12 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   `target` (primary selection is not in Gio: own `zwp_primary_selection`
   code or `wl-copy --primary`); `copied N chars` in the status line. *Done when:* `wl-paste`
   prints the selection, with copy on select both on and off.
-- [ ] **1.11** Paste: `ctrl+shift+v` goes through `vt.SanitizePaste` and
+- [x] **1.11** Paste: `ctrl+shift+v` goes through `vt.SanitizePaste` and
   bracketed paste; optional multi-line confirmation; `ctrl+c` and `ctrl+v`
   always reach the program. *Done when:* pasting text that contains
   `ESC[201~; echo injected` into bash runs nothing until you press Enter, and
   `ctrl+v` in bash still inserts the next character literally.
-- [ ] **1.12** GoaTTY screens: run a Bubble Tea program in-process, feed its
+- [x] **1.12** GoaTTY screens: run a Bubble Tea program in-process, feed its
   output into an emulator grid and draw it in the window (the
   under-construction page is the first one). *Done when:* the page shows in a
   GoaTTY window and quits on its key.
