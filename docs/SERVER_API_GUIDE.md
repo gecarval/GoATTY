@@ -19,6 +19,7 @@ Versions documented (read from the source with `go doc`, Nov 2026):
 | `github.com/BurntSushi/toml`             | v1.6.0   | `config.toml` (3.4, R.1)                       |
 | `go.yaml.in/yaml/v3`                     | v3.0.6   | `tags.yaml`, `skills.yaml`, `SPECIALIST.md` (7.2, 7.3) |
 | `github.com/fsnotify/fsnotify`           | v1.10.1  | hot reload of skills (7.2)                     |
+| `github.com/zricethezav/gitleaks/v8`     | v8.30.1  | secret redaction in transcripts (6.9)          |
 | `hyprctl` (Hyprland v0.57.2)             | CLI      | workspaces and silent windows (3.7, 7.6)       |
 | `notify-send` (libnotify v0.8.9)         | CLI      | agent notifications (5.2, 6.7)                 |
 
@@ -813,6 +814,41 @@ go func() {
     }
 }()
 ```
+
+---
+
+## 11a. gitleaks: redacting secrets (VISION §3.7)
+
+`import "github.com/zricethezav/gitleaks/v8/detect"`
+
+| API | What it does |
+| --- | ------------ |
+| `detect.NewDetectorDefaultConfig() (*detect.Detector, error)` | a detector with gitleaks' default rules; build it once, it's slow to create |
+| `d.DetectString(s) []report.Finding` | every secret found in `s` |
+| `report.Finding` | `RuleID` (e.g. `github-pat`), `Secret` (the exact text), `StartLine`, `StartColumn`, `EndColumn` |
+
+✅ Verified (v8.30.1): this printed
+`export GITHUB_TOKEN=«redacted:github-pat» && curl -H "Authorization: Bearer x"`:
+
+```go
+d, err := detect.NewDetectorDefaultConfig()
+if err != nil {
+    return err
+}
+out := line
+for _, f := range d.DetectString(line) {
+    out = strings.ReplaceAll(out, f.Secret, "«redacted:"+f.RuleID+"»")
+}
+```
+
+- The short `Bearer x` was **not** caught: gitleaks wants real-looking
+  tokens. GoaTTY's own rules (auth headers, `--password=`, `user:pass@`,
+  secret-named `NAME=value`) and the literal values of secret env vars run
+  alongside it.
+- Redact the text **before** it's written; never write and clean up later.
+- Read a session's starting env from `/proc/<pid>/environ` (NUL-separated).
+  It only shows the environment at start; values exported later come from
+  the commands themselves (OSC 133 `C` marks).
 
 ---
 

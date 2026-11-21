@@ -657,6 +657,54 @@ own).
 max_size = "1MB"   # per transcript file, e.g. "512KB" or "5MB"
 ```
 
+**Secrets are redacted** *(decided 2026-11-21)*. Commands and their output
+can carry secrets: `export GITHUB_TOKEN=…`, `echo $API_KEY`, a password in a
+URL, a key printed by a tool. GoaTTY censors them **before** anything is
+written to disk or handed to an agent, so the original never reaches a file.
+A secret becomes `«redacted:<name>»`, where the name says what it was
+(`«redacted:GITHUB_TOKEN»`, `«redacted:github-pat»`).
+
+What is censored, in three layers:
+
+1. **Known values.** The values of environment variables whose names look
+   secret (`*TOKEN*`, `*SECRET*`, `*KEY*`, `*PASSWORD*`, …), read from the
+   shell's environment when the session starts and from the commands that set
+   them (`export NAME=value`, `NAME=value cmd`), plus GoaTTY's own MCP token.
+   These are replaced as literal text wherever they show up later, so
+   `echo $GITHUB_TOKEN` is censored in its output too.
+2. **Known formats.** The default rules of gitleaks
+   (`github.com/zricethezav/gitleaks/v8`, used as a library) recognise
+   GitHub, AWS, Slack, OpenAI and Anthropic keys, private key blocks, JWTs,
+   and many more, even without a telling name. Verified: a `ghp_…` token in
+   `export GITHUB_TOKEN=…` came out as `«redacted:github-pat»`.
+3. **Command shapes** gitleaks doesn't cover, as GoaTTY's own rules:
+   `--password=…`/`--token=…` flags, `Authorization: Bearer …` and other
+   auth headers, `user:password@` in URLs, and `NAME=value` where `NAME`
+   matches `env_names` (verified: gitleaks alone left `Bearer x` alone).
+
+Where it applies: transcripts, scrollback snapshots, the command lines saved
+in `session.json`, the server log, and the MCP tools `read_transcript` and
+`read_pane` (an agent reading another session's screen). The window itself
+shows the real text: it's your terminal.
+
+**Keeping a command out entirely:** like zsh's `HIST_IGNORE_SPACE`, a command
+that starts with a space is left out of the transcript. Helper-pane input is
+never recorded (§3.6).
+
+**Limits:** a secret with no telling name and no known format (a password
+typed as a plain argument) can't be recognised. The state folder is
+`0700` and its files `0600`, so only you can read them. Shell history files
+are written by the shell, not GoaTTY, so they follow the shell's own rules.
+
+```toml
+[transcripts.redact]
+enabled   = true            # false: write everything as it is (not recommended)
+env_names = ["*TOKEN*", "*SECRET*", "*KEY*", "*PASSWORD*", "*PASSWD*",
+             "*CREDENTIAL*", "*AUTH*", "*COOKIE*"]   # env names whose values are secret
+patterns  = []              # extra regular expressions to redact
+allow     = []              # values never redacted (false positives)
+```
+
 Where entries come from:
 
 - **Shell commands:** shell integration marks (OSC 133 "semantic prompt"
@@ -819,7 +867,9 @@ The name of every shortcut is in
    orchestrator manages only its own specialists.**
 7. **Skills are scoped per sub-session** and limited to the specialist's
    subtag. GoaTTY's metadata never goes into `SKILL.md`.
-8. **Secrets never reach a log.** Helper-pane input is never written anywhere.
+8. **Secrets never reach a log.** Helper-pane input is never written anywhere,
+   and everything else is redacted before it reaches a file or an agent
+   (§3.7).
 9. **Never take a program's keys.** Like kitty, GoaTTY has no prefix key and
    binds only `goatty_mod` (Ctrl+Shift) combinations; Ctrl+C, Ctrl+V and
    everything else go to the program.
@@ -1089,7 +1139,15 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   pane's foreground process is killed with `agents can't run in helper
   panes`; `open_input_pane` refuses agent commands. *Done when:* typing
   `claude` in a helper pane ends it with that message.
-- [ ] **6.9** 🚦 **Gate:** a shell session and a Claude Code session run for
+- [ ] **6.9** Redaction (§3.7): known values from secret-named env vars
+  and the MCP token, gitleaks default rules, GoaTTY's command-shape rules,
+  `[transcripts.redact]`; applied to transcripts, snapshots, `session.json`,
+  the server log, `read_transcript` and `read_pane`; commands starting with
+  a space are skipped; state files `0600` in a `0700` folder. *Done when:*
+  after `export GITHUB_TOKEN=ghp_…; echo $GITHUB_TOKEN`, curl with a Bearer
+  header and `git clone https://user:pass@…`, `rg` over
+  `~/.local/state/goatty` finds none of the secrets.
+- [ ] **6.10** 🚦 **Gate:** a shell session and a Claude Code session run for
   ten minutes; `goatty log --tail 5` shows the right entries and the states
   were correct throughout.
 
@@ -1234,6 +1292,9 @@ the tasks: 1.1 (GUI toolkit), 4.5 (how each agent sends an MCP header), 6.6
   (§2).
 - Agents are recognised by their integration, then the process name, then,
   as a fallback, an interpreter's command line (§3.8).
+- Secrets are redacted before anything reaches disk or an agent: known values
+  of secret-named env vars, gitleaks' rules, and GoaTTY's command-shape rules
+  (§3.7).
 - Every config option, with its default, is documented in DOCUMENTATION.md
   §12, including the new `[font]`, `[window]` and `[colors]` sections and a
   name for each shortcut in `[keys]`; copy and paste keys default to

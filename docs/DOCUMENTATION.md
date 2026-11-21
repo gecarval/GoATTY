@@ -639,6 +639,35 @@ over, the oldest entries are dropped. Change the limit with:
 max_size = "1MB"   # e.g. "512KB" or "5MB"
 ```
 
+### Secrets are censored
+
+Commands and their output can carry secrets: `export GITHUB_TOKEN=…`,
+`echo $API_KEY`, a password in a URL. GoaTTY censors them **before** anything
+is saved or shown to an agent, so the real value never reaches a file:
+
+```
+<prompt>export GITHUB_TOKEN=«redacted:github-pat»</prompt>
+```
+
+It recognises:
+
+- **values of secret-looking environment variables** (names containing
+  `TOKEN`, `SECRET`, `KEY`, `PASSWORD`, …), wherever they appear later, so
+  `echo $GITHUB_TOKEN` is censored in its output too;
+- **well-known key formats** (GitHub, AWS, Slack, OpenAI and Anthropic keys,
+  private keys, JWTs, and many more), even with no telling name;
+- **passwords in commands:** `--password=…`, `Authorization: Bearer …`
+  headers, and `user:password@` in URLs.
+
+This covers transcripts, saved scrollback, the server log, and what agents
+read with `read_transcript` and `read_pane`. Your window still shows the real
+text.
+
+**To keep a command out of the transcript entirely, start it with a space.**
+And GoaTTY can't spot a secret with no telling name and no known format (a
+password typed as a plain argument), so prefer environment variables or a
+helper pane for those. Tune it in `[transcripts.redact]` (§12).
+
 ---
 
 ## 10. Resume
@@ -909,6 +938,13 @@ sources = ["goatty"]              # skill folders agents may load from:
 max_size = "1MB"                  # per transcript file; past it, the oldest
                                   # entries are dropped
 
+[transcripts.redact]
+enabled   = true            # false: write everything as it is (not recommended)
+env_names = ["*TOKEN*", "*SECRET*", "*KEY*", "*PASSWORD*", "*PASSWD*",
+             "*CREDENTIAL*", "*AUTH*", "*COOKIE*"]   # env names whose values are secret
+patterns  = []              # extra regular expressions to redact
+allow     = []              # values never redacted (false positives)
+
 [mcp]
 listen = "127.0.0.1:7777"         # the MCP server's address; anything beyond
                                   # localhost requires a token
@@ -963,6 +999,7 @@ Besides `config.toml`, the config folder holds:
 | `~/.local/state/goatty/sessions/<session>/scrollback.snap` | the saved screen and scrollback, for resume after a reboot |
 | `~/.local/state/goatty/sessions/<session>/subs/<sub>/` | the same three files for each sub-session |
 | `~/.local/state/goatty/server.log` | the server's log |
+| (permissions) | the state folder is `0700` and its files `0600`: only you can read them |
 | `$XDG_RUNTIME_DIR/goatty/goatty.sock` | the socket windows use to talk to the server (only you can open it) |
 
 Every terminal GoaTTY starts has these variables:
