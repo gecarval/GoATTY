@@ -49,6 +49,25 @@ __goatty_preexec() {
   printf '\e]6767;cmd=%s\a' "$(printf '%s' "$1" | base64 | tr -d '\n')"
   printf '\e]133;C\a'
 }
+# A history file per GoaTTY session, so up-arrow in a resumed session shows
+# its own commands.
+if [[ -n $GOATTY_HISTFILE ]]; then
+  HISTFILE=$GOATTY_HISTFILE
+  (( SAVEHIST > 0 )) || SAVEHIST=10000
+  (( HISTSIZE >= SAVEHIST )) || HISTSIZE=$SAVEHIST
+  setopt inc_append_history
+fi
+# Commands that look like they carry a secret stay out of the history file.
+__goatty_addhistory() {
+  emulate -L zsh
+  setopt extendedglob
+  [[ $1 == (#i)*(token|secret|key|passw|credential|auth|cookie)[a-z0-9_]#=* ||
+     $1 == (#i)*authorization:* || $1 == *://[^/[:space:]]#:[^/[:space:]]#@* ||
+     $1 == (#i)*--(pass|token|secret)* ]] && return 1
+  return 0
+}
+typeset -ga zshaddhistory_functions
+zshaddhistory_functions+=(__goatty_addhistory)
 typeset -ga precmd_functions preexec_functions
 precmd_functions=(__goatty_precmd ${precmd_functions:#__goatty_precmd})
 preexec_functions+=(__goatty_preexec)
@@ -76,8 +95,12 @@ unset __goatty_dir __goatty_user_zdotdir GOATTY_ORIG_ZDOTDIR
 
 const bashRC = `# GoaTTY shell integration: OSC 133 marks for bash.
 [ -r ~/.bashrc ] && . ~/.bashrc
+if [ -n "$GOATTY_HISTFILE" ]; then HISTFILE=$GOATTY_HISTFILE; fi
+# Commands that look like they carry a secret stay out of the history file.
+HISTIGNORE="${HISTIGNORE:+$HISTIGNORE:}*[Tt][Oo][Kk][Ee][Nn]*=*:*[Ss][Ee][Cc][Rr][Ee][Tt]*=*:*[Kk][Ee][Yy]*=*:*[Pp][Aa][Ss][Ss][Ww]*=*:*[Aa][Uu][Tt][Hh]*:*://*:*@*:*--pass*:*--token*:*--secret*"
 __goatty_first() {
   __goatty_ret=$?
+  [ -n "$GOATTY_HISTFILE" ] && history -a
   if [ -n "$__goatty_started" ]; then printf '\033]133;D;%s\007' "$__goatty_ret"; fi
   __goatty_started=1
   printf '\033]7;file://%s%s\007' "${HOSTNAME:-localhost}" "$PWD"
