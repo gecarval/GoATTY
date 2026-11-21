@@ -3,7 +3,7 @@
 # first, so a Vulkan build has to leave OpenGL out.
 
 GO   ?= go
-CMDS := ./cmd/goatty ./cmd/gio-spike
+CMDS := ./cmd/goatty
 
 .PHONY: all vulkan opengl check clean
 
