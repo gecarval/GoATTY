@@ -1,0 +1,34 @@
+# GoReleaser: builds the Linux release (task R.4). Gio needs cgo, so the
+# release builds on Linux for amd64 only. Run: goreleaser release --clean
+version: 2
+
+project_name: goatty
+
+builds:
+  - id: goatty
+    main: ./cmd/goatty
+    binary: goatty
+    env:
+      - CGO_ENABLED=1
+    goos: [linux]
+    goarch: [amd64]
+    tags: [noopengl] # the Vulkan build; OpenGL users build with `make opengl`
+    ldflags:
+      - -s -w -X github.com/gecarval/GoaTTY/internal/server.Version={{ .Version }}
+
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - README.md
+      - docs/DOCUMENTATION.md
+      - docs/goatty.1
+      - packaging/goatty.service
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  use: git
+  filters:
+    exclude: ["^docs:", "^test:", "^chore:", "Merge branch"]
