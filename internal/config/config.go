@@ -408,3 +408,35 @@ func ParseColor(s string) (color.NRGBA, error) {
 	}
 	return color.NRGBA{R: uint8(v >> 16), G: uint8(v >> 8), B: uint8(v), A: 0xff}, nil
 }
+
+// RuntimeDir holds the socket: $XDG_RUNTIME_DIR/goatty, or a per-user folder
+// in the temp dir.
+func RuntimeDir() string {
+	if d := os.Getenv("XDG_RUNTIME_DIR"); d != "" {
+		return filepath.Join(d, "goatty")
+	}
+	return filepath.Join(os.TempDir(), "goatty-"+strconv.Itoa(os.Getuid()))
+}
+
+// SocketPath is the server's Unix socket; $GOATTY_SOCKET overrides it (each
+// program GoaTTY starts has it set, so `goatty report-state` finds its server).
+func SocketPath() string {
+	if p := os.Getenv("GOATTY_SOCKET"); p != "" {
+		return p
+	}
+	return filepath.Join(RuntimeDir(), "goatty.sock")
+}
+
+// StateDir holds sessions, transcripts and the server log:
+// $XDG_STATE_HOME/goatty or ~/.local/state/goatty. $GOATTY_STATE_DIR
+// overrides it.
+func StateDir() string {
+	if d := os.Getenv("GOATTY_STATE_DIR"); d != "" {
+		return d
+	}
+	if d := os.Getenv("XDG_STATE_HOME"); d != "" {
+		return filepath.Join(d, "goatty")
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".local", "state", "goatty")
+}

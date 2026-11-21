@@ -11,6 +11,7 @@ require (
 	github.com/charmbracelet/x/ansi v0.11.9
 	github.com/creack/pty v1.1.24
 	golang.org/x/image v0.26.0
+	golang.org/x/sys v0.47.0
 	tuios.dev/vt v0.3.3
 )
 
@@ -34,7 +35,6 @@ require (
 	golang.org/x/exp/shiny v0.0.0-20250408133849-7e4ce0ab07d0 // indirect
 	golang.org/x/net v0.48.0 // indirect
 	golang.org/x/sync v0.22.0 // indirect
-	golang.org/x/sys v0.47.0 // indirect
 	golang.org/x/text v0.32.0 // indirect
 	tuios.dev/progstatus v0.1.0 // indirect
 )
