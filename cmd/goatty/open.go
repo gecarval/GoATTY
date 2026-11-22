@@ -3,7 +3,10 @@ package main
 import (
 	"errors"
 	"fmt"
+	"log"
 	"os"
+	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -74,13 +77,18 @@ func openWindow(cfg *config.Config, m mode) error {
 }
 
 // runWindow runs fn on a goroutine and the Gio main loop here.
+// A window logs to $XDG_STATE_HOME/goatty/window.log: why it closed, GPU
+// errors it survived, and a crash's stack trace (a window started by
+// Hyprland has nowhere else to say it).
 func runWindow(fn func() error) error {
+	logWindow()
 	errc := make(chan error, 1)
 	go func() {
 		err := fn()
 		errc <- err
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "goatty:", err)
+			log.Printf("closed with an error: %v", err)
 			os.Exit(1)
 		}
 		os.Exit(0)
@@ -764,4 +772,19 @@ func (c *controller) switchTo(id string) (window.Terminal, error) {
 	r.OnSessionEvent(func(ev protocol.SessionEvent) { c.onSessionEvent(r, ev) })
 	go c.reportWorkspace(r)
 	return r, nil
+}
+
+// logWindow sends this window's log and crash output to window.log.
+func logWindow() {
+	dir := config.StateDir()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return
+	}
+	f, err := os.OpenFile(filepath.Join(dir, "window.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		return
+	}
+	log.SetOutput(f)
+	log.SetPrefix(fmt.Sprintf("goatty window %d: ", os.Getpid()))
+	_ = debug.SetCrashOutput(f, debug.CrashOptions{})
 }
