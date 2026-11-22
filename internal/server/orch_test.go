@@ -24,6 +24,8 @@ type orchEnv struct {
 	mu     sync.Mutex
 	wins   [][]string
 	notes_ []string
+	start  func() // starts the server on the same state (a reboot)
+	stop   func()
 }
 
 func (e *orchEnv) notes() []string {
@@ -61,23 +63,27 @@ func newOrchEnvWith(t *testing.T, tune func(*config.Config)) *orchEnv {
 	cfg.Shell = "/bin/sh"
 	tune(cfg)
 	e := &orchEnv{sock: filepath.Join(dir, "s.sock")}
-	e.srv = server.New(server.Options{Config: cfg, Socket: e.sock, StateDir: filepath.Join(dir, "state"),
-		ConfigDir: cfgDir, Logger: log.New(io.Discard, "", 0), Notify: func(title, body string) {
-			e.mu.Lock()
-			e.notes_ = append(e.notes_, title+": "+body)
-			e.mu.Unlock()
-		},
-		OpenWindow: func(ws int, argv []string) error {
-			e.mu.Lock()
-			e.wins = append(e.wins, argv)
-			e.mu.Unlock()
-			return nil
-		}})
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() { e.srv.Serve(ctx); close(done) }()
-	t.Cleanup(func() { cancel(); <-done })
-	waitFor(t, "socket", func() bool { _, err := os.Stat(e.sock); return err == nil })
+	e.start = func() {
+		e.srv = server.New(server.Options{Config: cfg, Socket: e.sock, StateDir: filepath.Join(dir, "state"),
+			ConfigDir: cfgDir, Logger: log.New(io.Discard, "", 0), Notify: func(title, body string) {
+				e.mu.Lock()
+				e.notes_ = append(e.notes_, title+": "+body)
+				e.mu.Unlock()
+			},
+			OpenWindow: func(ws int, argv []string) error {
+				e.mu.Lock()
+				e.wins = append(e.wins, argv)
+				e.mu.Unlock()
+				return nil
+			}})
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan struct{})
+		go func() { e.srv.Serve(ctx); close(done) }()
+		e.stop = func() { cancel(); <-done }
+		waitFor(t, "socket", func() bool { _, err := os.Stat(e.sock); return err == nil })
+	}
+	e.start()
+	t.Cleanup(func() { e.stop() })
 	return e
 }
 
@@ -387,4 +393,34 @@ func TestSpecialistTrustsClaudeStyleDialog(t *testing.T) {
 		text, _ := e.srv.ReadPane(ctx, "api", "A2", 30)
 		return strings.Contains(text, "got: Task: five lines")
 	})
+}
+
+// TestOrchestratorKeepsSpecialistsAcrossRestart: after a reboot the
+// orchestrator's agent is relaunched, and its specialists must not be ended
+// in the moment before it runs again.
+func TestOrchestratorKeepsSpecialistsAcrossRestart(t *testing.T) {
+	e := newOrchEnvWith(t, func(c *config.Config) {
+		// A slow relaunch, as with a shell that takes a moment to start.
+		c.Agents["claude"] = config.AgentConfig{Command: "claude", Continue: "sleep 3; claude", Resume: "sleep 3; claude --resume {id}"}
+	})
+	ctx := context.Background()
+	_, orch := startOrchestrator(t, e, "api")
+	if _, err := e.srv.SpawnAgent(ctx, orch.ID, "go-tester", "t", nil); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the specialist working", func() bool {
+		text, _ := e.srv.ReadPane(ctx, "api", "A2", 30)
+		return strings.Contains(text, "got: Task:")
+	})
+	time.Sleep(time.Second) // session.json written
+	e.stop()
+	e.start()
+	if _, err := client.Attach(dial(t, e.sock), "api", "", 100, 30); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(3 * time.Second) // several polls while the agent comes back
+	l, _ := e.srv.ListSessions(ctx)
+	if len(l) != 1 || len(l[0].Subs) != 1 || l[0].Kind != "orchestrator" {
+		t.Fatalf("after the restart: %+v", l)
+	}
 }
