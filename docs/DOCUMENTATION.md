@@ -229,8 +229,14 @@ picker), typing in either reaches the same terminal.
 
 ### Switching and closing
 
-- **Ctrl+Shift+S** opens the picker in the current window. The session you
+- **Ctrl+Shift+S** opens the session switcher, a menu over the current
+  session: type to filter, ↑/↓ and Enter (or a click) to open, Ctrl+X to
+  kill, Esc to close. Its rows stay live while it's open. The session you
   leave keeps running.
+- **Switching to a session another window shows swaps them:** that window
+  takes the session you left, so each window still shows one session
+  (`[window] swap_on_switch`, on by default; off, both windows show it).
+- **Ctrl+Shift+F1** lists every shortcut in the same kind of menu.
 - **Closing the window** detaches. Everything inside keeps running.
 - **Ending a session:** type `exit` in its shell, press Ctrl+X on it in the
   picker, or run `goatty kill <name>`.
@@ -506,11 +512,12 @@ screen (`read_pane`).
 
 `[specialists] show` (§12) decides:
 
-- `"window"` (the default): each specialist gets its own window on the
-  orchestrator's workspace, opened without taking your focus.
-- `"tabs"`: the orchestrator's window shows tabs, like a browser's: the
-  orchestrator and each specialist. Click one or use Ctrl+Shift+Left/Right;
-  a tab whose agent needs you has an orange dot.
+- `"tabs"` (the default): the orchestrator's window shows tabs, like a
+  browser's: the orchestrator and each specialist. Click one or use
+  Ctrl+Shift+Left/Right. A tab's title is green when its agent is `done`,
+  red when it is `blocked` or `unknown`, and the normal colour otherwise.
+- `"window"`: each specialist gets its own window on the orchestrator's
+  workspace, opened without taking your focus.
 - `"hidden"`: no window at all, until the specialist needs you (a question
   or an approval); then its window opens.
 
@@ -601,9 +608,9 @@ Choose which folders agents may load skills from:
 
 ```toml
 [specialists]
-show  = "window"                  # how a specialist appears: "window" (its own,
-                                  # on the orchestrator's workspace), "tabs" (tabs in
-                                  # the orchestrator's window) or "hidden" (no window
+show  = "tabs"                    # how a specialist appears: "tabs" (tabs in the
+                                  # orchestrator's window), "window" (its own, on the
+                                  # orchestrator's workspace) or "hidden" (no window
                                   # until it needs you: then its window opens)
 trust = "auto"                    # "auto": answer the agent's "trust this folder?"
                                   # for specialists; "ask": leave it to you
@@ -645,6 +652,14 @@ records only the command, who asked for it and the exit code.
 You can open a helper pane yourself with **Ctrl+Shift+Enter**, move between
 it and the agent with **Ctrl+Shift+]** and **Ctrl+Shift+[**, and close it with
 **Ctrl+Shift+W**.
+
+A helper pane opens under the terminal, after a blank line and a thin rule,
+or beside it in a wide window (`[window] helper_split`: `"auto"`, `"down"`
+or `"right"`). Under the rule it says what an agent's helper runs and that
+Ctrl+Shift+W closes it. A session has one helper pane at a time by default
+(`[window] max_helpers`; `0` means no limit, and more stack in the helper
+area): Ctrl+Shift+Enter then focuses the open one, and an agent's
+`open_input_pane` is refused until it closes.
 
 **Agents can't run in helper panes.** If you start one there, GoaTTY stops it
 and prints `agents can't run in helper panes`.
@@ -742,12 +757,12 @@ left it, with the same programs, screen, scrollback, and agents mid-task.
 The server saves the session tree, so after a reboot your sessions show up in
 the picker as **sleeping** (`◌`). Opening one brings back:
 
-| What was running | What GoaTTY does                                                                                                                      |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| a shell          | a fresh shell in the same folder, with the old scrollback above a `── resumed <date> ──` line, and that session's command history (↑) |
-| a coding agent   | relaunches it with the agent's own resume command (`claude --resume <id>`), so the conversation continues; the task is not sent again |
-| an editor        | relaunches it with the same command line (`nvim main.go` reopens `main.go`)                                                           |
-| anything else    | **not restarted**; the shell shows `── "htop" was running before the reboot; not restarted ──`                                        |
+| What was running | What GoaTTY does                                                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| a shell          | a fresh shell in the same folder, with the old scrollback (in its colours) above a `── resumed <date> ──` line, and that session's command history (↑) |
+| a coding agent   | relaunches it with the agent's own resume command (`claude --resume <id>`), so the conversation continues; the task is not sent again                  |
+| an editor        | relaunches it with the same command line (`nvim main.go` reopens `main.go`)                                                                            |
+| anything else    | **not restarted**; the shell shows `── "htop" was running before the reboot; not restarted ──`                                                         |
 
 Programs other than agents and editors aren't restarted because one of them
 may be why you rebooted. The list of editors is a setting:
@@ -758,8 +773,13 @@ tells GoaTTY its session id, and GoaTTY saves it with the session and in the
 transcript. If no id was saved, GoaTTY uses the agent's "continue the latest
 conversation" flag in the same folder.
 
-**An orchestrator comes back whole:** opening its session reopens every
-specialist's window on its workspace, each agent resumed.
+**An orchestrator comes back whole:** opening its session brings back every
+specialist (as tabs, or in their windows on its workspace), each agent
+resumed.
+
+**Folders stay trusted:** an agent that asks whether to trust its folder when
+it comes back (Claude Code does) gets yes from GoaTTY, since it ran there
+before (`[resume] trust_folders`, on by default).
 
 To have the server ready at login, add `exec-once = goatty server` to your
 Hyprland config, or use the systemd user unit in `packaging/goatty.service`:
