@@ -366,12 +366,14 @@ The status line and the picker show what each agent is doing:
 | `working` | busy with a turn |
 | `idle`    | waiting for your next prompt |
 | `blocked` | waiting for you: an approval or a question |
-| `done`    | finished its turn or its task |
+| `done`    | finished its turn or its task; it becomes `idle` once you type in that session |
 | `unknown` | GoaTTY can't tell (it never guesses `done`) |
 
 GoaTTY reads the state from the agent's integration (a hook or extension
-inside the agent), from what's on the screen (an approval dialog means
-`blocked`, a spinner `working`), and from which program is running.
+inside the agent) and, only for an agent without one, from the bottom of its
+screen: `blocked` needs a real question there (a `❯ 1.` choice or `[y/n]`),
+and `working` the agent's "esc to interrupt" line. Words in the agent's
+answers never change the state.
 
 ### Notifications
 

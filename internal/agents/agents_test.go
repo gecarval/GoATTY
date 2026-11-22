@@ -66,3 +66,40 @@ func TestClaudeLastTurn(t *testing.T) {
 		t.Fatalf("prompt %q answer %q", p, a)
 	}
 }
+
+// TestAnswerTextIsNotBlocked is the screen from the bug report: Claude idle
+// at its prompt, with "No, exit" and "Do you trust" in its own answer.
+func TestAnswerTextIsNotBlocked(t *testing.T) {
+	screen := []string{
+		`- What failed: Claude Code in B2 opened on the "Do you trust /home/kazekura?" safety prompt.`,
+		`  The cursor was on "No, exit", the session exited with code 1.`,
+		`1. Open claude once in ~ yourself and choose "Yes, I trust this folder", or`,
+		`✻ Crunched for 19s · done Saturday 10:30 PM`,
+		`────────────────────────────────`,
+		`❯ `,
+		`────────────────────────────────`,
+		`  ⏵⏵ auto mode on (shift+tab to cycle)`,
+	}
+	if s := ScreenState("claude", screen); s != Idle {
+		t.Fatalf("state %s, want idle", s)
+	}
+	if q := StartupPrompt(screen); q != "" {
+		t.Fatalf("startup prompt %q", q)
+	}
+}
+
+func TestTrustPromptIsStartup(t *testing.T) {
+	screen := []string{"Do you trust the files in this folder?", "/home/kazekura", "", "❯ 1. Yes, I trust this folder", "  2. No, exit"}
+	if q := StartupPrompt(screen); q != "Do you trust the files in this folder?" {
+		t.Fatalf("startup %q", q)
+	}
+	if ScreenState("codex", []string{"Run rm -rf build? [y/N]"}) != Blocked {
+		t.Fatal("[y/N] not blocked")
+	}
+}
+
+func TestIdleNotice(t *testing.T) {
+	if !IdleNotice("Claude is waiting for your input") || IdleNotice("Claude needs your permission to use Bash") {
+		t.Fatal("idle notice")
+	}
+}
