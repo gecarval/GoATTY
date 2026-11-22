@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	uv "github.com/charmbracelet/ultraviolet"
+
 	"github.com/gecarval/GoaTTY/internal/agents"
 	"github.com/gecarval/GoaTTY/internal/hypr"
 	"github.com/gecarval/GoaTTY/internal/input"
@@ -727,7 +729,7 @@ func (s *Server) waitReady(sub *sess, agent string) string {
 			q = ""
 		}
 		if q != "" {
-			if keys := agents.TrustAnswer(lines); keys != "" && s.cfg.Specialists.Trust == "auto" && q != askedQ {
+			if keys := agents.TrustAnswer(lines); len(keys) > 0 && s.cfg.Specialists.Trust == "auto" && q != askedQ {
 				// [specialists] trust = "auto": the orchestrator's folder is
 				// trusted for its specialists.
 				askedQ, askedAt, answered = q, time.Now().UnixNano(), true
@@ -800,15 +802,20 @@ func (s *Server) showSpecialist(sub *sess) {
 	s.openSubWindow(sub.parent, sub)
 }
 
-// pressKeys types answer keys into a pane: "\r" is Enter, anything else is
-// typed as text.
-func pressKeys(p *pane.Pane, keys string) {
-	for _, r := range keys {
-		if r == '\r' {
+// pressKeys presses answer keys in a pane: "up", "down", "enter", or text.
+func pressKeys(p *pane.Pane, keys []string) {
+	for _, k := range keys {
+		switch k {
+		case "enter":
 			_ = p.Key(enterKey)
-			continue
+		case "up":
+			_ = p.Key(input.Key{Code: uv.KeyUp})
+		case "down":
+			_ = p.Key(input.Key{Code: uv.KeyDown})
+		default:
+			_ = p.Paste(k)
 		}
-		_ = p.Key(input.Key{Code: r, Text: string(r)})
+		time.Sleep(60 * time.Millisecond) // let the menu move before the next key
 	}
 }
 
@@ -827,7 +834,7 @@ func (s *Server) trustOnResume(se *sess) {
 			if p.Exited() {
 				return
 			}
-			if keys := agents.TrustAnswer(p.Bottom(1 << 12)); keys != "" {
+			if keys := agents.TrustAnswer(p.Bottom(1 << 12)); len(keys) > 0 {
 				pressKeys(p, keys)
 				s.log.Printf("session %s: trusted the folder again for the resumed agent", se.meta.Name)
 				return

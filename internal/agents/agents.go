@@ -69,33 +69,47 @@ func Detect(comm string, args []string, commands map[string]string) string {
 	return ""
 }
 
-// choiceRe and ynRe recognise a question waiting for an answer: a numbered
-// option under a cursor (❯ 1. Yes) or a [y/n] at the end of a line. Like
-// herdr, GoaTTY only calls an agent blocked when it sees such a UI at the
-// bottom of the screen; words such as "allow" in an answer don't count.
+// A question waiting for an answer looks like one of:
+//   - a numbered option under a cursor: "❯ 1. Yes";
+//   - an option under a cursor with a key hint nearby, as Claude Code's
+//     folder trust dialog: "❯ No, exit" ... "Enter to confirm · Esc to cancel";
+//   - "[y/n]" at the end of a line.
+//
+// Like herdr, GoaTTY only calls an agent blocked when such a UI shows at the
+// bottom of the screen; words such as "allow" in an answer don't count, and
+// Claude Code's input box ("❯ " and what you type) has no key hint.
 var (
-	choiceRe = regexp.MustCompile(`^\s*[❯›>▶]\s*1[.)]\s+\S`)
-	ynRe     = regexp.MustCompile(`(?i)[\[(]y/n[\])]\s*[:?]?\s*$`)
+	numberedRe = regexp.MustCompile(`^\s*[❯›▶>]\s*\d+[.)]\s+\S`)
+	cursorRe   = regexp.MustCompile(`^\s*[❯›▶>]\s+\S`)
+	menuHintRe = regexp.MustCompile(`(?i)enter to (confirm|select|continue)|esc to (cancel|go back)|↑\s*/?\s*↓ to|use arrow keys`)
+	ynRe       = regexp.MustCompile(`(?i)[\[(]y/n[\])]\s*[:?]?\s*$`)
 )
 
 // hasChoice reports whether the lines show a question waiting for an answer.
 func hasChoice(lines []string) bool {
+	cursor, hint := false, false
 	for _, l := range lines {
-		if choiceRe.MatchString(l) || ynRe.MatchString(strings.TrimRight(l, " ")) {
+		switch {
+		case numberedRe.MatchString(l), ynRe.MatchString(strings.TrimRight(l, " ")):
 			return true
+		case cursorRe.MatchString(l):
+			cursor = true
+		case menuHintRe.MatchString(l):
+			hint = true
 		}
 	}
-	return false
+	return cursor && hint
 }
 
 // startupRe matches the questions agents ask before they take any work:
 // trusting the folder, first-run setup, a login.
 var startupRe = regexp.MustCompile(`(?i)do you trust|trust (this|the) (folder|directory|workspace|files|project)|` +
-	`(security|safety) (check|warning)|choose (a|the) (theme|text style)|select login method|log ?in to continue`)
+	`one you trust|accessing workspace|(security|safety) (check|warning)|choose (a|the) (theme|text style)|` +
+	`select login method|log ?in to continue`)
 
 // StartupPrompt returns the line of a question an agent asks before it can
 // start (a folder trust prompt, a login), or "" when there is none. lines
-// are the bottom rows of the screen; the question must come with choices.
+// are rows of the screen; the question must come with choices.
 func StartupPrompt(lines []string) string {
 	if !hasChoice(lines) {
 		return ""
@@ -109,25 +123,47 @@ func StartupPrompt(lines []string) string {
 }
 
 // trustRe is the folder trust question in particular.
-var trustRe = regexp.MustCompile(`(?i)do you trust|trust (this|the) (folder|directory|workspace|files|project)`)
+var trustRe = regexp.MustCompile(`(?i)do you trust|trust (this|the) (folder|directory|workspace|files|project)|one you trust|accessing workspace`)
+
+// yesRe is the option that accepts: "Yes, I trust this folder", "Yes, proceed".
+var yesRe = regexp.MustCompile(`(?i)^\s*(\d+[.)]\s*)?(yes\b|i trust|trust this)`)
 
 // TrustAnswer returns the keys that accept an agent's folder trust question
-// on screen ("" when there is none): Enter when the cursor is already on the
-// yes option, else 1, the first option, which is yes in every agent seen.
-func TrustAnswer(lines []string) string {
-	q := StartupPrompt(lines)
-	if q == "" || !trustRe.MatchString(q) {
-		return ""
-	}
+// on screen, or nil when there is none: arrows from the cursor to the yes
+// option, then Enter. Claude Code puts the cursor on "No, exit", so a bare
+// Enter would refuse.
+func TrustAnswer(lines []string) []string {
+	trust := false
 	for _, l := range lines {
-		if choiceRe.MatchString(l) {
-			if strings.Contains(strings.ToLower(l), "yes") || strings.Contains(strings.ToLower(l), "trust") {
-				return "\r"
-			}
-			return "1"
+		if trustRe.MatchString(l) {
+			trust = true
 		}
 	}
-	return "1"
+	if !trust || !hasChoice(lines) {
+		return nil
+	}
+	cur, yes := -1, -1
+	for i, l := range lines {
+		text := l
+		if cursorRe.MatchString(l) {
+			cur = i
+			text = strings.TrimLeft(strings.TrimSpace(l), "❯›▶> ")
+		}
+		if yes < 0 && yesRe.MatchString(strings.TrimSpace(text)) {
+			yes = i
+		}
+	}
+	if cur < 0 || yes < 0 {
+		return nil
+	}
+	var keys []string
+	for i := cur; i < yes; i++ {
+		keys = append(keys, "down")
+	}
+	for i := yes; i < cur; i++ {
+		keys = append(keys, "up")
+	}
+	return append(keys, "enter")
 }
 
 // workingRe shows an agent busy with a turn, per agent.
