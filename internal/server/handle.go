@@ -80,6 +80,9 @@ func (s *Server) dispatch(c *client, m protocol.Msg) (any, error) {
 				return nil, fmt.Errorf("waking %s: %w", top.meta.Name, err)
 			}
 		}
+		if r.Swap && s.cfg.Window.SwapOnSwitch {
+			s.swapInto(c, se)
+		}
 		s.attach(c, se, r.Cols, r.Rows)
 		if r.Workspace > 0 {
 			se.meta.Workspace = r.Workspace
@@ -298,4 +301,20 @@ func (s *Server) action(c *client, a protocol.Action) error {
 		return s.setSkills(c.sess, c.sess.skills)
 	}
 	return s.paneAction(c.sess, a.Name)
+}
+
+// swapInto runs before c switches to target: one window that shows target
+// takes c's current session, so switching between two windows' sessions
+// swaps them instead of showing one session twice. Loop only.
+func (s *Server) swapInto(c *client, target *sess) {
+	old := c.sess
+	if old == nil || old == target || old.ended {
+		return
+	}
+	for other := range target.clients {
+		if other != c && other.kind == "window" {
+			s.attach(other, old, 0, 0)
+			return
+		}
+	}
 }

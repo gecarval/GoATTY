@@ -330,3 +330,26 @@ func TestStatusFollowsEveryChange(t *testing.T) {
 	}
 	waitFor(t, "the last state in the window", func() bool { return r.Info().State == "done" })
 }
+
+// TestSwitchSwapsWindows: window 1 shows C1, window 2 shows A1; window 1
+// switches to A1, so window 2 now shows C1.
+func TestSwitchSwapsWindows(t *testing.T) {
+	sock := startServer(t)
+	c1, c2 := dial(t, sock), dial(t, sock)
+	c1.Call(protocol.TypeCreateSession, protocol.CreateSession{Name: "A1"}, nil)
+	c1.Call(protocol.TypeCreateSession, protocol.CreateSession{Name: "C1"}, nil)
+	w1, err := client.Attach(c1, "C1", "", 80, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w2, err := client.Attach(c2, "A1", "", 80, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = w1
+	n1, err := client.Switch(c1, "A1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the swap", func() bool { return n1.Info().Name == "A1" && w2.Info().Name == "C1" })
+}
