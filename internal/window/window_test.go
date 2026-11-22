@@ -1,6 +1,10 @@
 package window
 
 import (
+	"strings"
+
+	"gioui.org/app"
+	"gioui.org/op"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -116,5 +120,21 @@ func TestReopenLimit(t *testing.T) {
 	}
 	if !r.allow(now.Add(2 * time.Minute)) {
 		t.Fatal("a reopen a minute later was refused")
+	}
+}
+
+// TestPresentSurvivesDeviceLost: Gio panics when Vulkan loses the device
+// (window.log showed "vulkan: vkQueueSubmit: error -4"); present turns that
+// into an error the window recovers from.
+func TestPresentSurvivesDeviceLost(t *testing.T) {
+	e := app.FrameEvent{Frame: func(*op.Ops) { panic("vulkan: vkQueueSubmit: error -4") }}
+	var ops op.Ops
+	err := present(e, &ops)
+	if err == nil || !strings.Contains(err.Error(), "error -4") {
+		t.Fatalf("err = %v", err)
+	}
+	ok := app.FrameEvent{Frame: func(*op.Ops) {}}
+	if err := present(ok, &ops); err != nil {
+		t.Fatal(err)
 	}
 }
