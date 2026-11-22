@@ -1258,7 +1258,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
   close their sub-sessions and windows; the session becomes a free session
   with a shell. *Done when:* quitting the orchestrator's `claude` closes both
   specialist windows and leaves a shell.
-- [ ] **7.15** 🚦 **Gate:** while you watch something on workspace 2, the
+- [x] **7.15** 🚦 **Gate:** while you watch something on workspace 2, the
   orchestrator on workspace 1 spawns two specialists with different subtags
   (one with skills chosen by the orchestrator, one by you in the picker); their
   windows open on workspace 1 without stealing focus; each sees only its own
@@ -1289,7 +1289,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - [x] **8.7** Optional systemd user unit (`goatty.service`) or Hyprland
   `exec-once = goatty server`.
 - [x] **8.8** Restore each window to its saved Hyprland workspace.
-- [ ] **8.9** 🚦 **Gate:** reboot; `goatty --auto` brings back the last
+- [x] **8.9** 🚦 **Gate:** reboot; `goatty --auto` brings back the last
   session tree: shells with their scrollback and history, Claude Code
   conversations resumed, `nvim` reopened, and `htop` **not** restarted.
 
@@ -1306,7 +1306,7 @@ version (`1.4` belongs to v0.1, `R.2` to v1.0).
 - [ ] **R.4** Releases with GoReleaser; AUR package `goatty-bin`.
 - [x] **R.5** Docs: README with Hyprland setup, a GIF, and a man page;
   DOCUMENTATION.md matches what shipped.
-- [ ] **R.6** Fonts: ligatures and colour emoji (shaping with
+- [x] **R.6** Fonts: ligatures and colour emoji (shaping with
   `go-text/typesetting`, fallback to an emoji font). *Done when:* `->` and
   `!=` join in a ligature font and 🐐 draws in colour.
 - [x] **R.7** Images: draw kitty graphics protocol images (and sixel) from the
