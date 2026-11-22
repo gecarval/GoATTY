@@ -227,7 +227,7 @@ func TestAgentInHelperIsKilled(t *testing.T) {
 	if err := r.Action("open_helper_pane"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "helper", func() bool { return strings.Contains(screenText(r.Screen()), "ctrl+shift+w closes") })
+	waitFor(t, "helper", func() bool { return hasRule(screenText(r.Screen())) })
 	time.Sleep(300 * time.Millisecond)
 	typeLine(r, "claude")
 	waitFor(t, "the refusal", func() bool {

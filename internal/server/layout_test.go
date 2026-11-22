@@ -76,7 +76,7 @@ func TestTwoHelpersStack(t *testing.T) {
 		l.addHelper(&helper{pane: shellPane(t, "TWO"), command: "two"})
 		time.Sleep(300 * time.Millisecond)
 		joined := strings.Join(screenRows(l), "\n")
-		for _, want := range []string{"MAIN", "ONE", "TWO", "one", "two", "ctrl+shift+w closes"} {
+		for _, want := range []string{"MAIN", "ONE", "TWO", "one", "two"} {
 			if !strings.Contains(joined, want) {
 				t.Fatalf("%s: %q missing:\n%s", split, want, joined)
 			}
