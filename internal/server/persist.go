@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/gecarval/GoaTTY/internal/emu"
-	"github.com/gecarval/GoaTTY/internal/input"
 	"github.com/gecarval/GoaTTY/internal/pane"
 	"github.com/gecarval/GoaTTY/internal/session"
 	"github.com/gecarval/GoaTTY/internal/transcript"
@@ -106,17 +105,35 @@ func (s *Server) snapshot(se *sess, path string) error {
 	if p == nil {
 		return nil
 	}
-	_, rows := p.Size()
-	total := p.HistoryLen() + rows
-	text := p.Text(input.Pos{Line: 0}, input.Pos{Line: total - 1, Col: 1 << 20})
-	text = strings.TrimRight(text, "\n ")
-	if len(text) > snapCap {
-		text = text[len(text)-snapCap:]
-		if i := strings.IndexByte(text, '\n'); i >= 0 {
-			text = text[i+1:]
-		}
+	// Each line keeps its colours; a line with a secret in it is saved
+	// redacted and plain instead, since redaction works on plain text.
+	plain, styled, wrapped := p.Lines()
+	for len(plain) > 0 && plain[len(plain)-1] == "" {
+		plain, styled, wrapped = plain[:len(plain)-1], styled[:len(styled)-1], wrapped[:len(wrapped)-1]
 	}
-	text = s.redactText(text)
+	var out []string
+	for i := 0; i < len(plain); {
+		// A logical line: rows joined by soft wraps, so a secret split over
+		// two rows is still found.
+		j := i
+		for j < len(plain)-1 && wrapped[j] {
+			j++
+		}
+		joined := strings.Join(plain[i:j+1], "")
+		if red := s.redactText(joined); red != joined {
+			out = append(out, red)
+		} else {
+			out = append(out, styled[i:j+1]...)
+		}
+		i = j + 1
+	}
+	// Keep the newest lines within the cap.
+	size, from := 0, len(out)
+	for from > 0 && size+len(out[from-1])+1 <= snapCap {
+		from--
+		size += len(out[from]) + 1
+	}
+	text := strings.Join(out[from:], "\n")
 	var buf bytes.Buffer
 	zw := gzip.NewWriter(&buf)
 	_, _ = zw.Write([]byte(text))
