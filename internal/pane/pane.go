@@ -353,3 +353,15 @@ func (p *Pane) Bottom(n int) []string {
 	}
 	return out
 }
+
+// Lines returns every line as plain and as styled text (see emu.VT.Lines).
+func (p *Pane) Lines() (plain, styled []string, wrapped []bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if v, ok := p.term.(interface {
+		Lines() ([]string, []string, []bool)
+	}); ok {
+		return v.Lines()
+	}
+	return nil, nil, nil
+}

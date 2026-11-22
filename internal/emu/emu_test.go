@@ -163,3 +163,23 @@ func rowText(s *grid.Screen, y int) string {
 	}
 	return b.String()
 }
+
+func TestLinesKeepColours(t *testing.T) {
+	v := New(20, 3, 100)
+	defer v.Close()
+	v.Write([]byte("\x1b[1;31mred\x1b[0m plain\r\n"))
+	plain, styled, _ := v.Lines()
+	if plain[0] != "red plain" {
+		t.Fatalf("plain %q", plain[0])
+	}
+	w := New(20, 3, 100)
+	defer w.Close()
+	w.Write([]byte(styled[0]))
+	c := w.Screen(0).At(0, 0)
+	if c.Text != "r" || c.Attr&grid.Bold == 0 {
+		t.Fatalf("replayed cell %+v from %q", c, styled[0])
+	}
+	if i, ok := c.FG.Index(); !ok || i != 1 {
+		t.Fatalf("colour lost: %+v", c)
+	}
+}

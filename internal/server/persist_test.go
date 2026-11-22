@@ -64,6 +64,7 @@ func TestColdResume(t *testing.T) {
 	shell := open("shell")
 	typeLine(shell, "cd "+work+"; echo before-reboot")
 	typeLine(shell, "echo only-in-shell-history")
+	typeLine(shell, `printf '\033[31mred-text\033[0m\n'`)
 	top := open("top")
 	typeLine(top, "sleep 300")
 	ed := open("ed")
@@ -120,6 +121,21 @@ func TestColdResume(t *testing.T) {
 	waitFor(t, "old scrollback and the divider", func() bool {
 		s := screenText(sh.Screen())
 		return strings.Contains(s, "before-reboot") && strings.Contains(s, "── resumed ")
+	})
+	// The old scrollback keeps its colours.
+	waitFor(t, "red text in red", func() bool {
+		s := sh.Screen()
+		for y := range s.Rows {
+			row := s.Row(y)
+			for x := 0; x+7 < len(row); x++ {
+				if row[x].Text == "r" && row[x+1].Text == "e" && row[x+2].Text == "d" && row[x+3].Text == "-" {
+					if i, ok := row[x].FG.Index(); ok && i == 1 {
+						return true // the output, not the command line that printed it
+					}
+				}
+			}
+		}
+		return false
 	})
 	typeLine(sh, "pwd")
 	waitFor(t, "same folder", func() bool { return strings.Contains(screenText(sh.Screen()), "\n"+work) })
