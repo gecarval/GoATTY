@@ -76,7 +76,7 @@ func TestOpenInputPaneNeverStoresWhatWasTyped(t *testing.T) {
 		t.Fatal("open_input_pane did not return")
 	}
 	// The pane closed: the session's own terminal fills the window again.
-	waitFor(t, "helper gone", func() bool { return !strings.Contains(screenText(r.Screen()), "ctrl+shift+w closes") })
+	waitFor(t, "helper gone", func() bool { return !hasRule(screenText(r.Screen())) })
 	if len(*notes) != 1 || !strings.Contains((*notes)[0], "test the helper") {
 		t.Fatalf("notifications %q", *notes)
 	}
@@ -117,7 +117,7 @@ func TestHelperShortcuts(t *testing.T) {
 	if err := r.Action("open_helper_pane"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "manual helper", func() bool { return strings.Contains(screenText(r.Screen()), "ctrl+shift+w closes") })
+	waitFor(t, "manual helper", func() bool { return hasRule(screenText(r.Screen())) })
 	typeLine(r, "echo in-helper")
 	waitFor(t, "typed in helper", func() bool { return strings.Contains(screenText(r.Screen()), "in-helper") })
 	if err := r.Action("previous_pane"); err != nil { // back to the main pane
@@ -130,7 +130,7 @@ func TestHelperShortcuts(t *testing.T) {
 	if err := r.Action("close_helper_pane"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "helper closed", func() bool { return !strings.Contains(screenText(r.Screen()), "ctrl+shift+w closes") })
+	waitFor(t, "helper closed", func() bool { return !hasRule(screenText(r.Screen())) })
 }
 
 // TestHelperLimit: with max_helpers = 1 (the default) an agent's request is
@@ -154,4 +154,34 @@ func TestHelperLimit(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "max_helpers") {
 		t.Fatalf("agent's second helper: %v", err)
 	}
+}
+
+// hasRule reports whether a screen shows a helper's rule: a row that starts
+// with ── and holds nothing but rule and, for an agent's helper, its title.
+func hasRule(screen string) bool {
+	lines := strings.Split(screen, "\n")
+	for _, l := range lines {
+		if strings.HasPrefix(l, "────") && strings.HasSuffix(strings.TrimRight(l, " "), "──") {
+			return true
+		}
+	}
+	// Beside the terminal: a rule column, the same column on every row.
+	col := -1
+	for _, l := range lines {
+		rs := []rune(l)
+		i := -1
+		for j, r := range rs {
+			if r == '│' {
+				i = j
+			}
+		}
+		switch {
+		case l == "":
+		case i < 0 || col >= 0 && i != col:
+			return false
+		default:
+			col = i
+		}
+	}
+	return col > 0
 }

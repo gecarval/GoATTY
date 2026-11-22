@@ -23,6 +23,7 @@ archives:
       - README.md
       - docs/DOCUMENTATION.md
       - docs/goatty.1
+      - docs/config.example.toml
       - packaging/goatty.service
 
 checksum:
