@@ -50,6 +50,8 @@ type Window struct {
 	ScrollbackLines int    `toml:"scrollback_lines"`
 	CursorShape     string `toml:"cursor_shape"`
 	CursorBlink     bool   `toml:"cursor_blink"`
+	HelperSplit     string `toml:"helper_split"`
+	MaxHelpers      int    `toml:"max_helpers"`
 }
 
 // Colors is [colors].
@@ -160,7 +162,7 @@ func Default() *Config {
 	return &Config{
 		SkillsChooser: "orchestrator",
 		Font:          Font{Family: "FiraCode Nerd Font Mono", Size: 11, Ligatures: true, Emoji: "Noto Color Emoji"},
-		Window:        Window{Padding: 4, ScrollbackLines: 10000, CursorShape: "block", CursorBlink: true},
+		Window:        Window{Padding: 4, ScrollbackLines: 10000, CursorShape: "block", CursorBlink: true, HelperSplit: "auto", MaxHelpers: 1},
 		Colors: Colors{
 			Foreground: "#c5c8c6", Background: "#1d1f21", Cursor: "#c5c8c6", Selection: "#373b41",
 			Palette: []string{
@@ -260,6 +262,7 @@ func (c *Config) Validate() error {
 	oneOf("window.cursor_shape", c.Window.CursorShape, "block", "beam", "underline")
 	oneOf("clipboard.target", c.Clipboard.Target, "clipboard", "primary", "both")
 	oneOf("resume.mode", c.Resume.Mode, "manual", "auto")
+	oneOf("window.helper_split", c.Window.HelperSplit, "auto", "down", "right")
 	oneOf("specialists.show", c.Specialists.Show, "window", "tabs", "hidden")
 	oneOf("specialists.trust", c.Specialists.Trust, "auto", "ask")
 	for _, s := range c.Notify.On {
@@ -271,7 +274,7 @@ func (c *Config) Validate() error {
 	if c.Font.Size <= 0 {
 		errs = append(errs, fmt.Errorf("font.size = %v: must be above 0", c.Font.Size))
 	}
-	if c.Window.ScrollbackLines < 0 || c.Window.Padding < 0 {
+	if c.Window.ScrollbackLines < 0 || c.Window.Padding < 0 || c.Window.MaxHelpers < 0 {
 		errs = append(errs, errors.New("window.padding and window.scrollback_lines can't be negative"))
 	}
 	if c.Orchestration.MaxOrchestrators < 0 || c.Orchestration.MaxSpecialists < 0 {
