@@ -56,6 +56,10 @@ type Options struct {
 	OnEnded func(t Terminal) Terminal
 	// OnClose is called once the window closed.
 	OnClose func()
+	// Tabs, when set, returns the tab bar's tabs; fewer than two hide it.
+	Tabs func() []Tab
+	// OnTab shows tab i (a click on it).
+	OnTab func(i int)
 	// FontSize, when set, holds the font size shared by every window of a
 	// session (task 2.6); nil keeps it per window.
 	FontSize *FontSize
@@ -135,6 +139,8 @@ type win struct {
 
 	redraw       *throttle
 	sentCellW    int
+	top          int // the grid's top in pixels: below the tab bar
+	tabRects     []image.Rectangle
 	sentCellH    int
 	stop         chan struct{}
 	pending      atomic.Pointer[Terminal]
@@ -243,6 +249,9 @@ func (w *Window) Ask(title, question string, answer func(yes bool)) {
 	w.ww.askMsg.Store(&pendingAsk{title: title, question: question, answer: answer, sel: 1})
 	w.ww.w.Invalidate()
 }
+
+// Refresh redraws the window (after the tabs changed). Any goroutine.
+func (w *Window) Refresh() { w.ww.w.Invalidate() }
 
 // Status shows a message in the status line. Any goroutine.
 func (w *Window) Status(msg string) {
@@ -369,8 +378,18 @@ func (ww *win) frame(ops *op.Ops, gtx contextLike, size image.Point) {
 	}
 	ww.pad = int(float32(ww.cfg.Window.Padding) * m.PxPerDp)
 	cw, ch := ww.painter.m.cellW, ww.painter.m.cellH
+	var tabs []Tab
+	if ww.opt.Tabs != nil {
+		tabs = ww.opt.Tabs()
+	}
+	ww.top = ww.pad
+	if len(tabs) > 1 {
+		ww.top = ww.pad + tabBarHeight(ch)
+	} else {
+		tabs = nil
+	}
 	cols := max((size.X-2*ww.pad)/cw, 1)
-	rows := max((size.Y-2*ww.pad-ch)/ch, 1) // one row for the status line
+	rows := max((size.Y-ww.top-ww.pad-ch)/ch, 1) // one row for the status line
 	if cols != ww.cols || rows != ww.rows || cw != ww.sentCellW || ch != ww.sentCellH {
 		ww.cols, ww.rows = cols, rows
 		if cs, ok := ww.term.(CellSizer); ok {
@@ -402,9 +421,14 @@ func (ww *win) frame(ops *op.Ops, gtx contextLike, size image.Point) {
 		ww.focusAsked = true
 	}
 
-	ww.painter.draw(ops, ww.scr, image.Pt(ww.pad, ww.pad), ww.sel.rangeOn(ww.scr), blinkOn || !ww.focused, ww.focused)
+	if tabs != nil {
+		ww.drawTabs(ops, size, tabs)
+	} else {
+		ww.tabRects = ww.tabRects[:0]
+	}
+	ww.painter.draw(ops, ww.scr, image.Pt(ww.pad, ww.top), ww.sel.rangeOn(ww.scr), blinkOn || !ww.focused, ww.focused)
 	if ps, ok := ww.term.(PictureSource); ok {
-		ww.painter.drawPictures(ops, ww.scr, image.Pt(ww.pad, ww.pad), ps)
+		ww.painter.drawPictures(ops, ww.scr, image.Pt(ww.pad, ww.top), ps)
 	}
 	ww.drawStatus(ops, size)
 	if ww.asking != nil {
@@ -517,6 +541,12 @@ func (ww *win) handleEvents(gtx contextLike) {
 			if ww.asking != nil {
 				if e.Kind == pointer.Press {
 					ww.dialogClick(e.Position)
+				}
+				continue
+			}
+			if e.Kind == pointer.Press && int(e.Position.Y) < ww.top && len(ww.tabRects) > 0 {
+				if i := ww.tabAt(e.Position); i >= 0 && ww.opt.OnTab != nil {
+					go ww.opt.OnTab(i)
 				}
 				continue
 			}
@@ -642,8 +672,8 @@ func (ww *win) paste(text string) {
 // cellAt converts a pointer position to a cell, clamped to the screen.
 func (ww *win) cellAt(p f32.Point) (x, y int) {
 	x = (int(p.X) - ww.pad) / ww.painter.m.cellW
-	y = (int(p.Y) - ww.pad) / ww.painter.m.cellH
-	if int(p.Y) < ww.pad {
+	y = (int(p.Y) - ww.top) / ww.painter.m.cellH
+	if int(p.Y) < ww.top {
 		y = -1
 	}
 	return min(max(x, 0), ww.scr.Cols-1), min(y, ww.scr.Rows)
