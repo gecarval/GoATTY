@@ -64,7 +64,7 @@ func TestScreenshot(t *testing.T) {
 	top := 8
 	if os.Getenv("GOATTY_SHOT_TABS") != "" {
 		ww := &win{painter: pt, pad: 8}
-		ww.drawTabs(&ops, image.Pt(w, h), []Tab{{Title: "★ B1"}, {Title: "◆ B2 · ui-builder", Active: true}, {Title: "◆ B3 · go-tester", Alert: true}})
+		ww.drawTabs(&ops, image.Pt(w, h), []Tab{{Title: "★ B1", State: "working"}, {Title: "◆ B2 · ui-builder", Active: true, State: "done"}, {Title: "◆ B3 · go-tester", State: "blocked"}})
 		top = 8 + tabBarHeight(pt.m.cellH)
 	}
 	pt.draw(&ops, s, image.Pt(8, top), sel, true, true)

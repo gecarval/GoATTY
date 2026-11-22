@@ -62,7 +62,7 @@ func TestOpenInputPaneNeverStoresWhatWasTyped(t *testing.T) {
 
 	// The window shows the helper under the session, with its title.
 	waitFor(t, "the helper pane", func() bool { return strings.Contains(screenText(r.Screen()), "password:") })
-	if !strings.Contains(screenText(r.Screen()), "helper · printf") {
+	if !strings.Contains(screenText(r.Screen()), "printf 'password: '") {
 		t.Fatalf("no helper title:\n%s", screenText(r.Screen()))
 	}
 	typeLine(r, "hunter2") // the helper has focus

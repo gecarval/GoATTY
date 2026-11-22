@@ -3,6 +3,8 @@ package window
 import (
 	"image"
 	"strings"
+	"sync/atomic"
+	"time"
 	"unicode/utf8"
 
 	"gioui.org/f32"
@@ -20,6 +22,7 @@ import (
 
 // MenuItem is one row of a menu.
 type MenuItem struct {
+	Key      string // what the item stands for (a session id), for the callbacks
 	Mark     string // a short mark before the label: "★", "◆", "●"
 	Label    string
 	Detail   string // right-aligned, dim
@@ -40,12 +43,15 @@ type Menu struct {
 	// OnPick runs with the item picked (Enter or a click); OnDone with the
 	// checked items of a Multi menu; OnCancel on Esc. They run on their own
 	// goroutine after the menu closed.
-	OnPick   func(i int)
-	OnDone   func(checked []int)
+	OnPick   func(it MenuItem)
+	OnDone   func(checked []MenuItem)
 	OnCancel func()
 	// OnKill, when set, runs on Ctrl+X with the chosen item and returns the
 	// new rows (nil keeps them); the menu stays open.
-	OnKill func(i int) []MenuItem
+	OnKill func(it MenuItem) []MenuItem
+	// Live, when set, gives fresh rows; the window asks every second while
+	// the menu is open, so states shown stay current.
+	Live func() []MenuItem
 }
 
 // Prompt asks for a line of text.
@@ -62,6 +68,8 @@ type Prompt struct {
 // menuState is an open menu.
 type menuState struct {
 	m      *Menu
+	fresh  atomic.Pointer[[]MenuItem] // rows from Live, applied on the next frame
+	stop   chan struct{}
 	sel    int // index into Items
 	filter string
 	top    int // first visible row, for scrolling
@@ -220,7 +228,11 @@ func menuScreen(ms *menuState, maxCols, maxRows int) (*grid.Screen, int) {
 		if it.Mark != "" {
 			x = put(scr, x, y0+row, it.Mark+" ", style)
 		}
-		put(scr, x, y0+row, it.Label, style)
+		label := []rune(it.Label)
+		if room := w - 3 - x - utf8.RuneCountInString(it.Detail) - 1; len(label) > room && room > 1 {
+			label = append(label[:room-1], '…') // the detail (a key, a state) always shows
+		}
+		put(scr, x, y0+row, string(label), style)
 		if it.Detail != "" {
 			put(scr, w-2-utf8.RuneCountInString(it.Detail), y0+row, it.Detail, dstyle)
 		}
@@ -337,7 +349,7 @@ func (ww *win) menuKey(e key.Event) {
 			ms.fix()
 			break
 		}
-		ww.menu = nil
+		ww.closeMenu()
 		if m.OnCancel != nil {
 			go m.OnCancel()
 		}
@@ -354,7 +366,7 @@ func (ww *win) menuKey(e key.Event) {
 			ms.move(+1)
 		}
 	case ctrl && e.Name == "X" && m.OnKill != nil && ms.sel >= 0:
-		if items := m.OnKill(ms.sel); items != nil {
+		if items := m.OnKill(m.Items[ms.sel]); items != nil {
 			m.Items = items
 			ms.fix()
 		}
@@ -386,13 +398,13 @@ func (ww *win) menuPick(i int) {
 	ms := ww.menu
 	m := ms.m
 	if m.Multi {
-		var checked []int
-		for j, it := range m.Items {
+		var checked []MenuItem
+		for _, it := range m.Items {
 			if it.Checked {
-				checked = append(checked, j)
+				checked = append(checked, it)
 			}
 		}
-		ww.menu = nil
+		ww.closeMenu()
 		if m.OnDone != nil {
 			go m.OnDone(checked)
 		}
@@ -401,9 +413,10 @@ func (ww *win) menuPick(i int) {
 	if i < 0 || i >= len(m.Items) || m.Items[i].Disabled {
 		return
 	}
-	ww.menu = nil
+	ww.closeMenu()
 	if m.OnPick != nil {
-		go m.OnPick(i)
+		it := m.Items[i]
+		go m.OnPick(it)
 	}
 }
 
@@ -476,4 +489,57 @@ func (ww *win) promptText(text string) {
 	ww.prompt.value = append(ww.prompt.value, []rune(text)...)
 	ww.prompt.err = ""
 	ww.redraw.Kick()
+}
+
+// openMenu shows a menu and, when it has a Live source, refreshes its rows
+// every second while it is open.
+func (ww *win) openMenu(m *Menu) {
+	ww.closeMenu()
+	ms := &menuState{m: m, sel: m.Sel, stop: make(chan struct{})}
+	ms.fix()
+	ww.menu = ms
+	if m.Live == nil {
+		return
+	}
+	go func() {
+		t := time.NewTicker(time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-ms.stop:
+				return
+			case <-t.C:
+				items := m.Live()
+				ms.fresh.Store(&items)
+				ww.w.Invalidate()
+			}
+		}
+	}()
+}
+
+// closeMenu closes the open menu.
+func (ww *win) closeMenu() {
+	if ww.menu != nil && ww.menu.stop != nil {
+		close(ww.menu.stop)
+	}
+	ww.menu = nil
+}
+
+// applyFresh takes rows from Live, keeping the chosen row by its key.
+func (ms *menuState) applyFresh() {
+	p := ms.fresh.Swap(nil)
+	if p == nil || len(*p) == 0 {
+		return
+	}
+	key := ""
+	if ms.sel >= 0 && ms.sel < len(ms.m.Items) {
+		key = ms.m.Items[ms.sel].Key
+	}
+	ms.m.Items = *p
+	for i, it := range ms.m.Items {
+		if it.Key == key {
+			ms.sel = i
+		}
+	}
+	ms.fix()
 }

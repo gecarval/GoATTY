@@ -288,11 +288,9 @@ func (c *controller) show(t window.Terminal, old *client.Remote) {
 
 // pickerItems are the session switcher's rows: sessions (★ orchestrators, ◆
 // their specialists, not selectable on their own, ● open elsewhere) and
-// "+ new session". ids holds each row's session id ("" for new, "-" for
-// rows that can't be picked).
-func pickerItems(l []protocol.SessionInfo) ([]window.MenuItem, []string) {
+// "+ new session". Each row's Key is its session id, "new" for the last.
+func pickerItems(l []protocol.SessionInfo) []window.MenuItem {
 	var items []window.MenuItem
-	var ids []string
 	now := time.Now()
 	for _, s := range l {
 		mark := " "
@@ -309,35 +307,32 @@ func pickerItems(l []protocol.SessionInfo) ([]window.MenuItem, []string) {
 			prog = s.Command
 		}
 		detail := strings.TrimSpace(prog + " " + s.State + "  " + session.Ago(s.LastTouched, now))
-		items = append(items, window.MenuItem{Mark: mark, Label: s.Name, Detail: detail, Alert: s.State == "blocked"})
-		ids = append(ids, s.ID)
+		items = append(items, window.MenuItem{Key: s.ID, Mark: mark, Label: s.Name, Detail: detail, Alert: s.State == "blocked"})
 		for _, sub := range s.Subs {
 			label := "  " + sub.Name
 			if sub.Specialist != "" {
 				label += " · " + sub.Specialist
 			}
-			items = append(items, window.MenuItem{Mark: "◆", Label: label, Detail: strings.TrimSpace(sub.Agent + " " + sub.State), Disabled: true})
-			ids = append(ids, "-")
+			items = append(items, window.MenuItem{Key: sub.ID, Mark: "◆", Label: label,
+				Detail: strings.TrimSpace(sub.Agent + " " + sub.State), Disabled: true})
 		}
 	}
-	items = append(items, window.MenuItem{Mark: "+", Label: "new session"})
-	ids = append(ids, "")
-	return items, ids
+	return append(items, window.MenuItem{Key: "new", Mark: "+", Label: "new session"})
 }
 
 // picker opens the session switcher over back (nil at start: over an empty
-// window, and Esc closes the window).
+// window, and Esc closes the window). Its rows stay live while it is open.
 func (c *controller) picker(back window.Terminal) (window.Terminal, error) {
 	l, err := c.list()
 	if err != nil {
 		return nil, err
 	}
-	items, ids := pickerItems(l)
+	items := pickerItems(l)
 	old, _ := back.(*client.Remote)
 	sel := 0
 	if old != nil {
-		for i, id := range ids {
-			if id == old.Info().ID {
+		for i, it := range items {
+			if it.Key == old.Info().ID {
 				sel = i
 			}
 		}
@@ -348,19 +343,26 @@ func (c *controller) picker(back window.Terminal) (window.Terminal, error) {
 		Items:  items,
 		Filter: true,
 		Sel:    sel,
-		OnPick: func(i int) {
-			switch id := ids[i]; {
-			case id == "":
+		Live: func() []window.MenuItem {
+			l, err := c.list()
+			if err != nil {
+				return nil
+			}
+			return pickerItems(l)
+		},
+		OnPick: func(it window.MenuItem) {
+			switch {
+			case it.Key == "new":
 				_, _ = c.namePrompt(back)
-			case old != nil && old.Info().ID == id:
+			case old != nil && old.Info().ID == it.Key:
 				// already shown
 			default:
 				var t window.Terminal
 				var err error
 				if old != nil {
-					t, err = c.switchTo(id) // may swap with the window showing it
+					t, err = c.switchTo(it.Key) // may swap with the window showing it
 				} else {
-					t, err = c.attachTo(id, "")
+					t, err = c.attachTo(it.Key, "")
 				}
 				if err != nil {
 					c.win.Status(err.Error())
@@ -374,28 +376,25 @@ func (c *controller) picker(back window.Terminal) (window.Terminal, error) {
 				c.win.Close()
 			}
 		},
-		OnKill: func(i int) []window.MenuItem {
-			if ids[i] == "" || ids[i] == "-" {
+		OnKill: func(it window.MenuItem) []window.MenuItem {
+			if it.Key == "new" || it.Disabled {
 				return nil
 			}
-			if err := c.conn.Call(protocol.TypeKillSession, protocol.KillSession{Session: ids[i]}, nil); err != nil {
+			if err := c.conn.Call(protocol.TypeKillSession, protocol.KillSession{Session: it.Key}, nil); err != nil {
 				c.win.Status(err.Error())
 				return nil
 			}
-			killed := ids[i]
 			l, err := c.list()
 			if err != nil {
 				return nil
 			}
 			kept := l[:0]
 			for _, s := range l {
-				if s.ID != killed { // it may take a moment to go
+				if s.ID != it.Key { // it may take a moment to go
 					kept = append(kept, s)
 				}
 			}
-			var newItems []window.MenuItem
-			newItems, ids = pickerItems(kept)
-			return newItems
+			return pickerItems(kept)
 		},
 	}
 	c.later(func() { c.win.ShowMenu(m) })
@@ -471,7 +470,6 @@ func (c *controller) help() {
 		}
 		items = append(items, window.MenuItem{Label: ui.HelpText(name), Detail: k})
 	}
-	items = append(items, window.MenuItem{Label: "ctrl+c and ctrl+v always go to the program", Disabled: true})
 	c.win.ShowMenu(&window.Menu{Title: "GoaTTY keys", Hint: "esc close", Items: items})
 }
 
@@ -485,10 +483,10 @@ func (c *controller) skillChoice(r *client.Remote, ev protocol.SessionEvent) {
 	c.win.ShowMenu(&window.Menu{
 		Title: ev.Message, Hint: "space check · enter start · esc keep the suggestion",
 		Items: items, Multi: true,
-		OnDone: func(checked []int) {
+		OnDone: func(checked []window.MenuItem) {
 			var chosen []string
-			for _, i := range checked {
-				chosen = append(chosen, ev.Options[i])
+			for _, it := range checked {
+				chosen = append(chosen, it.Label)
 			}
 			if err := r.Action("set_skills", chosen...); err != nil {
 				c.win.Status(err.Error())
@@ -656,7 +654,7 @@ func (c *controller) status() string {
 type tabEntry struct {
 	group, sub string // attach(group, sub); sub "" for the orchestrator
 	title      string
-	alert      bool
+	state      string
 }
 
 // tabState is the tab bar's content, refreshed by watchTabs.
@@ -682,13 +680,13 @@ func (c *controller) watchTabs() {
 			}
 			if l, err := c.list(); err == nil {
 				if g := find(l, group); g != nil && len(g.Subs) > 0 {
-					entries = append(entries, tabEntry{group: g.ID, title: "★ " + g.Name, alert: g.State == "blocked"})
+					entries = append(entries, tabEntry{group: g.ID, title: "★ " + g.Name, state: g.State})
 					for _, s := range g.Subs {
 						title := "◆ " + s.Name
 						if s.Specialist != "" {
 							title += " · " + s.Specialist
 						}
-						entries = append(entries, tabEntry{group: g.ID, sub: s.ID, title: title, alert: s.State == "blocked"})
+						entries = append(entries, tabEntry{group: g.ID, sub: s.ID, title: title, state: s.State})
 					}
 				}
 			}
@@ -721,7 +719,7 @@ func (c *controller) tabs() []window.Tab {
 		if e.sub != "" {
 			id = e.sub
 		}
-		out[i] = window.Tab{Title: e.title, Active: id == cur, Alert: e.alert}
+		out[i] = window.Tab{Title: e.title, Active: id == cur, State: e.state}
 	}
 	return out
 }
