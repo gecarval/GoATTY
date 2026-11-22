@@ -4,12 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
 	"gioui.org/app"
 
 	"github.com/gecarval/GoaTTY/internal/client"
@@ -118,30 +118,16 @@ func find(ss []protocol.SessionInfo, key string) *protocol.SessionInfo {
 	return nil
 }
 
-// controller decides what the window shows: GoaTTY's screens (picker, name
-// prompt, help) and sessions from the server.
+// controller decides what the window shows: sessions from the server, with
+// GoaTTY's menus (switcher, help, name prompt, skill checklist) over them.
 type controller struct {
 	cfg  *config.Config
 	conn *protocol.Client
 	win  *window.Window
 
 	mu     sync.Mutex
-	remote *client.Remote // the session shown, or the one a screen covers
-	screen *screen        // the GoaTTY screen shown, if any
+	remote *client.Remote // the session shown
 }
-
-// screen is one of GoaTTY's own screens shown in the window.
-type screen struct {
-	prog  *pane.Program
-	local *window.Local
-	model any
-	// back is the terminal to return to when the screen is cancelled.
-	back window.Terminal
-	kind string // "picker", "name", "help"
-}
-
-// teaModel is a Bubble Tea model.
-type teaModel = tea.Model
 
 // start returns the first terminal for mode m.
 func (c *controller) start(m mode) (window.Terminal, error) {
@@ -238,7 +224,7 @@ func (c *controller) onSessionEvent(r *client.Remote, ev protocol.SessionEvent) 
 			}
 		})
 	case "choose_skills":
-		c.win.SetTerminal(c.show("skills", ui.NewSkillPicker(ev.Message, ev.Options, ev.Selected), r))
+		c.skillChoice(r, ev)
 	}
 }
 
@@ -281,46 +267,146 @@ func (c *controller) createAndAttach(name string) (window.Terminal, error) {
 	return c.attachTo(info.ID, "")
 }
 
-// show runs a Bubble Tea model as the window's terminal.
-func (c *controller) show(kind string, model teaModel, back window.Terminal) window.Terminal {
-	var local atomic.Pointer[window.Local]
-	prog := pane.NewProgram(model, 80, 24, func() {
-		if l := local.Load(); l != nil {
-			l.Changed()
+// later runs fn once the window exists (menus asked for while starting).
+func (c *controller) later(fn func()) {
+	go func() {
+		for c.win == nil {
+			time.Sleep(20 * time.Millisecond)
 		}
-	})
-	l := window.NewLocal(prog)
-	local.Store(l)
-	c.mu.Lock()
-	c.screen = &screen{prog: prog, local: l, model: model, back: back, kind: kind}
-	c.mu.Unlock()
-	return l
+		fn()
+	}()
 }
 
-// picker shows the session picker; back is where Esc returns (nil: close).
+// show puts a terminal in the window: the old session keeps running, and
+// this connection now shows the new one.
+func (c *controller) show(t window.Terminal, old *client.Remote) {
+	if old != nil && window.Terminal(old) != t {
+		old.Release()
+	}
+	c.win.SetTerminal(t)
+}
+
+// pickerItems are the session switcher's rows: sessions (★ orchestrators, ◆
+// their specialists, not selectable on their own, ● open elsewhere) and
+// "+ new session". ids holds each row's session id ("" for new, "-" for
+// rows that can't be picked).
+func pickerItems(l []protocol.SessionInfo) ([]window.MenuItem, []string) {
+	var items []window.MenuItem
+	var ids []string
+	now := time.Now()
+	for _, s := range l {
+		mark := " "
+		switch {
+		case s.Kind == string(session.Orchestrator):
+			mark = "★"
+		case s.Sleeping:
+			mark = "◌"
+		case s.Clients > 0:
+			mark = "●"
+		}
+		prog := s.Agent
+		if prog == "" {
+			prog = s.Command
+		}
+		detail := strings.TrimSpace(prog + " " + s.State + "  " + session.Ago(s.LastTouched, now))
+		items = append(items, window.MenuItem{Mark: mark, Label: s.Name, Detail: detail, Alert: s.State == "blocked"})
+		ids = append(ids, s.ID)
+		for _, sub := range s.Subs {
+			label := "  " + sub.Name
+			if sub.Specialist != "" {
+				label += " · " + sub.Specialist
+			}
+			items = append(items, window.MenuItem{Mark: "◆", Label: label, Detail: strings.TrimSpace(sub.Agent + " " + sub.State), Disabled: true})
+			ids = append(ids, "-")
+		}
+	}
+	items = append(items, window.MenuItem{Mark: "+", Label: "new session"})
+	ids = append(ids, "")
+	return items, ids
+}
+
+// picker opens the session switcher over back (nil at start: over an empty
+// window, and Esc closes the window).
 func (c *controller) picker(back window.Terminal) (window.Terminal, error) {
 	l, err := c.list()
 	if err != nil {
 		return nil, err
 	}
-	kill := func(id string) ([]protocol.SessionInfo, error) {
-		if err := c.conn.Call(protocol.TypeKillSession, protocol.KillSession{Session: id}, nil); err != nil {
-			return nil, err
-		}
-		l, err := c.list()
-		// The killed session may take a moment to go: leave it out.
-		out := l[:0]
-		for _, s := range l {
-			if s.ID != id {
-				out = append(out, s)
+	items, ids := pickerItems(l)
+	old, _ := back.(*client.Remote)
+	sel := 0
+	if old != nil {
+		for i, id := range ids {
+			if id == old.Info().ID {
+				sel = i
 			}
 		}
-		return out, err
 	}
-	return c.show("picker", ui.NewPicker(l, kill), back), nil
+	m := &window.Menu{
+		Title:  ui.PickerTitle,
+		Hint:   "enter open · ↑↓ move · ctrl+x kill · esc close",
+		Items:  items,
+		Filter: true,
+		Sel:    sel,
+		OnPick: func(i int) {
+			switch id := ids[i]; {
+			case id == "":
+				_, _ = c.namePrompt(back)
+			case old != nil && old.Info().ID == id:
+				// already shown
+			default:
+				var t window.Terminal
+				var err error
+				if old != nil {
+					t, err = c.switchTo(id) // may swap with the window showing it
+				} else {
+					t, err = c.attachTo(id, "")
+				}
+				if err != nil {
+					c.win.Status(err.Error())
+					return
+				}
+				c.show(t, old)
+			}
+		},
+		OnCancel: func() {
+			if back == nil {
+				c.win.Close()
+			}
+		},
+		OnKill: func(i int) []window.MenuItem {
+			if ids[i] == "" || ids[i] == "-" {
+				return nil
+			}
+			if err := c.conn.Call(protocol.TypeKillSession, protocol.KillSession{Session: ids[i]}, nil); err != nil {
+				c.win.Status(err.Error())
+				return nil
+			}
+			killed := ids[i]
+			l, err := c.list()
+			if err != nil {
+				return nil
+			}
+			kept := l[:0]
+			for _, s := range l {
+				if s.ID != killed { // it may take a moment to go
+					kept = append(kept, s)
+				}
+			}
+			var newItems []window.MenuItem
+			newItems, ids = pickerItems(kept)
+			return newItems
+		},
+	}
+	c.later(func() { c.win.ShowMenu(m) })
+	if back == nil {
+		return window.NewBlank(), nil
+	}
+	return back, nil
 }
 
-// namePrompt asks for a new session's name, with the next default.
+// namePrompt asks for a new session's name with the next default filled
+// in, over back (nil at start).
 func (c *controller) namePrompt(back window.Terminal) (window.Terminal, error) {
 	l, err := c.list()
 	if err != nil {
@@ -336,84 +422,85 @@ func (c *controller) namePrompt(back window.Terminal) (window.Terminal, error) {
 		}
 	}
 	walk(l)
-	def := session.DefaultName(session.NextLetter(letters))
-	return c.show("name", ui.NewNamePrompt(def, names), back), nil
+	old, _ := back.(*client.Remote)
+	p := &window.Prompt{
+		Title:   "New session",
+		Label:   "Name this session:",
+		Default: session.DefaultName(session.NextLetter(letters)),
+		Check: func(v string) string {
+			if !session.ValidName(v) {
+				return "a name can't be empty or contain / or control characters"
+			}
+			if slices.Contains(names, v) {
+				return "a session named " + v + " already exists"
+			}
+			return ""
+		},
+		OnDone: func(v string) {
+			t, err := c.createAndAttach(v)
+			if err != nil {
+				c.win.Status(err.Error())
+				return
+			}
+			c.show(t, old)
+		},
+		OnCancel: func() {
+			if back == nil {
+				c.win.Close()
+			}
+		},
+	}
+	c.later(func() { c.win.ShowPrompt(p) })
+	if back == nil {
+		return window.NewBlank(), nil
+	}
+	return back, nil
 }
 
-// onEnded picks what comes after a terminal ends: the next screen, the
-// chosen session, or nothing (the window closes).
-func (c *controller) onEnded(t window.Terminal) window.Terminal {
-	c.mu.Lock()
-	sc := c.screen
-	r := c.remote
-	c.mu.Unlock()
-
-	if sc == nil || sc.local != t {
-		// A session ended: its shell exited (task 1.8). Close the window.
-		return nil
-	}
-	c.mu.Lock()
-	c.screen = nil
-	c.mu.Unlock()
-	next, err := c.afterScreen(sc)
-	if err != nil {
-		if c.win != nil {
-			c.win.Status(err.Error())
+// help lists the shortcuts in a menu.
+func (c *controller) help() {
+	keys := c.keyNames()
+	var items []window.MenuItem
+	for _, name := range ui.HelpOrder() {
+		k, ok := keys[name]
+		if !ok {
+			continue
 		}
-		if sc.back != nil {
-			return sc.back
+		if k == "" {
+			k = "(off)"
 		}
-		return nil
+		items = append(items, window.MenuItem{Label: ui.HelpText(name), Detail: k})
 	}
-	if next != nil && sc.back != nil && sc.back != next && r != nil && window.Terminal(r) == sc.back {
-		// Switched to another session: attaching moved this connection, and
-		// the old session keeps running.
-		r.Release()
-	}
-	return next
+	items = append(items, window.MenuItem{Label: "ctrl+c and ctrl+v always go to the program", Disabled: true})
+	c.win.ShowMenu(&window.Menu{Title: "GoaTTY keys", Hint: "esc close", Items: items})
 }
 
-// afterScreen reads a finished screen's result.
-func (c *controller) afterScreen(sc *screen) (window.Terminal, error) {
-	final, _ := sc.prog.Result()
-	switch m := final.(type) {
-	case *ui.Picker:
-		switch m.Choice.Kind {
-		case "attach":
-			if r := c.current(); r != nil && r.Info().ID == m.Choice.ID && sc.back == window.Terminal(r) {
-				return r, nil
+// skillChoice shows the skill checklist for a specialist starting in this
+// window ([skills_chooser] = "user").
+func (c *controller) skillChoice(r *client.Remote, ev protocol.SessionEvent) {
+	var items []window.MenuItem
+	for _, o := range ev.Options {
+		items = append(items, window.MenuItem{Label: o, Checked: slices.Contains(ev.Selected, o)})
+	}
+	c.win.ShowMenu(&window.Menu{
+		Title: ev.Message, Hint: "space check · enter start · esc keep the suggestion",
+		Items: items, Multi: true,
+		OnDone: func(checked []int) {
+			var chosen []string
+			for _, i := range checked {
+				chosen = append(chosen, ev.Options[i])
 			}
-			if sc.back != nil {
-				return c.switchTo(m.Choice.ID) // from another session: may swap windows
-			}
-			return c.attachTo(m.Choice.ID, "")
-		case "new":
-			return c.namePrompt(sc.back)
-		}
-		return sc.back, nil
-	case *ui.NamePrompt:
-		if m.Name == "" {
-			return sc.back, nil
-		}
-		return c.createAndAttach(m.Name)
-	case *ui.Help:
-		return sc.back, nil
-	case *ui.SkillPicker:
-		chosen := m.Chosen
-		if !m.Done {
-			chosen = nil // Esc: keep the suggested skills
-		}
-		if r := c.current(); r != nil && chosen != nil {
 			if err := r.Action("set_skills", chosen...); err != nil {
-				return sc.back, err
+				c.win.Status(err.Error())
 			}
-		} else if r != nil {
-			_ = r.Action("set_skills_default")
-		}
-		return sc.back, nil
-	}
-	return sc.back, nil
+		},
+		OnCancel: func() { _ = r.Action("set_skills_default") },
+	})
 }
+
+// onEnded runs when the shown terminal ends: a session's shell exited (task
+// 1.8), so the window closes.
+func (c *controller) onEnded(t window.Terminal) window.Terminal { return nil }
 
 func (c *controller) current() *client.Remote {
 	c.mu.Lock()
@@ -423,21 +510,12 @@ func (c *controller) current() *client.Remote {
 
 // onAction handles shortcuts the window leaves to us.
 func (c *controller) onAction(a string) bool {
-	c.mu.Lock()
-	onScreen := c.screen != nil
-	c.mu.Unlock()
-	if onScreen {
-		return a == "help" // no switching from inside a GoaTTY screen
-	}
 	cur := c.win.Terminal()
 	switch a {
 	case "session_picker":
-		t, err := c.picker(cur)
-		if err != nil {
+		if _, err := c.picker(cur); err != nil {
 			c.win.Status(err.Error())
-			return true
 		}
-		c.win.SetTerminal(t)
 		return true
 	case "next_tab", "previous_tab":
 		dir := 1
@@ -454,7 +532,7 @@ func (c *controller) onAction(a string) bool {
 		c.win.Status("no tabs: tabs show an orchestrator's specialists ([specialists] show = \"tabs\")")
 		return true
 	case "help":
-		c.win.SetTerminal(c.show("help", ui.NewHelp(c.keyNames()), cur))
+		c.help()
 		return true
 	}
 	if r := c.current(); r != nil {
@@ -506,9 +584,9 @@ func replaceMod(s, mod string) string {
 // for a specialist's window (task 3.6).
 func (c *controller) title(string) string {
 	c.mu.Lock()
-	sc, r := c.screen, c.remote
+	r := c.remote
 	c.mu.Unlock()
-	if sc != nil || r == nil {
+	if r == nil {
 		return "goatty"
 	}
 	in := r.Info()
@@ -539,9 +617,9 @@ func (c *controller) parentName(id string) string {
 // windows (task 3.5).
 func (c *controller) status() string {
 	c.mu.Lock()
-	sc, r := c.screen, c.remote
+	r := c.remote
 	c.mu.Unlock()
-	if sc != nil || r == nil {
+	if r == nil {
 		return ""
 	}
 	in := r.Info()
