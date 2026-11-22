@@ -1116,7 +1116,7 @@ Besides `config.toml`, the config folder holds:
 | `~/.local/state/goatty/sessions/<session>/scrollback.snap` | the saved screen and scrollback, for resume after a reboot                         |
 | `~/.local/state/goatty/sessions/<session>/subs/<sub>/`     | the same three files for each sub-session                                          |
 | `~/.local/state/goatty/server.log`                         | the server's log                                                                   |
-| `~/.local/state/goatty/window.log`                         | windows' log: why one closed, GPU errors it survived, crash traces
+| `~/.local/state/goatty/window.log`                         | windows' log: why one closed, GPU errors it survived, crash traces                 |
 | (permissions)                                              | the state folder is `0700` and its files `0600`: only you can read them            |
 | `$XDG_RUNTIME_DIR/goatty/goatty.sock`                      | the socket windows use to talk to the server (only you can open it)                |
 
@@ -1160,10 +1160,12 @@ in `[orchestration]`. Raise it or set it to `0` for no limit.
 not have its integration installed, or it runs under an interpreter GoaTTY
 didn't recognise.
 
-**A window vanished.** Read `~/.local/state/goatty/window.log`. When the
-graphics side fails (it can with Vulkan while a tiling window manager
-resizes windows very fast), GoaTTY reopens the window on the same session by
-itself; if it happens often, try the OpenGL build (`make opengl`).
+**A window vanished, or reopened by itself.** Read
+`~/.local/state/goatty/window.log`. With the Vulkan build, some drivers lose
+the GPU device while a tiling window manager resizes windows very fast
+(`vkQueueSubmit: error -4`); GoaTTY then opens a new window on the same
+session. If it happens often, use the OpenGL build (`make opengl`), which
+doesn't go through Vulkan.
 
 **The server misbehaves.** Read `~/.local/state/goatty/server.log`, or stop
 it and run `goatty server` in a terminal to watch what it does.

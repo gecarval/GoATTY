@@ -5,6 +5,7 @@
 package window
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"io"
@@ -356,7 +357,20 @@ func (ww *win) loop() error {
 			}
 			gtx := app.NewContext(&ops, e)
 			ww.safeFrame(gtx, e.Size)
-			e.Frame(gtx.Ops)
+			if err := present(e, gtx.Ops); err != nil {
+				// Gio panics when the GPU device is lost (Vulkan reports
+				// VK_ERROR_DEVICE_LOST on some drivers when a tiling window
+				// manager resizes windows very fast): a new window gets a new
+				// device, and the session carries on in it.
+				if !ww.reopens.allow(time.Now()) {
+					log.Printf("window: %v; too many in a minute, closing", err)
+					return err
+				}
+				log.Printf("window: %v; reopening on the same session", err)
+				old := ww.gw()
+				ww.reopen()
+				retire(old)
+			}
 		}
 	}
 }
@@ -996,4 +1010,39 @@ func (ww *win) safeFrame(gtx layout.Context, size image.Point) {
 		}
 	}()
 	ww.frame(gtx.Ops, contextLike{gtx}, size)
+}
+
+// present hands a frame to Gio, turning a panic in its GPU code into an
+// error.
+func present(e app.FrameEvent, ops *op.Ops) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("drawing failed: %v", r)
+		}
+	}()
+	e.Frame(ops)
+	return nil
+}
+
+// retire closes a window whose GPU side broke. Its events are drained on
+// their own goroutine (an undrained window blocks its loop) and the close
+// is asked for there too, so the main loop never waits on it.
+func retire(old *app.Window) {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			if _, ok := old.Event().(app.DestroyEvent); ok {
+				return
+			}
+		}
+	}()
+	go func() {
+		old.Perform(system.ActionClose)
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			log.Printf("window: the broken window didn't close")
+		}
+	}()
 }
