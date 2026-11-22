@@ -69,6 +69,15 @@ func TestScreenshot(t *testing.T) {
 	}
 	pt.draw(&ops, s, image.Pt(8, top), sel, true, true)
 	pt.drawPictures(&ops, s, image.Pt(8, 8), NewLocal(p))
+	if os.Getenv("GOATTY_SHOT_MENU") != "" {
+		ww := &win{painter: pt}
+		ww.menu = sessionMenuForShot()
+		ww.drawMenu(&ops, image.Pt(w, h))
+	}
+	if os.Getenv("GOATTY_SHOT_PROMPT") != "" {
+		ww := &win{painter: pt, prompt: &promptState{p: &Prompt{Title: "New session", Label: "Name this session:", Default: "C1"}}}
+		ww.drawPrompt(&ops, image.Pt(w, h))
+	}
 	if q := os.Getenv("GOATTY_SHOT_DIALOG"); q != "" {
 		ww := &win{painter: pt, asking: &pendingAsk{title: "Orchestrator", question: q, sel: 1}}
 		ww.drawDialog(&ops, image.Pt(w, h))
@@ -95,4 +104,17 @@ func cmpOr(a, b string) string {
 		return a
 	}
 	return b
+}
+
+func sessionMenuForShot() *menuState {
+	m := &Menu{Title: "Which session do you want to resume?", Hint: "enter open · ↑↓ move · ctrl+x kill · esc close", Filter: true, Items: []MenuItem{
+		{Mark: "★", Label: "B1", Detail: "claude idle  just now"},
+		{Mark: "◆", Label: "  B2 · ui-builder", Detail: "claude blocked", Disabled: true},
+		{Mark: "●", Label: "C1", Detail: "zsh  1 min ago"},
+		{Mark: "●", Label: "A1", Detail: "nvim  14 min ago", Alert: true},
+		{Mark: "+", Label: "new session"},
+	}, Sel: 2}
+	ms := &menuState{m: m, sel: m.Sel}
+	ms.fix()
+	return ms
 }

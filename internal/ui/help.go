@@ -36,6 +36,8 @@ var helpText = map[string]string{
 	"session_picker":    "switch session",
 	"make_orchestrator": "make this agent an orchestrator",
 	"help":              "this help",
+	"next_tab":          "next tab",
+	"previous_tab":      "previous tab",
 }
 
 // Init starts nothing.
@@ -80,4 +82,20 @@ func order(name string) int {
 		}
 	}
 	return 100
+}
+
+// HelpOrder is the order the help lists the shortcuts in.
+func HelpOrder() []string {
+	return []string{"copy", "paste", "scroll_line_up", "scroll_line_down", "scroll_page_up",
+		"scroll_page_down", "scroll_top", "scroll_bottom", "font_bigger", "font_smaller", "font_reset",
+		"open_helper_pane", "close_helper_pane", "next_pane", "previous_pane", "session_picker",
+		"next_tab", "previous_tab", "make_orchestrator", "help"}
+}
+
+// HelpText describes a shortcut.
+func HelpText(name string) string {
+	if t, ok := helpText[name]; ok {
+		return t
+	}
+	return name
 }

@@ -182,3 +182,46 @@ func (l *Local) Picture(id uint32) (image.Image, int, int) {
 	}
 	return nil, 0, 0
 }
+
+// Blank is an empty terminal, behind a menu when a window opens before it
+// shows a session.
+type Blank struct {
+	mu   sync.Mutex
+	scr  *grid.Screen
+	done chan struct{}
+	once sync.Once
+}
+
+// NewBlank returns an empty terminal.
+func NewBlank() *Blank { return &Blank{scr: grid.NewScreen(1, 1), done: make(chan struct{})} }
+
+// Screen returns the empty screen.
+func (b *Blank) Screen() *grid.Screen {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.scr.Clone()
+}
+
+// SetNotify does nothing: a blank terminal never changes.
+func (b *Blank) SetNotify(func()) {}
+
+// Key, Paste and the rest do nothing.
+func (b *Blank) Key(input.Key)              {}
+func (b *Blank) Paste(string)               {}
+func (b *Blank) Mouse(input.Mouse) bool     { return false }
+func (b *Blank) ScrollBy(int)               {}
+func (b *Blank) ScrollTo(int)               {}
+func (b *Blank) Text(_, _ input.Pos) string { return "" }
+
+// Resize keeps the size, so the window lays out as usual.
+func (b *Blank) Resize(cols, rows int) {
+	b.mu.Lock()
+	b.scr = grid.NewScreen(cols, rows)
+	b.mu.Unlock()
+}
+
+// Done is closed by Close.
+func (b *Blank) Done() <-chan struct{} { return b.done }
+
+// Close ends it.
+func (b *Blank) Close() { b.once.Do(func() { close(b.done) }) }
