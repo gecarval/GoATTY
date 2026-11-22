@@ -176,7 +176,7 @@ func Default() *Config {
 			CopyOnSelect: true, CopyKey: "goatty_mod+c", PasteKey: "goatty_mod+v", Target: "clipboard",
 		},
 		Resume:        Resume{Mode: "manual", RelaunchEditors: []string{"nvim", "vim", "hx", "nano"}, TrustFolders: true},
-		Specialists:   Specialists{Show: "window", Trust: "auto"},
+		Specialists:   Specialists{Show: "tabs", Trust: "auto"},
 		Notify:        Notify{On: []string{"blocked", "done"}},
 		Skills:        Skills{Sources: []string{"goatty"}},
 		Orchestration: Orchestration{},

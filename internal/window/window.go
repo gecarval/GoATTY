@@ -325,8 +325,10 @@ func (ww *win) loop() error {
 				ww.asking = q
 			}
 			if m := ww.menuMsg.Swap(nil); m != nil {
-				ww.menu = &menuState{m: m, sel: m.Sel}
-				ww.menu.fix()
+				ww.openMenu(m)
+			}
+			if ww.menu != nil {
+				ww.menu.applyFresh()
 			}
 			if p := ww.promptMsg.Swap(nil); p != nil {
 				ww.prompt = &promptState{p: p}

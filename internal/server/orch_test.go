@@ -61,6 +61,7 @@ func newOrchEnvWith(t *testing.T, tune func(*config.Config)) *orchEnv {
 	t.Setenv("PS1", "$ ")
 	cfg := config.Default()
 	cfg.Shell = "/bin/sh"
+	cfg.Specialists.Show = "window" // these tests watch the windows opened
 	tune(cfg)
 	e := &orchEnv{sock: filepath.Join(dir, "s.sock")}
 	e.start = func() {

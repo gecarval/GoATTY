@@ -15,16 +15,16 @@ import (
 // [specialists] show = "tabs".
 type Tab struct {
 	Title  string
-	Active bool // the one the window shows
-	Alert  bool // its agent needs you
+	Active bool   // the one the window shows
+	State  string // its agent's state: done reads green, blocked or unknown red
 }
 
 // tabBarHeight is the bar's height in pixels for a cell height.
 func tabBarHeight(ch int) int { return ch + ch/2 }
 
 // drawTabs draws Chrome-like tabs across the top: rounded top corners, the
-// active tab joined to the terminal below, an orange dot on tabs that need
-// you. It records where each tab is, for clicks.
+// active tab joined to the terminal below, titles coloured by their agent's
+// state. It records where each tab is, for clicks.
 func (ww *win) drawTabs(ops *op.Ops, size image.Point, tabs []Tab) {
 	p := &ww.painter
 	t := p.theme
@@ -44,6 +44,12 @@ func (ww *win) drawTabs(ops *op.Ops, size image.Point, tabs []Tab) {
 		if tab.Active {
 			bg, fg = t.bg, t.fg
 		}
+		switch tab.State {
+		case "done":
+			fg = t.palette[2]
+		case "blocked", "unknown":
+			fg = t.palette[1]
+		}
 		roundTop(ops, r, ch/3, bg)
 		if tab.Active {
 			fillRect(ops, image.Rect(r.Min.X+ch/3, r.Min.Y, r.Max.X-ch/3, r.Min.Y+max(ch/10, 2)), accent)
@@ -58,11 +64,6 @@ func (ww *win) drawTabs(ops *op.Ops, size image.Point, tabs []Tab) {
 		}
 		ty := r.Min.Y + (r.Dy()-ch)/2
 		p.drawRun(ops, title, cols, runStyle{fg: fg, bold: tab.Active}, r.Min.X+cw*3/2, ty)
-		if tab.Alert {
-			d := max(ch/4, 4)
-			cx, cy := r.Min.X+cw*3/4, ty+ch/2
-			dot(ops, image.Pt(cx, cy), d, accent)
-		}
 		ww.tabRects = append(ww.tabRects, r)
 		x += w
 	}
@@ -72,12 +73,6 @@ func (ww *win) drawTabs(ops *op.Ops, size image.Point, tabs []Tab) {
 func roundTop(ops *op.Ops, r image.Rectangle, radius int, c color.NRGBA) {
 	rr := clip.RRect{Rect: r, NW: radius, NE: radius}
 	paint.FillShape(ops, c, rr.Op(ops))
-}
-
-// dot draws a filled circle of diameter d centred at c.
-func dot(ops *op.Ops, center image.Point, d int, c color.NRGBA) {
-	r := image.Rect(center.X-d/2, center.Y-d/2, center.X+d/2, center.Y+d/2)
-	paint.FillShape(ops, c, clip.Ellipse(r).Op(ops))
 }
 
 // tabAt returns the tab under a click, or -1.
