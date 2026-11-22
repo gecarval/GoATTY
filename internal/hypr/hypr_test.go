@@ -64,3 +64,30 @@ func TestNoHyprland(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestLuaConfigFallback(t *testing.T) {
+	luaMode.Store(false)
+	defer luaMode.Store(false)
+	var calls [][]string
+	old := run
+	run = func(args ...string) ([]byte, error) {
+		calls = append(calls, args)
+		if len(calls) == 1 { // a Lua config refuses the classic line
+			return []byte("error: ... dispatch in lua is a shorthand for hl.dispatch(...)"), errors.New("exit status 7")
+		}
+		return []byte("ok"), nil
+	}
+	defer func() { run = old }()
+	if err := OpenSilently(1, []string{"goatty", "attach", "say \"hi\""}); err != nil {
+		t.Fatal(err)
+	}
+	want := `hl.dsp.exec_raw("exec [workspace 1 silent] goatty attach 'say \"hi\"'")`
+	if len(calls) != 2 || calls[1][1] != want {
+		t.Fatalf("calls %q\nwant %s", calls, want)
+	}
+	// Later calls go straight to the Lua form.
+	FocusWindow("0x1")
+	if len(calls) != 3 || calls[2][1] != `hl.dsp.exec_raw("focuswindow address:0x1")` {
+		t.Fatalf("calls %q", calls)
+	}
+}
