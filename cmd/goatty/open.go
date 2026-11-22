@@ -280,10 +280,10 @@ func (c *controller) later(fn func()) {
 // show puts a terminal in the window: the old session keeps running, and
 // this connection now shows the new one.
 func (c *controller) show(t window.Terminal, old *client.Remote) {
+	c.win.SetTerminal(t) // first: the window must never see the old one end alone
 	if old != nil && window.Terminal(old) != t {
 		old.Release()
 	}
-	c.win.SetTerminal(t)
 }
 
 // pickerItems are the session switcher's rows: sessions (★ orchestrators, ◆
@@ -498,9 +498,17 @@ func (c *controller) skillChoice(r *client.Remote, ev protocol.SessionEvent) {
 	})
 }
 
-// onEnded runs when the shown terminal ends: a session's shell exited (task
-// 1.8), so the window closes.
-func (c *controller) onEnded(t window.Terminal) window.Terminal { return nil }
+// onEnded runs when the shown terminal ends. A session left for another
+// (switching, tabs) isn't an end: the window shows the new one. Otherwise
+// a session's shell exited (task 1.8), and the window closes.
+func (c *controller) onEnded(t window.Terminal) window.Terminal {
+	if r, ok := t.(*client.Remote); ok && r.Why() == "switched" {
+		if cur := c.current(); cur != nil && cur != r {
+			return cur
+		}
+	}
+	return nil
+}
 
 func (c *controller) current() *client.Remote {
 	c.mu.Lock()
@@ -743,10 +751,7 @@ func (c *controller) showTab(i int) {
 		c.win.Status(err.Error())
 		return
 	}
-	if old != nil {
-		old.Release()
-	}
-	c.win.SetTerminal(t)
+	c.show(t, old)
 }
 
 // switchTo is attachTo for a person switching sessions in this window.

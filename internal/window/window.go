@@ -289,6 +289,9 @@ func (ww *win) watch(t Terminal) {
 	if cur := ww.current.Load(); cur == nil || *cur != t {
 		return // switched away already
 	}
+	if ww.pending.Load() != nil {
+		return // being replaced: the window shows the next one
+	}
 	if ww.opt.OnEnded != nil {
 		if next := ww.opt.OnEnded(t); next != nil {
 			ww.pending.Store(&next)
