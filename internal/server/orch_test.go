@@ -39,6 +39,10 @@ func (e *orchEnv) windows() [][]string {
 }
 
 func newOrchEnv(t *testing.T, maxSpecialists int) *orchEnv {
+	return newOrchEnvWith(t, func(c *config.Config) { c.Orchestration.MaxSpecialists = maxSpecialists })
+}
+
+func newOrchEnvWith(t *testing.T, tune func(*config.Config)) *orchEnv {
 	t.Helper()
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "bin")
@@ -55,7 +59,7 @@ func newOrchEnv(t *testing.T, maxSpecialists int) *orchEnv {
 	t.Setenv("PS1", "$ ")
 	cfg := config.Default()
 	cfg.Shell = "/bin/sh"
-	cfg.Orchestration.MaxSpecialists = maxSpecialists
+	tune(cfg)
 	e := &orchEnv{sock: filepath.Join(dir, "s.sock")}
 	e.srv = server.New(server.Options{Config: cfg, Socket: e.sock, StateDir: filepath.Join(dir, "state"),
 		ConfigDir: cfgDir, Logger: log.New(io.Discard, "", 0), Notify: func(title, body string) {
@@ -223,7 +227,7 @@ func TestSpecialistCantBePromoted(t *testing.T) {
 // agent's startup question (Claude Code's folder trust prompt); the person
 // is notified and answers it, then the task goes in.
 func TestSpecialistWaitsForStartupQuestion(t *testing.T) {
-	e := newOrchEnv(t, 0)
+	e := newOrchEnvWith(t, func(c *config.Config) { c.Specialists.Trust = "ask" })
 	ctx := context.Background()
 	orchR, orch := startOrchestrator(t, e, "api")
 	// From now on "claude" asks first, as Claude Code does in a new folder.
@@ -283,4 +287,55 @@ func mustLook(t *testing.T, name string) string {
 		t.Fatal(err)
 	}
 	return p
+}
+
+// TestSpecialistTrustAuto: with [specialists] trust = "auto" GoaTTY accepts
+// the folder trust question itself and the task goes in.
+func TestSpecialistTrustAuto(t *testing.T) {
+	e := newOrchEnv(t, 0)
+	ctx := context.Background()
+	_, orch := startOrchestrator(t, e, "api")
+	bin := filepath.Dir(mustLook(t, "claude"))
+	os.WriteFile(filepath.Join(bin, "claude"), []byte(`#!/bin/sh
+printf 'Do you trust the files in this folder?\n> 1. Yes, I trust this folder\n  2. No, exit\n'
+read -r answer
+case "$answer" in ""|1) ;; *) echo exiting; exit 1 ;; esac
+clear
+echo fake-agent-ready
+while read -r line; do echo "got: $line"; done
+`), 0o700)
+	if _, err := e.srv.SpawnAgent(ctx, orch.ID, "go-tester", "auto trusted", nil); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the task without asking", func() bool {
+		text, _ := e.srv.ReadPane(ctx, "api", "A2", 30)
+		return strings.Contains(text, "got: Task: auto trusted")
+	})
+	for _, n := range e.notes() {
+		if strings.Contains(n, "needs you before it can start") {
+			t.Fatalf("asked anyway: %q", n)
+		}
+	}
+}
+
+// TestHiddenSpecialistShowsWhenItNeedsYou: with show = "hidden" no window
+// opens, until the specialist asks something.
+func TestHiddenSpecialistShowsWhenItNeedsYou(t *testing.T) {
+	e := newOrchEnvWith(t, func(c *config.Config) { c.Specialists.Show = "hidden"; c.Specialists.Trust = "ask" })
+	ctx := context.Background()
+	_, orch := startOrchestrator(t, e, "api")
+	bin := filepath.Dir(mustLook(t, "claude"))
+	os.WriteFile(filepath.Join(bin, "claude"), []byte(`#!/bin/sh
+sleep 2
+printf 'Do you trust the files in this folder?\n> 1. Yes\n  2. No\n'
+read -r a
+`), 0o700)
+	if _, err := e.srv.SpawnAgent(ctx, orch.ID, "go-tester", "t", nil); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(time.Second)
+	if n := len(e.windows()); n != 0 {
+		t.Fatalf("%d windows opened for a hidden specialist", n)
+	}
+	waitFor(t, "its window when it asks", func() bool { return len(e.windows()) == 1 })
 }
