@@ -194,29 +194,31 @@ func (l *layout) Screen(scroll int) *grid.Screen {
 	return s
 }
 
-// helperTitle is a helper's title: what runs there and why.
+// helperTitle says what an agent's helper runs and why ("" for a shell
+// you opened yourself: the frame says enough).
 func helperTitle(h *helper) string {
-	t := "helper"
-	if h.command != "" {
-		t += " · " + h.command
-	}
+	t := h.command
 	if h.reason != "" {
-		t += " · " + h.reason
+		if t != "" {
+			t += " · "
+		}
+		t += h.reason
 	}
 	return t
 }
 
-// drawHelperChrome draws the quiet frame around a helper: a dim thin rule,
-// the title (bright when the helper has focus, dim otherwise) and the key
-// that closes it, with blank margins so the terminal above can breathe.
+// drawHelperChrome draws the quiet frame of a helper: a blank margin and a
+// dim rule between it and the terminal (a rule column beside it), and under
+// the rule what it runs, if an agent asked for it, and the key that closes
+// it. Text is dim, brighter while the helper has focus.
 func drawHelperChrome(s *grid.Screen, r region, right, focused bool) {
 	dim := grid.Cell{FG: grid.Indexed(8)}
-	titleStyle := grid.Cell{FG: grid.Indexed(8)}
+	text := dim
 	if focused {
-		titleStyle = grid.Cell{Attr: grid.Bold}
+		text = grid.Cell{FG: grid.Indexed(7)}
 	}
-	put := func(x, y int, text string, c grid.Cell, maxX int) int {
-		for _, ch := range text {
+	put := func(x, y int, str string, c grid.Cell, maxX int) {
+		for _, ch := range str {
 			if x >= maxX {
 				break
 			}
@@ -225,28 +227,23 @@ func drawHelperChrome(s *grid.Screen, r region, right, focused bool) {
 			s.Set(x, y, cell)
 			x++
 		}
-		return x
 	}
 	hint := "ctrl+shift+w closes"
+	title := helperTitle(r.helper)
 	if right {
-		sep := r.x0 - 2
 		for y := 0; y < s.Rows; y++ {
-			put(sep, y, "│", dim, s.Cols)
+			put(r.x0-2, y, "│", dim, s.Cols)
 		}
 		end := r.x0 + r.w
-		put(r.x0, r.y0-2, helperTitle(r.helper), titleStyle, end-len(hint)-2)
-		put(end-len(hint), r.y0-2, hint, dim, end)
-		for x := r.x0; x < end; x++ {
-			put(x, r.y0-1, "─", dim, end)
-		}
+		put(r.x0, r.y0-2, title, text, end-len(hint)-2)
+		put(end-len(hint), r.y0-2, hint, text, end)
 		return
 	}
-	ty := r.y0 - 2
-	put(1, ty, helperTitle(r.helper), titleStyle, s.Cols-len(hint)-3)
-	put(s.Cols-len(hint)-1, ty, hint, dim, s.Cols)
 	for x := 0; x < s.Cols; x++ {
-		put(x, r.y0-1, "─", dim, s.Cols)
+		put(x, r.y0-2, "─", dim, s.Cols)
 	}
+	put(1, r.y0-1, title, text, s.Cols-len(hint)-3)
+	put(s.Cols-len(hint)-1, r.y0-1, hint, text, s.Cols)
 }
 
 // HistoryLen is the focused pane's scrollback.

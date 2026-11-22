@@ -53,7 +53,7 @@ func TestHelperLayouts(t *testing.T) {
 			t.Fatalf("%s: helper beside = %v", tc.split, got)
 		}
 		joined := strings.Join(rows, "\n")
-		if !strings.Contains(joined, "MAIN") || !strings.Contains(joined, "HELP") || !strings.Contains(joined, "helper · sudo true · test") {
+		if !strings.Contains(joined, "MAIN") || !strings.Contains(joined, "HELP") || !strings.Contains(joined, "sudo true · test") {
 			t.Fatalf("%s: missing parts", tc.split)
 		}
 		if !tc.right && rows[rs[0].h] != "" {
@@ -76,7 +76,7 @@ func TestTwoHelpersStack(t *testing.T) {
 		l.addHelper(&helper{pane: shellPane(t, "TWO"), command: "two"})
 		time.Sleep(300 * time.Millisecond)
 		joined := strings.Join(screenRows(l), "\n")
-		for _, want := range []string{"MAIN", "ONE", "TWO", "helper · one", "helper · two"} {
+		for _, want := range []string{"MAIN", "ONE", "TWO", "one", "two", "ctrl+shift+w closes"} {
 			if !strings.Contains(joined, want) {
 				t.Fatalf("%s: %q missing:\n%s", split, want, joined)
 			}
