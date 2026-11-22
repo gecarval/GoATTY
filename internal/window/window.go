@@ -147,6 +147,10 @@ type win struct {
 	current      atomic.Pointer[Terminal]
 	statusMsg    atomic.Pointer[string]
 	askMsg       atomic.Pointer[pendingAsk]
+	menuMsg      atomic.Pointer[Menu]
+	promptMsg    atomic.Pointer[Prompt]
+	menu         *menuState
+	prompt       *promptState
 	asking       *pendingAsk
 	lastInput    time.Time
 	defaultShape grid.CursorShape
@@ -317,6 +321,13 @@ func (ww *win) loop() error {
 			if q := ww.askMsg.Swap(nil); q != nil {
 				ww.asking = q
 			}
+			if m := ww.menuMsg.Swap(nil); m != nil {
+				ww.menu = &menuState{m: m, sel: m.Sel}
+				ww.menu.fix()
+			}
+			if p := ww.promptMsg.Swap(nil); p != nil {
+				ww.prompt = &promptState{p: p}
+			}
 			gtx := app.NewContext(&ops, e)
 			ww.frame(gtx.Ops, contextLike{gtx}, e.Size)
 			e.Frame(gtx.Ops)
@@ -431,8 +442,13 @@ func (ww *win) frame(ops *op.Ops, gtx contextLike, size image.Point) {
 		ww.painter.drawPictures(ops, ww.scr, image.Pt(ww.pad, ww.top), ps)
 	}
 	ww.drawStatus(ops, size)
-	if ww.asking != nil {
+	switch {
+	case ww.asking != nil:
 		ww.drawDialog(ops, size)
+	case ww.prompt != nil:
+		ww.drawPrompt(ops, size)
+	case ww.menu != nil:
+		ww.drawMenu(ops, size)
 	}
 }
 
@@ -528,7 +544,13 @@ func (ww *win) handleEvents(gtx contextLike) {
 				ww.onKey(gtx, e)
 			}
 		case key.EditEvent:
-			if ww.pendPaste == "" && ww.asking == nil {
+			switch {
+			case ww.prompt != nil:
+				ww.promptText(e.Text)
+			case ww.menu != nil:
+				ww.menuText(e.Text)
+			}
+			if ww.pendPaste == "" && !ww.overlayOpen() {
 				for _, k := range textKeys(e.Text) {
 					ww.term.Key(k)
 				}
@@ -542,6 +564,20 @@ func (ww *win) handleEvents(gtx contextLike) {
 				if e.Kind == pointer.Press {
 					ww.dialogClick(e.Position)
 				}
+				continue
+			}
+			if ww.menu != nil {
+				switch e.Kind {
+				case pointer.Press:
+					ww.menuClick(e.Position)
+				case pointer.Scroll:
+					if n := int(e.Scroll.Y / 33); n != 0 {
+						ww.menuScroll(n)
+					}
+				}
+				continue
+			}
+			if ww.prompt != nil {
 				continue
 			}
 			if e.Kind == pointer.Press && int(e.Position.Y) < ww.top && len(ww.tabRects) > 0 {
@@ -575,6 +611,14 @@ func (ww *win) action(e key.Event) string {
 func (ww *win) onKey(gtx contextLike, e key.Event) {
 	if ww.asking != nil {
 		ww.dialogKey(e)
+		return
+	}
+	if ww.prompt != nil {
+		ww.promptKey(e)
+		return
+	}
+	if ww.menu != nil {
+		ww.menuKey(e)
 		return
 	}
 	if ww.pendPaste != "" {
