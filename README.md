@@ -148,8 +148,8 @@ Ctrl+C and Ctrl+V always belong to the program.
 | [User guide](docs/DOCUMENTATION.md)               | windows, keys, the CLI, agents, orchestrators, MCP tools, every option     |
 | [Vision and roadmap](docs/VISION.md)              | the design, its rules, versions and tasks                                  |
 | [Server API guide](docs/SERVER_API_GUIDE.md)      | PTY, emulator, MCP, socket, config, skills, Hyprland, notifications        |
-| [Charm API guide](docs/CHARM_API_GUIDE.md)        | the Bubble Tea, Bubbles, Lip Gloss and Glamour APIs                        |
-| [Learning resources](docs/LEARNING.md)            | where to learn the stack                                                   |
+| [Window API guide](docs/CHARM_API_GUIDE.md)       | the Gio window: drawing, text, input, clipboard, overlays, GPU recovery    |
+| [Building from zero](docs/LEARNING.md)            | what to learn, the build route step by step, testing, traps                |
 | `man goatty`                                      | the essentials, offline                                                    |
 
 ## Roadmap and status

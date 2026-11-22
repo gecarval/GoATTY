@@ -1,979 +1,552 @@
-# GoaTTY: the Charm API you'll actually use
+# GoaTTY: the window-side APIs
 
-A focused guide to **Bubble Tea**, **Bubbles**, **Lip Gloss** and **Glamour**
-for GoaTTY, a terminal workspace that runs and manages coding agents. It covers
-only the functions, types and components this project needs, each with what the
-API does and a GoaTTY use case.
+How a GoaTTY window is built: a native Wayland window drawn with **Gio**, which
+turns a `grid.Screen` into pixels, turns keys and the mouse into input for the
+terminal, and draws GoaTTY's own UI (menus, dialogs, prompts, tabs, the status
+line) as overlays. The last section covers **Bubble Tea** (Charm), which
+GoaTTY uses only for screens that run in-process as a terminal program.
 
-GoaTTY is its own terminal emulator; this guide covers **GoaTTY's own
-screens** (session picker, skill picker, skills viewer, prompts, status line),
-which are Bubble Tea programs drawn inside GoaTTY windows (VISION §3.1).
-Terminals (PTY, emulator), the MCP server, the socket, config and skill files,
-Hyprland and notifications are in [SERVER_API_GUIDE.md](SERVER_API_GUIDE.md).
+Everything behind the socket (PTY, emulator, protocol, MCP) is in
+[SERVER_API_GUIDE.md](SERVER_API_GUIDE.md); the build order is in
+[LEARNING.md](LEARNING.md).
 
-Versions documented (read from the source with `go doc`, Nov 2026):
+| Library                    | Import                    | Version |
+| -------------------------- | ------------------------- | ------- |
+| Gio                        | `gioui.org`               | v0.10.3 |
+| fixed-point text metrics   | `golang.org/x/image/math/fixed` | v0.26.0 |
+| Bubble Tea (in-process screens) | `charm.land/bubbletea/v2` | v2.1.2 |
+| Lip Gloss (their layout)   | `charm.land/lipgloss/v2`  | v2.1.1  |
 
-| Library    | Import                    | Version |
-| ---------- | ------------------------- | ------- |
-| Bubble Tea | `charm.land/bubbletea/v2` | v2.1.2  |
-| Bubbles    | `charm.land/bubbles/v2`   | v2.2.1  |
-| Lip Gloss  | `charm.land/lipgloss/v2`  | v2.1.1  |
-| Glamour    | `charm.land/glamour/v2`   | v2.0.1  |
-
-Sources: [Bubble Tea](https://github.com/charmbracelet/bubbletea),
-[Bubbles](https://github.com/charmbracelet/bubbles) (and its `UPGRADE_GUIDE_V2.md`),
-[Lip Gloss](https://github.com/charmbracelet/lipgloss),
-[pkg.go.dev](https://pkg.go.dev/charm.land/bubbletea/v2). Look anything up
-locally with `go doc charm.land/bubbletea/v2.Model` (add `-all` or `-src` for more).
+Look anything up locally with `go doc gioui.org/app.Window` (add `-all` or
+`-src`). Gio's own examples live at `gioui.org/example`.
 
 ---
 
-## 0. What you need, and what you can skip
+## 0. What the window package needs from Gio
 
-**Use:**
+| Package                   | Used for                                                                 |
+| ------------------------- | ------------------------------------------------------------------------ |
+| `gioui.org/app`           | the window, its events, `app.Main`, `app.ID` (the Wayland class)         |
+| `gioui.org/op`            | the operation list a frame is made of; offsets, transforms               |
+| `gioui.org/op/clip`       | shapes: `Rect`, `RRect`, `Path`, `Stroke`, `Outline`                     |
+| `gioui.org/op/paint`      | colours and images: `ColorOp`, `PaintOp`, `ImageOp`, `FillShape`         |
+| `gioui.org/text`, `font`  | the shaper (shaping, fallback, ligatures, emoji bitmaps), font faces     |
+| `gioui.org/io/key`        | key presses, typed text, focus                                           |
+| `gioui.org/io/pointer`    | the mouse: press, drag, release, scroll                                  |
+| `gioui.org/io/clipboard`, `io/transfer` | the Wayland clipboard                                      |
+| `gioui.org/io/system`     | `ActionClose`                                                            |
+| `gioui.org/gpu/headless`  | rendering to an image in tests                                           |
 
-- **Bubble Tea:** `Model`, `Msg`, `Cmd`, `Program`, `View`, `KeyPressMsg`,
-  `WindowSizeMsg`, `PasteMsg`, `BackgroundColorMsg`, `MouseClickMsg`, `Quit`,
-  `Batch`, `Sequence`, `Tick`, `RequestBackgroundColor`, `Program.Send`
-- **Bubbles:** `textarea` (prompt input), `viewport` (scrolling output and
-  the skills viewer), `key` + `help` (keybindings and the help bar), `spinner`
-  ("working" indicator), `list` (the session picker and the skill picker)
-- **Lip Gloss:** `NewStyle`, `Color`, borders, padding, `Width`/`Height`,
-  `Render`, `GetFrameSize`, `JoinHorizontal`/`JoinVertical`, `Place`,
-  `lipgloss.Width`, `LightDark`
-- **Glamour:** `NewTermRenderer`, `WithStandardStyle`, `WithWordWrap`,
-  `Render` (skills viewer)
+The window never imports the emulator. It draws whatever implements
+`window.Terminal`:
 
-**Skip for now:** `table`, `tree`, `filepicker`, `paginator`, `progress`,
-`timer`, `stopwatch`, `textinput` (`textarea` covers prompts), Lip Gloss
-`Canvas`/`Compositor`/`Layer`, clipboard and terminal-query extras.
+```go
+type Terminal interface {
+    Screen() *grid.Screen       // the picture; the window only reads it
+    SetNotify(fn func())        // called when the screen may have changed; must not block
+    Key(k input.Key)
+    Paste(text string)          // the terminal makes it safe
+    Mouse(m input.Mouse) bool   // true when the program took it
+    Resize(cols, rows int)
+    ScrollBy(lines int)
+    ScrollTo(lines int)
+    Text(a, b input.Pos) string // selection copy
+    Done() <-chan struct{}      // closed when the program ended
+    Close()
+}
+```
+
+Two implementations: `client.Remote` (a session in the server, the normal
+case) and `window.Local` (an in-process source, for `goatty page` and tests).
+Optional extras are separate small interfaces the window checks with a type
+assertion: `CellSizer` (wants the cell's pixel size, for images),
+`PictureSource` (serves image pixels by id), `FontSizer` (the session owns the
+font size).
 
 ---
 
-## 1. The model structure (the Elm Architecture)
+## 1. The window and its loop
 
-Every Bubble Tea program is one loop:
+```go
+func main() {
+    app.ID = "goatty" // the Wayland app id: Hyprland matches it as class:goatty
+    go func() {
+        err := run()
+        if err != nil {
+            log.Print(err)
+        }
+        os.Exit(0)
+    }()
+    app.Main() // must own the main goroutine
+}
+
+func run() error {
+    w := new(app.Window)
+    w.Option(app.Title("goatty: A1"), app.Size(unit.Dp(900), unit.Dp(560)))
+    var ops op.Ops
+    for {
+        switch e := w.Event().(type) {
+        case app.DestroyEvent:
+            return e.Err
+        case app.FrameEvent:
+            gtx := app.NewContext(&ops, e)
+            draw(gtx)         // handle input, then add drawing ops
+            e.Frame(gtx.Ops)  // hand the frame to the GPU
+        }
+    }
+}
+```
+
+| API                                 | What it does                                                            |
+| ----------------------------------- | ----------------------------------------------------------------------- |
+| `w.Event()`                         | blocks for the next event; **the loop must keep draining it**           |
+| `app.FrameEvent{Size, Metric, …}`   | time to draw; `e.Frame(ops)` presents                                   |
+| `app.DestroyEvent{Err}`             | the window is gone; `Err` is set when it failed, not when closed        |
+| `w.Invalidate()`                    | ask for a frame; safe from any goroutine                                |
+| `w.Option(app.Title(s))`            | change the title (from the loop)                                        |
+| `w.Perform(system.ActionClose)`     | close it                                                                |
+| `app.NewContext(&ops, e)`           | a `layout.Context`: ops, metric, constraints, `gtx.Event(filters…)`    |
+
+**Redraw on demand.** Gio draws only when asked. The terminal's notify
+function calls `Invalidate`, throttled to 60 frames a second; a cursor blink
+ticker (530 ms) invalidates while focused. Nothing redraws in a loop.
+
+**Talk to the loop through atomics.** Other goroutines (the socket reader, the
+controller) never touch window state. They store a value in an
+`atomic.Pointer` and call `Invalidate`; the loop swaps it out at the next
+`FrameEvent`:
+
+```go
+// from any goroutine
+func (w *Window) ShowMenu(m *Menu) { w.ww.menuMsg.Store(m); w.ww.gw().Invalidate() }
+
+// in the loop, on FrameEvent
+if m := ww.menuMsg.Swap(nil); m != nil {
+    ww.openMenu(m)
+}
+```
+
+The same pattern carries a new terminal (`SetTerminal`, when switching
+sessions), status messages, dialogs and prompts. **Order matters when
+switching:** install the new terminal first, then release the old one, so the
+window never sees "terminal ended" in between.
+
+---
+
+## 2. Drawing: ops, clips and paint
+
+A frame is a list of operations. Each `Push` returns a stack value you `Pop`.
+
+```go
+func fillRect(ops *op.Ops, r image.Rectangle, c color.NRGBA) {
+    defer clip.Rect(r).Push(ops).Pop()
+    paint.ColorOp{Color: c}.Add(ops)
+    paint.PaintOp{}.Add(ops)
+}
+
+// rounded box (overlays, tabs)
+paint.FillShape(ops, bg, clip.RRect{Rect: r, NE: rad, NW: rad, SE: rad, SW: rad}.Op(ops))
+
+// an outline (an overlay's border, a beam cursor)
+paint.FillShape(ops, fg, clip.Stroke{Path: rrect.Path(ops), Width: 1}.Op())
+
+// move what follows
+defer op.Offset(image.Pt(x, y)).Push(ops).Pop()
+```
+
+**One frame, in order** (`frame`):
+
+1. measure the cell size for the current font size (§3) and compute columns
+   and rows: `(width − 2·padding) / cellW` and `(height − top − padding −
+   one status row) / cellH`; on change, `SetCellSize` and `Resize`;
+2. handle input events (§6), then read `Screen()` again (input may have
+   scrolled);
+3. paint the background, register the window's input area
+   (`event.Op(ops, tag)` inside a full-window clip), ask for focus once
+   (`key.FocusCmd`);
+4. tabs, if any; cells (backgrounds, then text runs, decorations, cursor);
+   pictures; the status line;
+5. one overlay on top: the dialog, else a prompt, else a menu.
+
+**Cells:** for each row, paint runs of equal background first, then group
+cells with the same style into text runs (§3). Selected cells swap to the
+selection colour. Wide characters occupy two cells (`Wide` then `Cont`).
+Cursor shapes: block (inverted cell), beam (2 px bar), underline; hollow block
+when the window isn't focused.
+
+---
+
+## 3. Text: faces, fallback, metrics, runs
+
+```go
+sh := text.NewShaper(text.WithCollection(gofont.Collection()))
+f := font.Font{Typeface: "FiraCode Nerd Font Mono, Noto Color Emoji, Noto Sans Symbols 2, Noto Sans CJK JP, DejaVu Sans Mono, Go Mono"}
+bold := f
+bold.Weight = font.Bold
+```
+
+- **The `Typeface` is a list.** Gio's shaper loads system fonts and falls back
+  along the list per character: the terminal font, the emoji font, symbol and
+  CJK fonts, Go Mono last. Bold and italic are the same list with `Weight` and
+  `Style` set.
+- **Resolve the family once** with `fc-match -f '%{family[0]}' <name>`, so a
+  configured name like `monospace` becomes a real family.
+
+**Cell metrics** come from shaping `"M"`:
+
+```go
+sh.LayoutString(text.Parameters{Font: f, PxPerEm: pxPerEm, MaxWidth: 1 << 20, MaxLines: 1}, "M")
+g, _ := sh.NextGlyph()
+for _, more := sh.NextGlyph(); more; _, more = sh.NextGlyph() {} // drain
+cellW := g.Advance.Ceil()
+baseline := g.Ascent.Ceil()
+cellH := baseline + g.Descent.Ceil()
+```
+
+`pxPerEm` is points × 96/72 × `gtx.Metric.PxPerSp`, as `fixed.Int26_6`.
+
+**Drawing a run on the grid.** Shape the whole run (that is what makes
+ligatures like `->` join), then pin each glyph **cluster** to its cell's
+column, so a fallback glyph of another width can't push the rest of the row
+off the grid:
+
+```go
+sh.LayoutString(text.Parameters{Font: face, PxPerEm: px, MaxWidth: 1 << 24, MaxLines: 1}, run)
+gs, runeIdx, start := gs[:0], 0, 0
+for g, ok := sh.NextGlyph(); ok; g, ok = sh.NextGlyph() {
+    gs = append(gs, g)
+    if g.Flags&text.FlagClusterBreak == 0 {
+        continue
+    }
+    col := cols[runeIdx] // the column of this cluster's first rune
+    base := gs[start].X
+    for i := start; i < len(gs); i++ {
+        gs[i].X = fixed.I(col*cellW) + gs[i].X - base
+    }
+    runeIdx += int(g.Runes)
+    start = len(gs)
+}
+off := op.Offset(image.Pt(x0+gs[0].X.Round(), y0+baseline)).Push(ops)
+outline := clip.Outline{Path: sh.Shape(gs)}.Op().Push(ops) // vector glyphs
+paint.ColorOp{Color: fg}.Add(ops)
+paint.PaintOp{}.Add(ops)
+outline.Pop()
+if call := sh.Bitmaps(gs); call != (op.CallOp{}) { // colour emoji
+    call.Add(ops)
+}
+off.Pop()
+```
+
+Turn ligatures off (`[font] ligatures = false`) by shaping each cell alone.
+Underline styles (single, double, curly, dotted, dashed, with their own
+colour) and strike-through are drawn as rectangles and paths per cell.
+
+---
+
+## 4. Box drawing, blocks and braille
+
+Glyphs from a font rarely fill a cell exactly, so borders drawn with `─│╭╮`
+show gaps and misaligned corners. GoaTTY draws these characters as shapes
+sized to the cell (`drawCellGlyph`):
+
+| Range             | Drawn as                                                                    |
+| ----------------- | --------------------------------------------------------------------------- |
+| U+2500–U+257F box | light, heavy and double strokes from the cell's centre to its edges         |
+| U+256D–U+2570     | rounded corners: a quarter arc (`clip.Path` with `Arc`) stroked at the line width |
+| U+2580–U+259F     | blocks and shades: rectangles (half, eighths, quadrants); shades as alpha   |
+| U+2800–U+28FF     | braille: eight dots on a 2×4 grid, from the code point's bits               |
+
+Line width scales with the cell (a light line is an eighteenth of its height,
+at least 1 px; heavy lines are thicker). Anything else falls through to the
+font.
+
+---
+
+## 5. Images
+
+Pictures (kitty graphics, sixel) arrive as cells carrying an image id and the
+cell's offset inside the picture. For each id on screen, fetch the pixels once
+(`PictureSource.Picture(id)`, cached; the server sends them on request), then
+draw them scaled to the covered cells:
+
+```go
+imgOp := paint.NewImageOp(img) // build once per image, reuse every frame
+defer op.Affine(f32.AffineId().
+    Scale(f32.Point{}, f32.Pt(float32(dstW)/float32(srcW), float32(dstH)/float32(srcH))).
+    Offset(f32.Pt(float32(x), float32(y)))).Push(ops).Pop()
+defer clip.Rect(image.Rect(0, 0, srcW, srcH)).Push(ops).Pop()
+imgOp.Add(ops)
+paint.PaintOp{}.Add(ops)
+```
+
+Draw pictures after the cells, so text never paints over them, and clip to
+the grid so a picture scrolled half off stays inside it.
+
+---
+
+## 6. Input: keys, text, mouse, focus
+
+Events are read with filters, from inside the frame:
+
+```go
+for {
+    ev, ok := gtx.Event(
+        key.FocusFilter{Target: tag},
+        key.Filter{Focus: tag, Optional: allMods},               // every key
+        key.Filter{Focus: tag, Name: key.NameTab, Optional: allMods}, // Tab, which Gio uses for focus moves
+        pointer.Filter{Target: tag,
+            Kinds:   pointer.Press | pointer.Release | pointer.Drag | pointer.Move | pointer.Scroll,
+            ScrollY: pointer.ScrollRange{Min: -1 << 20, Max: 1 << 20}},
+        transfer.TargetFilter{Target: tag, Type: "application/text"}, // clipboard reads
+    )
+    if !ok {
+        break
+    }
+    switch e := ev.(type) {
+    case key.FocusEvent:     // focused or not: hollow cursor, notifications
+    case key.Event:          // a press or release, with Modifiers
+    case key.EditEvent:      // typed text (also from input methods)
+    case pointer.Event:      // the mouse
+    case transfer.DataEvent: // the clipboard's contents, after a ReadCmd
+    }
+}
+```
+
+**Keys vs text.** A printable key arrives twice: as a `key.Event` and as a
+`key.EditEvent` with its text. Send printable keys **once**, from the
+`EditEvent` (which is also how input methods deliver composed text), and only
+keys with Ctrl or Alt, or special keys (arrows, F-keys, Enter, Tab, Escape,
+Backspace), from the `key.Event`. Translate both into `input.Key` (ultraviolet's
+`uv.Key`: `Code`, `Text`, `Mod`); the server encodes them for the program.
+
+For input methods to work, tell Gio where the text cursor is
+(`key.SelectionCmd`, `key.SnippetCmd`), or the compose window floats away.
+
+**Shortcuts first.** Before a key goes to the terminal, build its binding
+(modifiers + name) and look it up in the configured shortcuts
+(`config.Bindings()`); only unmatched keys reach the program. Ctrl+C and
+Ctrl+V are never bindings by default.
+
+**Mouse.** When the program asked for mouse reporting (`Modes.Mouse`) and
+Shift isn't held, mouse events go to the terminal (`Mouse` returns true).
+Otherwise they select: press starts, drag extends, release copies (copy on
+select); two presses within 400 ms select a word, three a line. The wheel
+scrolls the scrollback (or reaches the program in the alternate screen).
+Clicks on a tab switch tabs; clicks in an overlay pick a row or a button.
+
+---
+
+## 7. Clipboard
+
+```go
+// write
+gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(s))})
+
+// read: ask, then a transfer.DataEvent arrives through the TargetFilter
+gtx.Execute(clipboard.ReadCmd{Tag: tag})
+case transfer.DataEvent:
+    r := e.Open()
+    b, _ := io.ReadAll(r)
+    r.Close()
+    term.Paste(string(b))
+```
+
+Gio has no primary selection, so GoaTTY runs `wl-copy --primary --type
+text/plain;charset=utf-8` and `wl-paste --primary --no-newline` (with a
+timeout) for `[clipboard] target = "primary"` or `"both"`.
+
+---
+
+## 8. Overlays: menus, dialogs, prompts, tabs
+
+Every overlay is drawn the same way: build a small `grid.Screen` with the box
+(rounded corners, the title set into the top border, an optional hint in the
+bottom border), write the content into its cells, and draw it centred over
+the terminal with the same painter as the terminal (`boxScreen`,
+`drawOverlay`). The overlay therefore uses the terminal's font, colours and
+box drawing for free, and its look is one function.
+
+| Overlay | API                                                                                  | Keys                                                                 |
+| ------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| dialog  | `w.Ask(title, question, func(yes bool))`                                             | `y`, `n`, Esc, ←/→, Enter, click                                     |
+| menu    | `w.ShowMenu(&Menu{Title, Hint, Items, Filter, Multi, OnPick, OnDone, OnCancel, OnKill, Live})` | type to filter, ↑/↓, Enter, Space (multi), Ctrl+X (kill), Esc |
+| prompt  | `w.ShowPrompt(&Prompt{Title, Label, Default, Check, OnDone, OnCancel})`              | edit the line, Enter, Esc                                            |
+
+```go
+type MenuItem struct {
+    Key, Mark, Label, Detail string // Key identifies the row across refreshes
+    Disabled, Checked, Alert bool
+}
+```
+
+Rules that keep menus pleasant:
+
+- **Live rows.** `Menu.Live` returns fresh items; the window calls it once a
+  second while the menu is open and keeps the selection on the same `Key`.
+- **Details stay visible.** A long label is shortened with `…` so the detail
+  column (agent, state, time) always fits.
+- **Overlays take the keyboard** while open, then give it back. The terminal
+  keeps drawing behind them.
+
+**Tabs** (specialists shown as tabs): `Options.Tabs func() []Tab` returns
+`Tab{Title, Active, State}`; a row of browser-like tabs (rounded top corners)
+sits above the grid when there are two or more, and `OnTab(i)` switches.
+Title colours come from the palette: `done` uses colour 2 (green), `blocked`
+and `unknown` colour 1 (red).
+
+**The status line** is the last row: the session name, the agent and its
+state, how many windows show it, and short-lived messages.
+
+---
+
+## 9. When drawing fails
+
+A window must never take a session down with it, and must not vanish:
+
+```go
+// Drawing code that panics loses one frame, not the window.
+func (ww *win) safeFrame(gtx layout.Context, size image.Point) {
+    defer func() {
+        if r := recover(); r != nil {
+            log.Printf("window: frame panicked: %v\n%s", r, debug.Stack())
+            gtx.Ops.Reset()
+        }
+    }()
+    ww.frame(gtx.Ops, size)
+}
+
+// Gio panics when the GPU device is lost (Vulkan: vkQueueSubmit error -4,
+// VK_ERROR_DEVICE_LOST, seen while a tiling compositor resizes very fast).
+func present(e app.FrameEvent, ops *op.Ops) (err error) {
+    defer func() {
+        if r := recover(); r != nil {
+            err = fmt.Errorf("drawing failed: %v", r)
+        }
+    }()
+    e.Frame(ops)
+    return nil
+}
+```
+
+On a `present` error, or a `DestroyEvent` with an error the window didn't ask
+for, open a **new** `app.Window` on the same terminal (it gets a new GPU
+device), and retire the old one off the loop: one goroutine drains its events
+until `DestroyEvent` (an undrained Gio window blocks), another asks it to
+close. Allow five reopens a minute; past that, close and say why.
+
+The window process logs to `~/.local/state/goatty/window.log`, and
+`debug.SetCrashOutput(f, debug.CrashOptions{})` sends any fatal crash trace
+there too, so a vanished window always leaves its reason.
+
+---
+
+## 10. Builds and tests
 
 ```
-          ┌──────────── Msg (key, resize, agent output, tick…) ────────────┐
-          ▼                                                                │
-   Update(msg) ──► new Model + Cmd ──► View() ──► screen       Cmd runs in a
-          ▲                              │                     goroutine and
-          └──────────────────────────────┴──── returns a Msg ──────────────┘
+make vulkan   # go build -tags noopengl   (needs vulkan-headers)
+make opengl   # go build -tags novulkan
+make check    # build, vet for both tags, gofmt, go test -race, go mod tidy
 ```
 
-### `tea.Model`: the interface your app implements
+`window.Renderer` names the backend a binary was built with (files with
+`//go:build noopengl && !novulkan` and friends).
+
+**Look without a window.** `gpu/headless` renders ops into an image, so the
+renderer, overlays and tabs can be checked as PNGs in a test (build tag
+`headless`):
+
+```go
+hw, err := headless.NewWindow(w, h)
+if err != nil {
+    t.Skip("no headless GPU:", err)
+}
+defer hw.Release()
+var ops op.Ops
+painter.draw(&ops, screen, origin, sel, true, true)
+hw.Frame(&ops)
+img := image.NewRGBA(image.Rect(0, 0, w, h))
+hw.Screenshot(img)
+```
+
+```sh
+GOATTY_SHOT=/tmp/shot.png GOATTY_SHOT_MENU=1 go test -tags headless -run Screenshot ./internal/window
+```
+
+Keep logic out of Gio where possible: menus' filtering and selection, key
+translation and selection ranges are plain functions with plain tests.
+
+---
+
+## 11. Bubble Tea: screens that run as terminal programs
+
+Some screens are easiest written as a terminal program and shown in a
+window like any terminal: `goatty page` (a placeholder for trying the window)
+runs one. `pane.NewProgram(model, cols, rows, onChange)` runs a Bubble Tea
+model **in-process**: its output feeds an emulator, keys reach it through a
+pipe, and the window draws it through `window.Local`. GoaTTY's real UI is the
+overlays of §8; this path is for whole-screen programs.
+
+The model is the Elm architecture:
 
 ```go
 type Model interface {
-    Init() Cmd                 // first call: return a command to run at start (or nil)
-    Update(Msg) (Model, Cmd)   // handle one message, return the new state + optional command
-    View() View                // render the current state (called after every Update)
+    Init() tea.Cmd                     // a command to run at start, or nil
+    Update(tea.Msg) (tea.Model, tea.Cmd) // handle one message, return the new state
+    View() tea.View                    // render; no side effects
 }
 ```
 
-- **Model** is your state: a plain struct (pane sizes, agent states, the
-  sub-components). It is the *single source of truth*.
-- **Update** is the only place state changes. You get a `Msg`, return the
-  updated model and maybe a `Cmd`.
-- **View** is a pure function of the model: no side effects and no I/O.
-  It runs often.
-
-### `tea.Msg`: "something happened"
-
-`Msg` is an alias for `any` (technically `uv.Event`). Messages from the
-runtime include `tea.KeyPressMsg` and `tea.WindowSizeMsg`. **You define your own
-for app events:**
-
 ```go
-type agentChunkMsg string           // a piece of streamed agent output
-type agentDoneMsg struct{ err error } // the agent finished
-```
+type page struct{ text string }
 
-Use a type switch in `Update` to tell them apart.
+func (p page) Init() tea.Cmd { return nil }
 
-### `tea.Cmd`: "do this I/O, then tell me"
-
-```go
-type Cmd func() Msg
-```
-
-A `Cmd` is a function Bubble Tea runs **in its own goroutine**. Whatever `Msg`
-it returns is fed back into `Update`. This is how you do anything slow (read a
-PTY, call an API, wait) **without blocking the UI**. `nil` means "no command".
-
-### ⚠️ The value-receiver rule (bit me while writing this guide)
-
-Models use **value receivers**, so `Update` gets a *copy*. That's why it must
-**return** the model. Changes are kept only if they're in the returned model.
-
-`Init()` returns only a `Cmd`, **not** a model, so any change you make to `m`
-inside `Init` is **thrown away**:
-
-```go
-// ❌ WRONG: Focus() mutates a copy; the textarea never gets focus, typing is ignored
-func (m model) Init() tea.Cmd { return m.input.Focus() }
-
-// ✅ RIGHT: set up state in the constructor, use Init only for commands
-func newModel() model {
-    ta := textarea.New()
-    ta.Focus()
-    return model{input: ta}
-}
-func (m model) Init() tea.Cmd { return textarea.Blink }
-```
-
-> Note: some v2 doc comments (e.g. on `tea.Tick`) still show
-> `Init() (Model, Cmd)`. In v2.1.2 the real signature is `Init() Cmd`.
-
----
-
-## 2. Bubble Tea API
-
-### Starting the program
-
-```go
-p := tea.NewProgram(newModel())   // func NewProgram(model Model, opts ...ProgramOption) *Program
-if _, err := p.Run(); err != nil { // Run blocks until quit; returns the final model
-    fmt.Fprintln(os.Stderr, err)
-    os.Exit(1)
-}
-```
-
-- `Run()` sets up the terminal, sends the first `WindowSizeMsg`, loops until
-  `tea.Quit`, then restores the terminal.
-- Useful options: `tea.WithContext(ctx)` (cancel from outside) and
-  `tea.WithFPS(n)` (cap the redraw rate; useful when agents stream fast).
-  Testing options: `tea.WithInput`/`tea.WithOutput`/`tea.WithWindowSize`.
-
-### `tea.View`: what `View()` returns (new in v2)
-
-```go
-type View struct {
-    Content     string    // the rendered UI
-    AltScreen   bool      // full-screen mode (v1 used WithAltScreen())
-    WindowTitle string    // terminal tab title
-    MouseMode   MouseMode // MouseModeNone / MouseModeCellMotion / MouseModeAllMotion
-    Cursor      *Cursor   // real terminal cursor position/shape; nil = hidden
-    ReportFocus bool      // receive tea.FocusMsg / tea.BlurMsg
-    // also: OnMouse, BackgroundColor, ForegroundColor, ProgressBar, …
-}
-func NewView(s string) View
-```
-
-Terminal modes are **declared per frame** in the View, not set with options:
-
-```go
-func (m model) View() tea.View {
-    v := tea.NewView(m.render())
-    v.AltScreen = true                  // GoaTTY is a full-screen app
-    v.WindowTitle = "GoaTTY"
-    v.MouseMode = tea.MouseModeCellMotion // click a pane to focus it
-    return v
-}
-```
-
-### Keyboard: `tea.KeyPressMsg`
-
-Key events are `tea.KeyPressMsg` (press) and `tea.KeyReleaseMsg` (release).
-`tea.KeyMsg` is an interface that matches **both**, so in a `switch` use
-`KeyPressMsg` unless you really want releases too.
-
-```go
-case tea.KeyPressMsg:
-    switch msg.String() {    // short form: "ctrl+c", "enter", "tab", "a", "shift+up"
-    case "ctrl+c":
-        return m, tea.Quit
+func (p page) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+    if k, ok := msg.(tea.KeyPressMsg); ok && k.String() == "q" {
+        return p, tea.Quit
     }
-```
-
-For finer checks, `msg.Key()` returns a `tea.Key`:
-
-| Field       | Meaning                                                          |
-| ----------- | ---------------------------------------------------------------- |
-| `Code rune` | the key: `tea.KeyEnter`, `tea.KeyTab`, `tea.KeyEscape`, or `'a'` |
-| `Text`      | the printable text typed (empty for Enter, Tab, ctrl combos)     |
-| `Mod`       | modifiers: `tea.ModCtrl`, `tea.ModAlt`, `tea.ModShift`           |
-
-```go
-k := msg.Key()
-if k.Code == tea.KeyEnter && k.Mod == tea.ModAlt { /* alt+enter: newline */ }
-```
-
-In GoaTTY, prefer `key.Matches` from Bubbles (§3.3) over raw strings, so the
-same bindings drive the help bar.
-
-### Terminal size: `tea.WindowSizeMsg`
-
-```go
-type WindowSizeMsg struct{ Width, Height int }
-```
-
-Sent **once at startup and on every resize**. Store it and lay out the panes
-from it. Until it arrives, the size is 0, so don't render size-dependent things yet.
-
-```go
-case tea.WindowSizeMsg:
-    m.width, m.height = msg.Width, msg.Height
-    m.resizePanes()
-```
-
-### Other messages GoaTTY needs
-
-| Message                        | When                                                    | GoaTTY use                                                                   |
-| ------------------------------ | ------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `tea.PasteMsg{Content}`        | the user pastes text                                    | paste a long prompt in one go (`textarea` handles it if you forward the msg) |
-| `tea.BackgroundColorMsg`       | after `tea.RequestBackgroundColor`                      | `msg.IsDark()` picks light/dark styles                                       |
-| `tea.MouseClickMsg`            | click (needs `MouseMode`)                               | `msg.X`, `msg.Y` decide which pane gets focus                                |
-| `tea.FocusMsg` / `tea.BlurMsg` | terminal window gains/loses focus (needs `ReportFocus`) | pause the spinners                                                           |
-| `tea.QuitMsg`                  | program is quitting                                     | rarely needed                                                                |
-
-### Built-in commands
-
-| Command                      | What it does                                                           |
-| ---------------------------- | ---------------------------------------------------------------------- |
-| `tea.Quit`                   | exit cleanly (it is a `Cmd`: `return m, tea.Quit`)                     |
-| `tea.Batch(cmds...)`         | run several commands **concurrently**; nil ones are ignored            |
-| `tea.Sequence(cmds...)`      | run commands **one after another**, in order                           |
-| `tea.Tick(d, fn)`            | wait `d`, then send `fn(time)`. **Once only**: return it again to loop |
-| `tea.Every(d, fn)`           | like Tick but aligned to the system clock                              |
-| `tea.ClearScreen`            | clear and redraw                                                       |
-| `tea.RequestBackgroundColor` | ask the terminal; replies with `BackgroundColorMsg`                    |
-| `tea.ExecProcess(cmd, fn)`   | suspend the TUI and run an interactive program (e.g. `$EDITOR`)        |
-
-```go
-// Poll agent status every second
-type pollMsg time.Time
-func poll() tea.Cmd {
-    return tea.Tick(time.Second, func(t time.Time) tea.Msg { return pollMsg(t) })
-}
-// in Update:  case pollMsg: m.refreshStates(); return m, poll()   // re-arm the loop
-```
-
-```go
-// Open the prompt in $EDITOR, come back when it closes
-c := exec.Command(os.Getenv("EDITOR"), tmpFile)
-return m, tea.ExecProcess(c, func(err error) tea.Msg { return editorDoneMsg{err} })
-```
-
-### Getting data from goroutines into the UI
-
-GoaTTY's agents produce output **outside** the event loop. There are two
-patterns.
-
-**A. Channel + "wait" command (keeps everything inside Update):**
-
-```go
-func waitFor(ch <-chan tea.Msg) tea.Cmd {
-    return func() tea.Msg { return <-ch }  // blocks in a Cmd goroutine, not in the UI
+    return p, nil
 }
 
-// start:  go runAgent(prompt, m.stream); return m, waitFor(m.stream)
-// then:
-case agentChunkMsg:
-    m.appendOutput(string(msg))
-    return m, waitFor(m.stream)            // listen for the next chunk
-```
-
-**B. `Program.Send` (simplest when you hold the `*tea.Program`):**
-
-```go
-func (p *Program) Send(msg Msg) // safe from any goroutine; no-op after exit
-
-p := tea.NewProgram(newModel())
-go func() {
-    for chunk := range agentOutput {
-        p.Send(agentChunkMsg(chunk))
-    }
-}()
-p.Run()
-```
-
-Use B for long-lived streams (one per pane/agent), and A when a single request
-produces a bounded stream.
-`p.Quit()` and `p.Kill()` stop the program from outside.
-
-### Component messages: forward them
-
-Bubbles components are also models. **Anything you don't handle, pass to the
-components**, or they stop working (blink, scroll, typing):
-
-```go
-var cmd tea.Cmd
-m.input, cmd = m.input.Update(msg)   // returns the concrete textarea.Model, not tea.Model
-cmds = append(cmds, cmd)
-m.output, cmd = m.output.Update(msg)
-cmds = append(cmds, cmd)
-return m, tea.Batch(cmds...)
-```
-
----
-
-## 3. Bubbles (only the six GoaTTY uses)
-
-All v2 components: `New()` constructor, `Update(msg) (Model, tea.Cmd)`,
-`View() string`. Sizes use **setters/getters** (`SetWidth(w)` / `Width()`), not
-the exported fields from v1.
-
-### 3.1 `textarea`: the prompt box
-
-`import "charm.land/bubbles/v2/textarea"`
-
-| API                                                                       | What it does                            |
-| ------------------------------------------------------------------------- | --------------------------------------- |
-| `textarea.New()`                                                          | new multi-line input                    |
-| `.Focus() tea.Cmd` / `.Blur()`                                            | only a focused textarea accepts keys    |
-| `.Value() string`                                                         | the current text                        |
-| `.SetValue(s)` / `.Reset()`                                               | replace / clear the text                |
-| `.InsertString(s)`                                                        | insert at the cursor (e.g. a file path) |
-| `.SetWidth(w)` / `.SetHeight(h)`                                          | size (call on every resize)             |
-| `.Placeholder`, `.Prompt`, `.ShowLineNumbers`, `.CharLimit`, `.MaxHeight` | fields to configure                     |
-| `textarea.Blink`                                                          | command that starts the cursor blinking |
-
-```go
-ta := textarea.New()
-ta.Placeholder = "Ask the agent…"
-ta.ShowLineNumbers = false
-ta.SetHeight(3)
-ta.Focus()
-
-// on submit:
-prompt := strings.TrimSpace(m.input.Value())
-m.input.Reset()
-```
-
-Enter inserts a newline by default, so bind **send** to another key (e.g.
-`ctrl+s`) or intercept `enter` **before** forwarding the key to the textarea.
-
-### 3.2 `viewport`: scrolling agent output
-
-`import "charm.land/bubbles/v2/viewport"`
-
-| API                                                                                         | What it does                                 |
-| ------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `viewport.New(viewport.WithWidth(w), viewport.WithHeight(h))` or `viewport.New()` + setters | create                                       |
-| `.SetContent(s)`                                                                            | replace the whole text                       |
-| `.GotoBottom()` / `.GotoTop()`                                                              | jump (use GotoBottom for "follow output")    |
-| `.AtBottom() bool`                                                                          | is the user already at the end?              |
-| `.ScrollUp(n)` / `.ScrollDown(n)` / `.PageUp()` / `.HalfPageDown()`                         | manual scrolling                             |
-| `.SetWidth(w)` / `.SetHeight(h)`                                                            | size                                         |
-| `.SoftWrap`, `.MouseWheelEnabled`                                                           | wrap long lines; scroll with the mouse wheel |
-| `.TotalLineCount()`, `.ScrollPercent()`                                                     | for a scroll indicator                       |
-
-**Follow-the-output pattern**: only auto-scroll if the user hasn't scrolled up:
-
-```go
-case agentChunkMsg:
-    follow := m.output.AtBottom()
-    m.log.WriteString(string(msg))      // m.log is a *strings.Builder (see §8)
-    m.output.SetContent(m.log.String())
-    if follow {
-        m.output.GotoBottom()
-    }
-```
-
-The viewport handles arrow keys, PgUp/PgDn and the wheel in its own `Update`,
-as long as you forward messages to it.
-
-### 3.3 `key`: keybindings
-
-`import "charm.land/bubbles/v2/key"`
-
-| API                                                                      | What it does                           |
-| ------------------------------------------------------------------------ | -------------------------------------- |
-| `key.NewBinding(key.WithKeys("ctrl+s"), key.WithHelp("ctrl+s", "send"))` | define a binding                       |
-| `key.Matches(msg, b1, b2…) bool`                                         | does this key event match any binding? |
-| `b.SetEnabled(false)` / `b.Enabled()`                                    | disable it (also hides it in help)     |
-| `b.SetKeys(...)`                                                         | rebind at runtime (config file)        |
-
-```go
-type keyMap struct{ Send, Quit, NextPane, Split key.Binding }
-
-var keys = keyMap{
-    Send:     key.NewBinding(key.WithKeys("ctrl+s"), key.WithHelp("ctrl+s", "send")),
-    Quit:     key.NewBinding(key.WithKeys("ctrl+c"), key.WithHelp("ctrl+c", "quit")),
-    NextPane: key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "next pane")),
-    Split:    key.NewBinding(key.WithKeys("ctrl+n"), key.WithHelp("ctrl+n", "new agent")),
-}
-
-case tea.KeyPressMsg:
-    switch {
-    case key.Matches(msg, keys.Quit):
-        return m, tea.Quit
-    case key.Matches(msg, keys.NextPane):
-        m.focus = (m.focus + 1) % len(m.panes)
-    }
-```
-
-Disable `Send` while an agent is working: `keys.Send.SetEnabled(m.state != stateWorking)`.
-
-### 3.4 `help`: the keybinding bar
-
-`import "charm.land/bubbles/v2/help"`
-
-Your `keyMap` implements `help.KeyMap`:
-
-```go
-func (k keyMap) ShortHelp() []key.Binding  { return []key.Binding{k.Send, k.NextPane, k.Quit} }
-func (k keyMap) FullHelp() [][]key.Binding { return [][]key.Binding{{k.Send, k.Split}, {k.NextPane, k.Quit}} }
-```
-
-| API                                    | What it does                                              |
-| -------------------------------------- | --------------------------------------------------------- |
-| `help.New()`                           | new help model                                            |
-| `.View(keys) string`                   | renders `ShortHelp`, or `FullHelp` when `.ShowAll = true` |
-| `.SetWidth(w)`                         | truncates to fit                                          |
-| `.Styles = help.DefaultStyles(isDark)` | light/dark styles (v2 doesn't auto-detect)                |
-
-Toggle full help with `?`: `m.help.ShowAll = !m.help.ShowAll`.
-
-### 3.5 `spinner`: "agent is working"
-
-`import "charm.land/bubbles/v2/spinner"`
-
-| API                                                                    | What it does                           |
-| ---------------------------------------------------------------------- | -------------------------------------- |
-| `spinner.New(spinner.WithSpinner(spinner.Dot), spinner.WithStyle(st))` | create                                 |
-| `.Tick` (a `tea.Cmd`)                                                  | start animating                        |
-| `.Update(msg)` on `spinner.TickMsg`                                    | advance a frame; returns the next tick |
-| `.View()`                                                              | current frame                          |
-
-Styles include `Line`, `Dot`, `MiniDot`, `Jump`, `Pulse`, `Points`, `Globe`,
-`Moon`, `Meter` and `Ellipsis`.
-
-```go
-// start when the agent starts working:
-return m, m.spin.Tick
-// keep it going only while working; returning nil stops the loop:
-case spinner.TickMsg:
-    if m.state != stateWorking {
-        return m, nil
-    }
-    var cmd tea.Cmd
-    m.spin, cmd = m.spin.Update(msg)
-    return m, cmd
-```
-
-With several agent panes, give each its own spinner. `TickMsg` carries an ID, and
-each spinner ignores ticks that aren't its own.
-
-### 3.6 `list`: the session picker and the skill picker
-
-`import "charm.land/bubbles/v2/list"`
-
-A scrollable, filterable list. GoaTTY uses it twice: the session picker
-(*"Which session do you want to resume?"*, VISION task 3.2) and the
-multi-select skill picker (task 7.5).
-
-| API | What it does |
-| --- | ------------ |
-| `list.Item` interface: `FilterValue() string` | what typing `/` filters on |
-| `list.DefaultItem`: `Item` + `Title()` + `Description()` | the two lines the default delegate draws |
-| `list.New(items, list.NewDefaultDelegate(), w, h)` | create |
-| `l.Title = "…"` | the header line |
-| `l.SelectedItem() Item` / `l.Index() int` | the highlighted row |
-| `l.Items()` / `l.SetItems(items) tea.Cmd` | read / replace all rows |
-| `l.SetItem(i, item) tea.Cmd` | replace one row (toggle a checkbox) |
-| `l.SetSize(w, h)` | size (call on every resize) |
-| `l.SettingFilter() bool` | the user is typing in the filter box |
-| `l.SetFilteringEnabled`, `SetShowHelp`, `SetShowStatusBar`, `SetShowTitle` | trim the chrome (compact mode) |
-| `l.Styles = list.DefaultStyles(isDark)` | light/dark styles |
-
-**Two rules:** forward unhandled messages to `l.Update`, and **don't
-intercept keys while `l.SettingFilter()` is true**, or the user can't type a
-filter containing `j`, `k` or a space.
-
-✅ The multi-select skill picker. Driven headlessly with the keys
-<kbd>j</kbd> <kbd>space</kbd> <kbd>enter</kbd> (`tea.WithInput`), it returned
-`[bubbletea lipgloss-layout]`:
-
-```go
-type skillItem struct {
-    name, desc string
-    checked    bool
-}
-
-func (i skillItem) Title() string {
-    if i.checked {
-        return "[x] " + i.name
-    }
-    return "[ ] " + i.name
-}
-func (i skillItem) Description() string { return i.desc }
-func (i skillItem) FilterValue() string { return i.name }
-
-type skillPicker struct {
-    list     list.Model
-    selected []string
-}
-
-func newSkillPicker(subtag string, items []list.Item) skillPicker {
-    l := list.New(items, list.NewDefaultDelegate(), 60, 14)
-    l.Title = "Which skills should this agent load? (" + subtag + ")"
-    return skillPicker{list: l}
-}
-
-func (m skillPicker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-    switch msg := msg.(type) {
-    case tea.WindowSizeMsg:
-        m.list.SetSize(msg.Width, msg.Height)
-    case tea.KeyPressMsg:
-        if m.list.SettingFilter() {
-            break // typing a filter: the list gets every key
-        }
-        switch msg.String() {
-        case "space": // in v2 the space bar is "space", not " "
-            if it, ok := m.list.SelectedItem().(skillItem); ok {
-                it.checked = !it.checked
-                return m, m.list.SetItem(m.list.Index(), it)
-            }
-        case "enter":
-            for _, li := range m.list.Items() {
-                if it := li.(skillItem); it.checked {
-                    m.selected = append(m.selected, it.name)
-                }
-            }
-            return m, tea.Quit
-        }
-    }
-    var cmd tea.Cmd
-    m.list, cmd = m.list.Update(msg)
-    return m, cmd
-}
-```
-
-**The session picker** uses the same pieces: one item per session, with the
-tree drawn into `Title()` (`★ api-work`, `  ├ ◆ ui-builder`) and a
-`selectable bool` field; on `enter`, ignore rows that aren't selectable (the
-specialists come with their orchestrator).
-
-> Testing tip: `tea.NewProgram(m, tea.WithInput(strings.NewReader("j \r")),
-> tea.WithOutput(io.Discard), tea.WithWindowSize(80, 20))`, then inspect the
-> model `Run()` returns. That's how the picker above was checked.
-
----
-
-## 4. Lip Gloss: styling and layout
-
-`import "charm.land/lipgloss/v2"`
-
-### Styles
-
-A `Style` is an **immutable value**: every method returns a new copy, so you
-can define base styles once and derive from them.
-
-```go
-var (
-    pane = lipgloss.NewStyle().
-        Border(lipgloss.RoundedBorder()).
-        BorderForeground(lipgloss.Color("240")).   // dim when not focused
-        Padding(0, 1)
-
-    focusedPane = pane.BorderForeground(lipgloss.Color("63")) // derived copy, purple
-
-    statusBar = lipgloss.NewStyle().
-        Foreground(lipgloss.Color("#FAFAFA")).
-        Background(lipgloss.Color("#7D56F4")).
-        Bold(true).
-        Padding(0, 1)
-)
-
-out := focusedPane.Width(40).Height(10).Render(content)  // Render(strs ...string) string
-```
-
-| Method group | Methods                                                                                                                                                               |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Color        | `Foreground(c)`, `Background(c)`, with `lipgloss.Color("63")` (ANSI 256) or `lipgloss.Color("#7D56F4")` (hex)                                                         |
-| Text         | `Bold`, `Italic`, `Faint`, `Underline`, `Reverse`, `Strikethrough`                                                                                                    |
-| Box          | `Padding(v, h)` / `Padding(t, r, b, l)`, `Margin(...)`, `Width(n)`, `Height(n)`, `MaxWidth(n)`, `MaxHeight(n)`                                                        |
-| Border       | `Border(lipgloss.RoundedBorder())`, `NormalBorder()`, `ThickBorder()`, `DoubleBorder()`, `HiddenBorder()`; `BorderForeground(c)`; `BorderTop(false)` to drop one side |
-| Alignment    | `Align(lipgloss.Center)`, `AlignVertical(lipgloss.Bottom)`                                                                                                            |
-| Measuring    | `GetFrameSize() (x, y int)`: border + padding + margin, used to size content inside a box                                                                             |
-| Output       | `Render(s...) string`                                                                                                                                                 |
-
-**`GetFrameSize` is the key to correct pane sizes.** Subtract the frame from the
-space you give a component, or the borders push the layout off-screen:
-
-```go
-fx, fy := pane.GetFrameSize()
-m.output.SetWidth(paneWidth - fx)
-m.output.SetHeight(paneHeight - fy)
-```
-
-### Layout functions
-
-| Function                                      | What it does                                                                                      | GoaTTY use                              |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `lipgloss.JoinHorizontal(pos, a, b, …)`       | put blocks side by side; `pos` aligns them vertically (`Top`/`Center`/`Bottom`)                   | panes left/right                        |
-| `lipgloss.JoinVertical(pos, a, b, …)`         | stack blocks; `pos` aligns horizontally (`Left`/`Center`/`Right`)                                 | output / input / status bar             |
-| `lipgloss.Place(w, h, hPos, vPos, s)`         | center (or align) `s` in a `w×h` box                                                              | "no agents yet" splash, dialogs         |
-| `lipgloss.PlaceHorizontal(w, pos, s)`         | align in a width                                                                                  | right-align the clock in the status bar |
-| `lipgloss.Width(s)` / `Height(s)` / `Size(s)` | **visible** size of a rendered string, ignoring ANSI codes and counting wide characters correctly | always use these, never `len()`         |
-
-`Position` is a float: `0` is left/top, `0.5` is center and `1` is right/bottom.
-The constants `lipgloss.Left`, `Center`, `Right`, `Top` and `Bottom` name them.
-
-```go
-// Two agent panes side by side, status bar below
-left  := focusedPane.Width(m.width/2 - 2).Render(m.panes[0].View())
-right := pane.Width(m.width/2 - 2).Render(m.panes[1].View())
-ui := lipgloss.JoinVertical(lipgloss.Left,
-    lipgloss.JoinHorizontal(lipgloss.Top, left, right),
-    statusBar.Width(m.width).Render("2 agents • 1 working"),
-)
-```
-
-```go
-// Status bar with left and right parts
-leftPart  := statusBar.Render("GoaTTY")
-rightPart := statusBar.Render(time.Now().Format("15:04"))
-gap := m.width - lipgloss.Width(leftPart) - lipgloss.Width(rightPart)
-bar := leftPart + strings.Repeat(" ", max(gap, 0)) + rightPart
-```
-
-### Light and dark terminals
-
-v2 removed `AdaptiveColor`, so pick colors yourself from the background:
-
-```go
-func (m model) Init() tea.Cmd { return tea.RequestBackgroundColor }
-
-case tea.BackgroundColorMsg:
-    ld := lipgloss.LightDark(msg.IsDark())       // returns func(light, dark color.Color) color.Color
-    m.accent = ld(lipgloss.Color("#5A3FC0"), lipgloss.Color("#9D7CFF"))
-    m.help.Styles = help.DefaultStyles(msg.IsDark())
-```
-
----
-
-## 5. GoaTTY recipes
-
-### Agent state in the model
-
-```go
-type agentState int
-
-const (
-    stateIdle agentState = iota
-    stateWorking
-    stateBlocked
-)
-
-type agentPane struct {
-    name   string
-    state  agentState
-    output viewport.Model
-    log    *strings.Builder   // pointer! see the gotcha in §8
-    spin   spinner.Model
-}
-
-type model struct {
-    width, height int
-    panes         []agentPane
-    focus         int            // index of the focused pane
-    input         textarea.Model
-    help          help.Model
-}
-```
-
-### Route keys to the focused pane
-
-```go
-case tea.KeyPressMsg:
-    if key.Matches(msg, keys.NextPane) {
-        m.focus = (m.focus + 1) % len(m.panes)
-        return m, nil
-    }
-    p := &m.panes[m.focus]
-    var cmd tea.Cmd
-    p.output, cmd = p.output.Update(msg)   // only the focused pane scrolls
-    return m, cmd
-```
-
-### Focus a pane by clicking
-
-```go
-// View: v.MouseMode = tea.MouseModeCellMotion
-case tea.MouseClickMsg:
-    paneW := m.width / len(m.panes)
-    m.focus = min(msg.X/paneW, len(m.panes)-1)
-```
-
-### Messages from many agents
-
-Tag each message with its pane, so `Update` knows where it goes:
-
-```go
-type agentChunkMsg struct {
-    pane int
-    text string
-}
-
-// one goroutine per agent:
-go func(i int) {
-    for chunk := range agents[i].Output {
-        p.Send(agentChunkMsg{pane: i, text: chunk})
-    }
-}(i)
-```
-
----
-
-## 6. Full working skeleton
-
-This compiles against the versions above and was **run in a real terminal**:
-typing, `ctrl+s` to send, streamed output, spinner while working, and `ctrl+c`
-to quit (exit 0). It uses a fake agent; replace `fakeAgent` with a real
-process.
-
-```go
-package main
-
-import (
-    "fmt"
-    "os"
-    "strings"
-    "time"
-
-    "charm.land/bubbles/v2/help"
-    "charm.land/bubbles/v2/key"
-    "charm.land/bubbles/v2/spinner"
-    "charm.land/bubbles/v2/textarea"
-    "charm.land/bubbles/v2/viewport"
-    tea "charm.land/bubbletea/v2"
-    "charm.land/lipgloss/v2"
-)
-
-type agentState int
-
-const (
-    stateIdle agentState = iota
-    stateWorking
-    stateBlocked
-)
-
-func (s agentState) String() string {
-    return [...]string{"idle", "working", "blocked"}[s]
-}
-
-// Messages: the only way data enters Update.
-type agentChunkMsg string // a piece of streamed agent output
-type agentDoneMsg struct{ err error }
-
-type keyMap struct {
-    Send, Quit, NextPane key.Binding
-}
-
-func (k keyMap) ShortHelp() []key.Binding  { return []key.Binding{k.Send, k.NextPane, k.Quit} }
-func (k keyMap) FullHelp() [][]key.Binding { return [][]key.Binding{k.ShortHelp()} }
-
-var keys = keyMap{
-    Send:     key.NewBinding(key.WithKeys("ctrl+s"), key.WithHelp("ctrl+s", "send")),
-    Quit:     key.NewBinding(key.WithKeys("ctrl+c"), key.WithHelp("ctrl+c", "quit")),
-    NextPane: key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "next pane")),
-}
-
-type model struct {
-    width, height int
-    output        viewport.Model
-    input         textarea.Model
-    spin          spinner.Model
-    help          help.Model
-    state         agentState
-    log           *strings.Builder // pointer: the model is copied on every Update
-    stream        chan tea.Msg
-}
-
-var (
-    paneStyle   = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("63"))
-    statusStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#FAFAFA")).Background(lipgloss.Color("#7D56F4")).Padding(0, 1)
-)
-
-func newModel() model {
-    ta := textarea.New()
-    ta.Placeholder = "Ask the agent…"
-    ta.ShowLineNumbers = false
-    ta.SetHeight(3)
-    ta.Focus() // focus HERE: changes made in Init are lost (value receiver)
-    return model{
-        output: viewport.New(),
-        input:  ta,
-        spin:   spinner.New(spinner.WithSpinner(spinner.Dot)),
-        help:   help.New(),
-        log:    &strings.Builder{},
-    }
-}
-
-func (m model) Init() tea.Cmd {
-    return tea.Batch(textarea.Blink, tea.RequestBackgroundColor)
-}
-
-// fakeAgent streams chunks into a channel; a real one would read a PTY.
-func fakeAgent(prompt string, out chan<- tea.Msg) {
-    for _, w := range strings.Fields("echo: " + prompt) {
-        time.Sleep(150 * time.Millisecond)
-        out <- agentChunkMsg(w + " ")
-    }
-    out <- agentDoneMsg{}
-}
-
-// waitFor turns "receive one message from the channel" into a Cmd.
-func waitFor(ch <-chan tea.Msg) tea.Cmd {
-    return func() tea.Msg { return <-ch }
-}
-
-func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-    var cmds []tea.Cmd
-    switch msg := msg.(type) {
-    case tea.WindowSizeMsg:
-        m.width, m.height = msg.Width, msg.Height
-        frameW, frameH := paneStyle.GetFrameSize()
-        m.input.SetWidth(msg.Width - frameW)
-        m.output.SetWidth(msg.Width - frameW)
-        m.output.SetHeight(msg.Height - frameH*2 - m.input.Height() - 2)
-        m.help.SetWidth(msg.Width)
-    case tea.BackgroundColorMsg:
-        m.help.Styles = help.DefaultStyles(msg.IsDark())
-    case tea.KeyPressMsg:
-        switch {
-        case key.Matches(msg, keys.Quit):
-            return m, tea.Quit
-        case key.Matches(msg, keys.Send):
-            prompt := strings.TrimSpace(m.input.Value())
-            if prompt == "" || m.state == stateWorking {
-                return m, nil
-            }
-            m.input.Reset()
-            m.log.WriteString("> " + prompt + "\n")
-            m.output.SetContent(m.log.String())
-            m.state = stateWorking
-            m.stream = make(chan tea.Msg)
-            go fakeAgent(prompt, m.stream)
-            return m, tea.Batch(waitFor(m.stream), m.spin.Tick)
-        }
-    case agentChunkMsg:
-        m.log.WriteString(string(msg))
-        m.output.SetContent(m.log.String())
-        m.output.GotoBottom()
-        return m, waitFor(m.stream) // keep listening
-    case agentDoneMsg:
-        m.log.WriteString("\n")
-        m.state = stateIdle
-        return m, nil
-    case spinner.TickMsg:
-        if m.state != stateWorking {
-            return m, nil // stop the spinner loop
-        }
-        var cmd tea.Cmd
-        m.spin, cmd = m.spin.Update(msg)
-        return m, cmd
-    }
-    var cmd tea.Cmd
-    m.input, cmd = m.input.Update(msg)
-    cmds = append(cmds, cmd)
-    m.output, cmd = m.output.Update(msg)
-    cmds = append(cmds, cmd)
-    return m, tea.Batch(cmds...)
-}
-
-func (m model) View() tea.View {
-    status := m.state.String()
-    if m.state == stateWorking {
-        status = m.spin.View() + " " + status
-    }
-    ui := lipgloss.JoinVertical(lipgloss.Left,
-        paneStyle.Render(m.output.View()),
-        paneStyle.Render(m.input.View()),
-        statusStyle.Render("agent: "+status),
-        m.help.View(keys),
-    )
-    v := tea.NewView(ui)
+func (p page) View() tea.View {
+    v := tea.NewView(lipgloss.Place(80, 24, lipgloss.Center, lipgloss.Center, p.text))
     v.AltScreen = true
-    v.WindowTitle = "GoaTTY"
     return v
 }
 
-func main() {
-    if _, err := tea.NewProgram(newModel()).Run(); err != nil {
-        fmt.Fprintln(os.Stderr, "error:", err)
-        os.Exit(1)
-    }
-}
+prog := tea.NewProgram(page{"under construction"},
+    tea.WithInput(pipeReader),       // keys from the window
+    tea.WithOutput(emulatorWriter),  // into the emulator
+    tea.WithWindowSize(cols, rows))
 ```
 
-To try it: `go get charm.land/bubbles/v2` (the project doesn't depend on Bubbles
-yet), then paste it into `cmd/goatty/main.go`.
+Gotchas worth knowing:
 
-> Why `*strings.Builder` and not `strings.Builder`? The model is copied on
-> every `Update`, and Go **panics** when a non-empty `strings.Builder` is copied
-> and written to (`illegal use of non-zero Builder copied by value`). The first
-> draft of this skeleton had exactly that bug. The same applies to anything that
-> must not be copied (`sync.Mutex`, `bytes.Buffer` you share): keep a pointer
-> in the model.
+| Symptom                                | Cause                                                       | Fix                                       |
+| -------------------------------------- | ----------------------------------------------------------- | ----------------------------------------- |
+| `have View() string, want View() tea.View` | v1 code                                                 | return `tea.NewView(s)`                   |
+| State changes in `Init` are lost       | value receivers; `Init` returns only a command              | set state in the constructor              |
+| Keys fire twice                        | `tea.KeyMsg` matches press and release                      | match `tea.KeyPressMsg`                   |
+| Space does nothing                     | matched `" "`                                               | v2 calls it `"space"`                     |
+| Panic copying a `strings.Builder`      | a non-copyable value in a model that gets copied            | keep a pointer                            |
+| No alternate screen                    | v2 removed `WithAltScreen`                                  | `v.AltScreen = true` in `View`            |
 
 ---
 
-## 7. Glamour: rendering skills (Markdown)
+## 12. Gotchas
 
-`import "charm.land/glamour/v2"`
-
-The skills viewer shows `SKILL.md` and `SPECIALIST.md` files as styled
-Markdown inside a `viewport`.
-
-| API | What it does |
-| --- | ------------ |
-| `glamour.NewTermRenderer(opts...) (*TermRenderer, error)` | a renderer |
-| `glamour.WithStandardStyle("dark")` | built-in style: `dark`, `light`, `notty`, `ascii`, `dracula`, `tokyo-night`, `pink` |
-| `glamour.WithWordWrap(width)` | wrap at the viewport's width |
-| `r.Render(markdown) (string, error)` | the styled text |
-
-✅ Rendered a heading and bold text at width 60:
-
-```go
-func renderSkill(md string, width int, dark bool) tea.Cmd {
-    return func() tea.Msg { // rendering is slow-ish: do it in a Cmd, not in View
-        style := "light"
-        if dark {
-            style = "dark"
-        }
-        r, err := glamour.NewTermRenderer(glamour.WithStandardStyle(style), glamour.WithWordWrap(width))
-        if err != nil {
-            return skillRenderedMsg{err: err}
-        }
-        out, err := r.Render(md)
-        return skillRenderedMsg{text: out, err: err}
-    }
-}
-
-// in Update:
-case skillRenderedMsg:
-    m.viewer.SetContent(msg.text) // a viewport.Model
-```
-
-- Pass only the Markdown **body** (strip the YAML frontmatter first; the
-  splitter is in SERVER_API_GUIDE §7).
-- Re-render on `tea.WindowSizeMsg` (the wrap width changed) and on
-  `tea.BackgroundColorMsg` (dark/light); cache the result per width.
-
-The terminal side (PTY, emulator, keys, OSC 133, snapshots) is in
-[SERVER_API_GUIDE.md](SERVER_API_GUIDE.md).
-
----
-
-## 8. Gotchas cheat sheet
-
-| Symptom                                                  | Cause                                                                                          | Fix                                                           |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `have View() string, want View() tea.View`               | v1 code                                                                                        | `func (m model) View() tea.View { return tea.NewView(s) }`    |
-| Typing does nothing                                      | textarea not focused, or focused inside `Init`                                                 | `ta.Focus()` in the constructor; forward msgs to the textarea |
-| Component frozen (no blink/scroll)                       | message not forwarded                                                                          | `m.x, cmd = m.x.Update(msg)` for unhandled msgs               |
-| Spinner/tick runs once                                   | `Tick` is one-shot                                                                             | return the tick command again from `Update`                   |
-| Keys fire on release too                                 | `tea.KeyMsg` matches press **and** release (releases arrive when keyboard enhancements are on) | match `tea.KeyPressMsg`                                       |
-| Layout overflows by 2 columns                            | forgot borders/padding                                                                         | subtract `style.GetFrameSize()`                               |
-| Box misaligned with accents/emoji                        | `len()` counts bytes                                                                           | `lipgloss.Width(s)`                                           |
-| UI freezes                                               | blocking work in `Update`                                                                      | move it into a `tea.Cmd` or goroutine + `p.Send`              |
-| `vp.Width = 80` doesn't compile                          | v2 uses setters                                                                                | `vp.SetWidth(80)`, `vp.Width()`                               |
-| Panic: `illegal use of non-zero Builder copied by value` | `strings.Builder` (or a mutex) stored by value in a model that gets copied                     | store a pointer: `log *strings.Builder`                       |
-| Can't type `j`/space in the list filter | intercepting keys while filtering | skip your key handling when `l.SettingFilter()` |
-| Space bar does nothing | matched `" "` | in v2 the key string is `"space"` |
-| No alt screen                                            | v2 removed `tea.WithAltScreen()`                                                               | `v.AltScreen = true` in `View`                                |
+| Symptom                                     | Cause                                                         | Fix                                                                    |
+| ------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| The Vulkan build draws with OpenGL          | both backends compiled in; Gio tries OpenGL first             | build with `-tags noopengl`                                            |
+| Hyprland rules don't match the window       | no app id                                                     | `app.ID = "goatty"` before the first window                            |
+| Window freezes                              | the loop stopped draining `w.Event()`                         | never block in the loop; drain retired windows too                     |
+| Every letter typed twice                    | printable keys sent from both `key.Event` and `EditEvent`     | printable text only from `EditEvent`                                   |
+| Tab does nothing                            | Gio uses Tab for focus                                        | a `key.Filter` with `Name: key.NameTab`                                |
+| Borders have gaps, rounded corners misalign | font glyphs don't fill the cell                               | draw U+2500–U+259F and braille as shapes                               |
+| A symbol pushes the rest of the row         | the fallback glyph has another advance                        | pin each glyph cluster to its column                                   |
+| Icons show as boxes                         | the font has no Nerd Font glyphs                              | a Nerd Font first in the typeface list, symbol fonts after it          |
+| Emoji draw as outlines                      | bitmap glyphs skipped                                         | add `shaper.Bitmaps(glyphs)` after the outline                         |
+| The window vanishes under fast resizes      | Gio panics on a lost Vulkan device                            | recover around `e.Frame`, reopen, retire the old window                |
+| Window closes when switching sessions       | old terminal released before the new one was installed        | install first, release after                                           |
+| A menu row jumps while it refreshes         | selection kept by index                                       | keep it by `Key`                                                       |
+| A crash leaves no trace                     | the window was started by Hyprland, stderr goes nowhere       | `window.log` and `debug.SetCrashOutput`                                |
