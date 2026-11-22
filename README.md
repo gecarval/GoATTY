@@ -42,6 +42,10 @@ Run it with `bin/vulkan/goatty` or `bin/opengl/goatty` (or `go run
 Install by copying the binary into your `PATH`; `docs/goatty.1` is the man
 page and `packaging/goatty.service` an optional systemd user unit.
 
+Every setting, with its default and what it does, is in
+[`docs/config.example.toml`](docs/config.example.toml); copy it to
+`~/.config/goatty/config.toml` and change what you need.
+
 Releases are built with GoReleaser (`.goreleaser.yaml`), and
 `packaging/aur/PKGBUILD` is the `goatty-bin` AUR package.
 

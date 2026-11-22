@@ -1,6 +1,8 @@
 package config
 
 import (
+	"github.com/BurntSushi/toml"
+
 	"os"
 	"path/filepath"
 	"regexp"
@@ -119,4 +121,74 @@ func TestMCPToken(t *testing.T) {
 	if tok, err := c.MCPToken(); err != nil || tok != "from-file" {
 		t.Fatalf("token_file: %q %v", tok, err)
 	}
+}
+
+// docExample returns the config block of DOCUMENTATION.md §12.
+func docExample(t *testing.T) string {
+	t.Helper()
+	doc, err := os.ReadFile("../../docs/DOCUMENTATION.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile("(?s)```toml\n(# ~/.config/goatty/config.toml.*?)```").FindSubmatch(doc)
+	if m == nil {
+		t.Fatal("no config example in DOCUMENTATION.md")
+	}
+	return string(m[1])
+}
+
+// TestExampleFileMatchesDocs keeps docs/config.example.toml and the guide's
+// §12 the same text.
+func TestExampleFileMatchesDocs(t *testing.T) {
+	file, err := os.ReadFile("../../docs/config.example.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(file) != docExample(t) {
+		t.Fatal("docs/config.example.toml differs from DOCUMENTATION.md §12: copy one over the other")
+	}
+}
+
+// TestExampleListsEveryOption fails when an option exists in the code but
+// not in the documented example (the MCP token, documented as comments,
+// excepted).
+func TestExampleListsEveryOption(t *testing.T) {
+	var buf strings.Builder
+	if err := toml.NewEncoder(&buf).Encode(Default()); err != nil {
+		t.Fatal(err)
+	}
+	var defaults, example map[string]any
+	if _, err := toml.Decode(buf.String(), &defaults); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := toml.Decode(docExample(t), &example); err != nil {
+		t.Fatal(err)
+	}
+	have := map[string]bool{}
+	for _, k := range keyPaths("", example) {
+		have[k] = true
+	}
+	skip := map[string]bool{"mcp.token": true, "mcp.token_file": true, "mcp.token_env": true}
+	for _, k := range keyPaths("", defaults) {
+		if !have[k] && !skip[k] {
+			t.Errorf("option %s is missing from the documented example", k)
+		}
+	}
+}
+
+// keyPaths flattens a decoded TOML document into dotted option names.
+func keyPaths(prefix string, m map[string]any) []string {
+	var out []string
+	for k, v := range m {
+		name := k
+		if prefix != "" {
+			name = prefix + "." + k
+		}
+		if sub, ok := v.(map[string]any); ok {
+			out = append(out, keyPaths(name, sub)...)
+			continue
+		}
+		out = append(out, name)
+	}
+	return out
 }

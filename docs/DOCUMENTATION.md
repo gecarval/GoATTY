@@ -607,14 +607,6 @@ load it until you give it a subtag.
 Choose which folders agents may load skills from:
 
 ```toml
-[specialists]
-show  = "tabs"                    # how a specialist appears: "tabs" (tabs in the
-                                  # orchestrator's window), "window" (its own, on the
-                                  # orchestrator's workspace) or "hidden" (no window
-                                  # until it needs you: then its window opens)
-trust = "auto"                    # "auto": answer the agent's "trust this folder?"
-                                  # for specialists; "ask": leave it to you
-
 [skills]
 sources = ["goatty"]   # add "claude-global" and/or "claude-project"
 ```
@@ -654,9 +646,9 @@ it and the agent with **Ctrl+Shift+]** and **Ctrl+Shift+[**, and close it with
 **Ctrl+Shift+W**.
 
 A helper pane opens under the terminal, after a blank line and a thin rule,
-or beside it in a wide window (`[window] helper_split`: `"auto"`, `"down"`
-or `"right"`). Under the rule it says what an agent's helper runs and that
-Ctrl+Shift+W closes it. A session has one helper pane at a time by default
+or beside it past a thin rule column in a wide window (`[window]
+helper_split`: `"auto"`, `"down"` or `"right"`). A helper an agent opened
+shows what it runs, and why, inside its rule. A session has one helper pane at a time by default
 (`[window] max_helpers`; `0` means no limit, and more stack in the helper
 area): Ctrl+Shift+Enter then focuses the open one, and an agent's
 `open_input_pane` is refused until it closes.
@@ -941,8 +933,18 @@ requires a token.
 ## 12. Configuration
 
 Everything lives in `~/.config/goatty/config.toml`. The file is optional:
-every option has a default, so leave out anything you don't change. This is
-the complete file, with every option set to its default:
+every option has a default, so leave out anything you don't change.
+
+The complete file, with every option at its default and a comment on what it
+does, ships as [`docs/config.example.toml`](config.example.toml). Copy it to
+start from every option, then change what you need:
+
+```sh
+mkdir -p ~/.config/goatty
+cp docs/config.example.toml ~/.config/goatty/config.toml
+```
+
+Here it is:
 
 ```toml
 # ~/.config/goatty/config.toml
@@ -1032,6 +1034,14 @@ on = ["blocked", "done"]          # agent states that send a desktop
 [orchestration]
 max_orchestrators = 0             # orchestrators at once, per user; 0 = no limit
 max_specialists   = 0             # specialists per orchestrator; 0 = no limit
+
+[specialists]
+show  = "tabs"                    # how a specialist appears: "tabs" (tabs in the
+                                  # orchestrator's window), "window" (its own, on the
+                                  # orchestrator's workspace) or "hidden" (no window
+                                  # until it needs you: then its window opens)
+trust = "auto"                    # "auto": answer the agent's "trust this folder?"
+                                  # for specialists; "ask": leave it to you
 
 [skills]
 sources = ["goatty"]              # skill folders agents may load from:
