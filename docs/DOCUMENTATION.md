@@ -181,6 +181,7 @@ has the same action, GoaTTY uses kitty's key.
 | Ctrl+Shift+W                                         | close the helper pane |
 | Ctrl+Shift+] / Ctrl+Shift+[                          | focus the next / previous pane |
 | Ctrl+Shift+S                                         | session picker: switch this window to another session |
+| Ctrl+Shift+Left / Right                              | previous / next tab, when specialists show as tabs (§6) |
 | Ctrl+Shift+O                                         | make this window's agent an orchestrator (§6) |
 | Ctrl+Shift+F1                                        | help |
 
@@ -500,6 +501,22 @@ skill tells it not to. You can always close a specialist's window yourself.
 **How an orchestrator catches up** on a specialist, cheapest first: its
 report, then the end of its transcript (`read_transcript`), then its live
 screen (`read_pane`).
+
+### Where specialists appear
+
+`[specialists] show` (§12) decides:
+
+- `"window"` (the default): each specialist gets its own window on the
+  orchestrator's workspace, opened without taking your focus.
+- `"tabs"`: the orchestrator's window shows tabs, like a browser's: the
+  orchestrator and each specialist. Click one or use Ctrl+Shift+Left/Right;
+  a tab whose agent needs you has an orange dot.
+- `"hidden"`: no window at all, until the specialist needs you (a question
+  or an approval); then its window opens.
+
+When a specialist's agent asks whether to trust the folder, GoaTTY answers
+yes for you (`trust = "auto"`), since its orchestrator already works there;
+set `trust = "ask"` to answer it yourself in the specialist's window.
 
 ### When the orchestrator quits
 
