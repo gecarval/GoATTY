@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -48,7 +49,7 @@ var run = func(args ...string) ([]byte, error) {
 	defer cancel()
 	out, err := exec.CommandContext(ctx, "hyprctl", args...).Output()
 	if err != nil {
-		return nil, fmt.Errorf("hyprctl %s: %w", strings.Join(args, " "), err)
+		return out, fmt.Errorf("hyprctl %s: %w", strings.Join(args, " "), err)
 	}
 	return out, nil
 }
@@ -122,14 +123,12 @@ func SilentExecRule(workspace int, argv []string) string {
 // OpenSilently runs argv (a goatty command that opens a window) on a
 // workspace, leaving focus where it is.
 func OpenSilently(workspace int, argv []string) error {
-	_, err := run("dispatch", "exec", SilentExecRule(workspace, argv))
-	return err
+	return dispatch("exec " + SilentExecRule(workspace, argv))
 }
 
 // FocusWindow focuses a window by address.
 func FocusWindow(address string) error {
-	_, err := run("dispatch", "focuswindow", "address:"+address)
-	return err
+	return dispatch("focuswindow address:" + address)
 }
 
 func shellQuote(s string) string {
@@ -144,6 +143,33 @@ func shellQuote(s string) string {
 // MoveToWorkspace moves a process's window to a workspace without
 // following it.
 func MoveToWorkspace(pid, workspace int) error {
-	_, err := run("dispatch", "movetoworkspacesilent", fmt.Sprintf("%d,pid:%d", workspace, pid))
+	return dispatch(fmt.Sprintf("movetoworkspacesilent %d,pid:%d", workspace, pid))
+}
+
+// luaMode is set once Hyprland turned out to run a Lua config, whose
+// `hyprctl dispatch` takes a Lua expression instead of a dispatcher line.
+var luaMode atomic.Bool
+
+// dispatch runs a classic dispatcher line ("exec [workspace 2 silent] cmd",
+// "focuswindow address:0x..."). With a Lua config it goes through
+// hl.dsp.exec_raw, which takes the same line.
+func dispatch(line string) error {
+	if !luaMode.Load() {
+		out, err := run("dispatch", line)
+		if err == nil && !strings.Contains(string(out), "dispatch in lua") {
+			return nil
+		}
+		if !strings.Contains(string(out), "lua") && !strings.Contains(fmt.Sprint(err), "exit status 7") {
+			return err
+		}
+		luaMode.Store(true)
+	}
+	_, err := run("dispatch", LuaDispatch(line))
 	return err
+}
+
+// LuaDispatch wraps a dispatcher line for a Lua config.
+func LuaDispatch(line string) string {
+	esc := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`).Replace(line)
+	return `hl.dsp.exec_raw("` + esc + `")`
 }

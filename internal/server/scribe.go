@@ -291,6 +291,9 @@ func (s *Server) setState(se *sess, st string) {
 		return
 	}
 	se.state = st
+	if st == agents.Blocked && se.parent != nil {
+		s.showSpecialist(se) // a hidden specialist shows itself when it needs you
+	}
 	s.refresh(se)
 	if slices.Contains(s.cfg.Notify.On, st) && !se.starting {
 		s.notifyState(se, st)

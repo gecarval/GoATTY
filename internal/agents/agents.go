@@ -108,6 +108,28 @@ func StartupPrompt(lines []string) string {
 	return ""
 }
 
+// trustRe is the folder trust question in particular.
+var trustRe = regexp.MustCompile(`(?i)do you trust|trust (this|the) (folder|directory|workspace|files|project)`)
+
+// TrustAnswer returns the keys that accept an agent's folder trust question
+// on screen ("" when there is none): Enter when the cursor is already on the
+// yes option, else 1, the first option, which is yes in every agent seen.
+func TrustAnswer(lines []string) string {
+	q := StartupPrompt(lines)
+	if q == "" || !trustRe.MatchString(q) {
+		return ""
+	}
+	for _, l := range lines {
+		if choiceRe.MatchString(l) {
+			if strings.Contains(strings.ToLower(l), "yes") || strings.Contains(strings.ToLower(l), "trust") {
+				return "\r"
+			}
+			return "1"
+		}
+	}
+	return "1"
+}
+
 // workingRe shows an agent busy with a turn, per agent.
 var workingRe = map[string]*regexp.Regexp{
 	"claude":   regexp.MustCompile(`(?i)esc to interrupt|\(\d+s · .*tokens`),

@@ -290,6 +290,9 @@ func (s *Server) relaunch(se *sess, sv *saved) {
 		_ = p.Paste(line)
 		_ = p.Key(enterKey)
 	}()
+	if agent != "" {
+		s.trustOnResume(se)
+	}
 }
 
 // resumeCommand is how an agent comes back: its resume command with the

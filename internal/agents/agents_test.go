@@ -103,3 +103,18 @@ func TestIdleNotice(t *testing.T) {
 		t.Fatal("idle notice")
 	}
 }
+
+func TestTrustAnswer(t *testing.T) {
+	yes := []string{"Do you trust the files in this folder?", "❯ 1. Yes, I trust this folder", "  2. No, exit"}
+	if k := TrustAnswer(yes); k != "\r" {
+		t.Fatalf("cursor on yes: %q", k)
+	}
+	no := []string{"Do you trust the files in this folder?", "  1. Yes, proceed", "❯ 2. No, exit"}
+	no[2] = "❯ 1. No, exit" // a cursor on an option that isn't yes
+	if k := TrustAnswer(no); k != "1" {
+		t.Fatalf("cursor elsewhere: %q", k)
+	}
+	if k := TrustAnswer([]string{"Select login method:", "❯ 1. Claude account"}); k != "" {
+		t.Fatalf("a login is no trust question: %q", k)
+	}
+}

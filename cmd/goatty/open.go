@@ -63,7 +63,12 @@ func openWindow(cfg *config.Config, m mode) error {
 			Status:    ctl.status,
 			OnAction:  ctl.onAction,
 			OnEnded:   ctl.onEnded,
+			Tabs:      ctl.tabs,
+			OnTab:     ctl.showTab,
 		})
+		if cfg.Specialists.Show == "tabs" {
+			go ctl.watchTabs()
+		}
 		return ctl.win.Run(first)
 	})
 }
@@ -431,6 +436,20 @@ func (c *controller) onAction(a string) bool {
 		}
 		c.win.SetTerminal(t)
 		return true
+	case "next_tab", "previous_tab":
+		dir := 1
+		if a == "previous_tab" {
+			dir = -1
+		}
+		tabs := c.tabs()
+		for i, t := range tabs {
+			if t.Active && len(tabs) > 1 {
+				go c.showTab((i + dir + len(tabs)) % len(tabs))
+				return true
+			}
+		}
+		c.win.Status("no tabs: tabs show an orchestrator's specialists ([specialists] show = \"tabs\")")
+		return true
 	case "help":
 		c.win.SetTerminal(c.show("help", ui.NewHelp(c.keyNames()), cur))
 		return true
@@ -542,4 +561,109 @@ func (c *controller) status() string {
 		out += " · " + p
 	}
 	return out
+}
+
+// tabEntry is a session in the tab bar.
+type tabEntry struct {
+	group, sub string // attach(group, sub); sub "" for the orchestrator
+	title      string
+	alert      bool
+}
+
+// tabState is the tab bar's content, refreshed by watchTabs.
+type tabState struct {
+	mu      sync.Mutex
+	entries []tabEntry
+}
+
+var tabsNow tabState
+
+// watchTabs keeps the tab list up to date: the shown session's orchestrator
+// and its specialists ([specialists] show = "tabs").
+func (c *controller) watchTabs() {
+	for {
+		time.Sleep(time.Second)
+		r := c.current()
+		var entries []tabEntry
+		if r != nil {
+			in := r.Info()
+			group := in.ID
+			if in.Parent != "" {
+				group = in.Parent
+			}
+			if l, err := c.list(); err == nil {
+				if g := find(l, group); g != nil && len(g.Subs) > 0 {
+					entries = append(entries, tabEntry{group: g.ID, title: "★ " + g.Name, alert: g.State == "blocked"})
+					for _, s := range g.Subs {
+						title := "◆ " + s.Name
+						if s.Specialist != "" {
+							title += " · " + s.Specialist
+						}
+						entries = append(entries, tabEntry{group: g.ID, sub: s.ID, title: title, alert: s.State == "blocked"})
+					}
+				}
+			}
+		}
+		tabsNow.mu.Lock()
+		changed := fmt.Sprint(entries) != fmt.Sprint(tabsNow.entries)
+		tabsNow.entries = entries
+		tabsNow.mu.Unlock()
+		if changed && c.win != nil {
+			c.win.Refresh()
+		}
+	}
+}
+
+// tabs is the tab bar for the window.
+func (c *controller) tabs() []window.Tab {
+	tabsNow.mu.Lock()
+	entries := tabsNow.entries
+	tabsNow.mu.Unlock()
+	if len(entries) < 2 {
+		return nil
+	}
+	cur := ""
+	if r := c.current(); r != nil {
+		cur = r.Info().ID
+	}
+	out := make([]window.Tab, len(entries))
+	for i, e := range entries {
+		id := e.group
+		if e.sub != "" {
+			id = e.sub
+		}
+		out[i] = window.Tab{Title: e.title, Active: id == cur, Alert: e.alert}
+	}
+	return out
+}
+
+// showTab switches the window to tab i: the same connection attaches to
+// that session, and the old one keeps running.
+func (c *controller) showTab(i int) {
+	tabsNow.mu.Lock()
+	entries := tabsNow.entries
+	tabsNow.mu.Unlock()
+	if i < 0 || i >= len(entries) {
+		return
+	}
+	e := entries[i]
+	old := c.current()
+	if old != nil {
+		id := e.group
+		if e.sub != "" {
+			id = e.sub
+		}
+		if old.Info().ID == id {
+			return
+		}
+	}
+	t, err := c.attachTo(e.group, e.sub)
+	if err != nil {
+		c.win.Status(err.Error())
+		return
+	}
+	if old != nil {
+		old.Release()
+	}
+	c.win.SetTerminal(t)
 }

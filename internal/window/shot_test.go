@@ -52,7 +52,7 @@ func TestScreenshot(t *testing.T) {
 	cfg := config.Default()
 	pt := painter{shaper: newShaper(), faces: newFaces(resolveFamily(cmpOr(os.Getenv("GOATTY_SHOT_FONT"), cfg.Font.Family)), cfg.Font.Emoji), theme: newTheme(cfg.Colors)}
 	pt.m = measure(pt.shaper, pt.faces.regular, float32(cfg.Font.Size*96/72))
-	w, h := s.Cols*pt.m.cellW+16, s.Rows*pt.m.cellH+16
+	w, h := s.Cols*pt.m.cellW+16, s.Rows*pt.m.cellH+16+3*pt.m.cellH
 	hw, err := headless.NewWindow(w, h)
 	if err != nil {
 		t.Skip("no headless GPU:", err)
@@ -61,7 +61,13 @@ func TestScreenshot(t *testing.T) {
 	var ops op.Ops
 	fillRect(&ops, image.Rect(0, 0, w, h), pt.theme.bg)
 	sel := selRange{a: inputPos(s, 0, 0), b: inputPos(s, 0, 8), ok: true}
-	pt.draw(&ops, s, image.Pt(8, 8), sel, true, true)
+	top := 8
+	if os.Getenv("GOATTY_SHOT_TABS") != "" {
+		ww := &win{painter: pt, pad: 8}
+		ww.drawTabs(&ops, image.Pt(w, h), []Tab{{Title: "★ B1"}, {Title: "◆ B2 · ui-builder", Active: true}, {Title: "◆ B3 · go-tester", Alert: true}})
+		top = 8 + tabBarHeight(pt.m.cellH)
+	}
+	pt.draw(&ops, s, image.Pt(8, top), sel, true, true)
 	pt.drawPictures(&ops, s, image.Pt(8, 8), NewLocal(p))
 	if q := os.Getenv("GOATTY_SHOT_DIALOG"); q != "" {
 		ww := &win{painter: pt, asking: &pendingAsk{title: "Orchestrator", question: q, sel: 1}}

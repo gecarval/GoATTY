@@ -181,6 +181,7 @@ has the same action, GoaTTY uses kitty's key.
 | Ctrl+Shift+W                                         | close the helper pane |
 | Ctrl+Shift+] / Ctrl+Shift+[                          | focus the next / previous pane |
 | Ctrl+Shift+S                                         | session picker: switch this window to another session |
+| Ctrl+Shift+Left / Right                              | previous / next tab, when specialists show as tabs (§6) |
 | Ctrl+Shift+O                                         | make this window's agent an orchestrator (§6) |
 | Ctrl+Shift+F1                                        | help |
 
@@ -501,6 +502,22 @@ skill tells it not to. You can always close a specialist's window yourself.
 report, then the end of its transcript (`read_transcript`), then its live
 screen (`read_pane`).
 
+### Where specialists appear
+
+`[specialists] show` (§12) decides:
+
+- `"window"` (the default): each specialist gets its own window on the
+  orchestrator's workspace, opened without taking your focus.
+- `"tabs"`: the orchestrator's window shows tabs, like a browser's: the
+  orchestrator and each specialist. Click one or use Ctrl+Shift+Left/Right;
+  a tab whose agent needs you has an orange dot.
+- `"hidden"`: no window at all, until the specialist needs you (a question
+  or an approval); then its window opens.
+
+When a specialist's agent asks whether to trust the folder, GoaTTY answers
+yes for you (`trust = "auto"`), since its orchestrator already works there;
+set `trust = "ask"` to answer it yourself in the specialist's window.
+
 ### When the orchestrator quits
 
 If the orchestrator's agent exits, **its specialists exit with it**: GoaTTY
@@ -583,6 +600,14 @@ load it until you give it a subtag.
 Choose which folders agents may load skills from:
 
 ```toml
+[specialists]
+show  = "window"                  # how a specialist appears: "window" (its own,
+                                  # on the orchestrator's workspace), "tabs" (tabs in
+                                  # the orchestrator's window) or "hidden" (no window
+                                  # until it needs you: then its window opens)
+trust = "auto"                    # "auto": answer the agent's "trust this folder?"
+                                  # for specialists; "ask": leave it to you
+
 [skills]
 sources = ["goatty"]   # add "claude-global" and/or "claude-project"
 ```
@@ -951,6 +976,8 @@ previous_pane     = "goatty_mod+["
 session_picker    = "goatty_mod+s"
 make_orchestrator = "goatty_mod+o"
 help              = "goatty_mod+f1"
+next_tab          = "goatty_mod+right" # specialists shown as tabs ([specialists] show)
+previous_tab      = "goatty_mod+left"
 
 [clipboard]
 copy_on_select          = true            # copy when you release the mouse;
@@ -968,6 +995,8 @@ mode             = "manual"       # what plain `goatty` does:
                                   # "manual" (the picker) | "auto" (like --auto)
 relaunch_editors = ["nvim", "vim", "hx", "nano"]   # relaunched after a reboot,
                                                    # besides agents (§10)
+trust_folders    = true           # an agent brought back after a reboot ran in that
+                                  # folder before: answer its "trust this folder?"
 
 [notify]
 on = ["blocked", "done"]          # agent states that send a desktop

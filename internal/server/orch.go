@@ -290,7 +290,9 @@ func (s *Server) spawn(caller Caller, name, task string, chosen []string) (Spawn
 	orch.subs = append(orch.subs, sub)
 	s.log.Printf("session %s: spawned %s (%s) with skills %v", orch.meta.Name, sub.meta.Name, prof.Name, sk)
 
-	s.openSubWindow(orch, sub)
+	if s.cfg.Specialists.Show == "window" {
+		s.openSubWindow(orch, sub)
+	}
 	if s.cfg.SkillsChooser == "user" {
 		sub.choosing = true
 		time.AfterFunc(2*time.Minute, func() {
@@ -401,7 +403,7 @@ func (s *Server) skillChoice(c *client, se *sess) {
 // reopenSubWindows opens the windows of an orchestrator's specialists that
 // no window shows (task 7.10). Loop only.
 func (s *Server) reopenSubWindows(orch *sess) {
-	if orch.meta.Kind != session.Orchestrator {
+	if orch.meta.Kind != session.Orchestrator || s.cfg.Specialists.Show != "window" {
 		return
 	}
 	for _, sub := range orch.subs {
@@ -698,6 +700,7 @@ func (s *Server) waitReady(sub *sess, agent string) string {
 	started := false
 	var askedQ string
 	var askedAt int64
+	answered := false // GoaTTY answered askedQ itself
 	var last string
 	var stableSince time.Time
 	for time.Now().Before(deadline) {
@@ -715,17 +718,27 @@ func (s *Server) waitReady(sub *sess, agent string) string {
 			}
 			continue
 		}
-		started = true
 		lines := p.Bottom(1 << 12) // the whole screen: startup dialogs are often drawn at the top
+		started = true
 		q := agents.StartupPrompt(lines)
 		// A question stays on some agents' screens after it was answered:
 		// once the person typed after GoaTTY asked, only a new one counts.
-		if q != "" && q == askedQ && sub.inputAt.Load() > askedAt {
+		if q != "" && q == askedQ && (sub.inputAt.Load() > askedAt || answered) {
 			q = ""
 		}
 		if q != "" {
+			if keys := agents.TrustAnswer(lines); keys != "" && s.cfg.Specialists.Trust == "auto" && q != askedQ {
+				// [specialists] trust = "auto": the orchestrator's folder is
+				// trusted for its specialists.
+				askedQ, askedAt, answered = q, time.Now().UnixNano(), true
+				pressKeys(p, keys)
+				s.log.Printf("session %s: answered %q for the specialist", sub.meta.Name, q)
+				stableSince = time.Time{}
+				continue
+			}
 			if q != askedQ {
-				askedQ, askedAt = q, time.Now().UnixNano()
+				askedQ, askedAt, answered = q, time.Now().UnixNano(), false
+				s.post(func() { s.showSpecialist(sub) })
 				s.post(func() {
 					s.notify("GoaTTY · "+sub.meta.Name+" · "+agent, "needs you before it can start: "+q)
 					s.message(sub, agent+" asks: "+q+" (answer it in this window; the task waits)")
@@ -743,6 +756,9 @@ func (s *Server) waitReady(sub *sess, agent string) string {
 			continue
 		}
 		text := strings.Join(lines, "\n")
+		if !drawn(lines, sub.agentSession) {
+			continue // the agent hasn't drawn its screen yet
+		}
 		if text != last || stableSince.IsZero() {
 			last, stableSince = text, time.Now()
 			continue
@@ -772,4 +788,71 @@ func (s *Server) specialistFailed(sub *sess, why string) {
 		_ = p.Key(enterKey)
 	}()
 	s.refresh(orch)
+}
+
+// showSpecialist opens a hidden specialist's window when it needs the
+// person ([specialists] show = "hidden"). Loop only.
+func (s *Server) showSpecialist(sub *sess) {
+	if s.cfg.Specialists.Show != "hidden" || sub.parent == nil || len(sub.clients) > 0 {
+		return
+	}
+	s.log.Printf("session %s needs you: opening its window", sub.meta.Name)
+	s.openSubWindow(sub.parent, sub)
+}
+
+// pressKeys types answer keys into a pane: "\r" is Enter, anything else is
+// typed as text.
+func pressKeys(p *pane.Pane, keys string) {
+	for _, r := range keys {
+		if r == '\r' {
+			_ = p.Key(enterKey)
+			continue
+		}
+		_ = p.Key(input.Key{Code: r, Text: string(r)})
+	}
+}
+
+// trustOnResume answers the folder trust question of an agent GoaTTY
+// brought back after a reboot: it ran in that folder before ([resume]
+// trust_folders). It watches for a minute.
+func (s *Server) trustOnResume(se *sess) {
+	if !s.cfg.Resume.TrustFolders {
+		return
+	}
+	p := se.main
+	go func() {
+		deadline := time.Now().Add(time.Minute)
+		for time.Now().Before(deadline) {
+			time.Sleep(300 * time.Millisecond)
+			if p.Exited() {
+				return
+			}
+			if keys := agents.TrustAnswer(p.Bottom(1 << 12)); keys != "" {
+				pressKeys(p, keys)
+				s.log.Printf("session %s: trusted the folder again for the resumed agent", se.meta.Name)
+				return
+			}
+		}
+	}()
+}
+
+// drawn reports whether an agent has drawn anything: a line with text below
+// its launch command (found by mark, the session id in it), or the launch
+// line gone (a cleared or full-screen UI).
+func drawn(lines []string, mark string) bool {
+	at := -1
+	for i, l := range lines {
+		if mark != "" && strings.Contains(l, mark) {
+			at = i
+		}
+	}
+	if at < 0 {
+		return true
+	}
+	for _, l := range lines[at+1:] {
+		if strings.TrimSpace(l) != "" {
+			return true
+		}
+	}
+	return false
 }
