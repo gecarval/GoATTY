@@ -102,3 +102,19 @@ func TestThrottle(t *testing.T) {
 		t.Fatalf("ran %d times, want 2 (one now, one after the burst)", got)
 	}
 }
+
+func TestReopenLimit(t *testing.T) {
+	var r reopenLimit
+	now := time.Now()
+	for i := range 5 {
+		if !r.allow(now.Add(time.Duration(i) * time.Second)) {
+			t.Fatalf("reopen %d refused", i+1)
+		}
+	}
+	if r.allow(now.Add(10 * time.Second)) {
+		t.Fatal("a sixth reopen within a minute was allowed")
+	}
+	if !r.allow(now.Add(2 * time.Minute)) {
+		t.Fatal("a reopen a minute later was refused")
+	}
+}

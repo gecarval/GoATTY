@@ -9,19 +9,19 @@ the task in [VISION.md](VISION.md) that needs it.
 
 Versions documented (read from the source with `go doc`, Nov 2026):
 
-| Package                                  | Version  | Used for (vision task)                         |
-| ---------------------------------------- | -------- | ---------------------------------------------- |
-| `github.com/creack/pty`                  | v1.1.24  | real shells on a PTY (1.2, 1.7)                |
-| `tuios.dev/vt` (+ `vt/snapshot`)         | v0.3.3   | terminal emulator, scrollback, OSC 133, snapshots (1.3–1.6, 6.2, 8.2) |
-| `golang.org/x/sys/unix`                  | v0.50.0  | foreground process of a terminal (6.5)         |
-| `github.com/modelcontextprotocol/go-sdk` | v1.8.0   | MCP server and tools (4.x, 5.2, 7.x)           |
-| `net`, `encoding/json` (stdlib)          | Go 1.27  | client⇄server Unix socket protocol (2.1, 2.2)  |
-| `github.com/BurntSushi/toml`             | v1.6.0   | `config.toml` (3.4, R.1)                       |
-| `go.yaml.in/yaml/v3`                     | v3.0.6   | `tags.yaml`, `skills.yaml`, `SPECIALIST.md` (7.2, 7.3) |
-| `github.com/fsnotify/fsnotify`           | v1.10.1  | hot reload of skills (7.2)                     |
-| `github.com/zricethezav/gitleaks/v8`     | v8.30.1  | secret redaction in transcripts (6.9)          |
-| `hyprctl` (Hyprland v0.57.2)             | CLI      | workspaces and silent windows (3.7, 7.6)       |
-| `notify-send` (libnotify v0.8.9)         | CLI      | agent notifications (5.2, 6.7)                 |
+| Package                                  | Version | Used for (vision task)                                                |
+| ---------------------------------------- | ------- | --------------------------------------------------------------------- |
+| `github.com/creack/pty`                  | v1.1.24 | real shells on a PTY (1.2, 1.7)                                       |
+| `tuios.dev/vt` (+ `vt/snapshot`)         | v0.3.3  | terminal emulator, scrollback, OSC 133, snapshots (1.3–1.6, 6.2, 8.2) |
+| `golang.org/x/sys/unix`                  | v0.50.0 | foreground process of a terminal (6.5)                                |
+| `github.com/modelcontextprotocol/go-sdk` | v1.8.0  | MCP server and tools (4.x, 5.2, 7.x)                                  |
+| `net`, `encoding/json` (stdlib)          | Go 1.27 | client⇄server Unix socket protocol (2.1, 2.2)                         |
+| `github.com/BurntSushi/toml`             | v1.6.0  | `config.toml` (3.4, R.1)                                              |
+| `go.yaml.in/yaml/v3`                     | v3.0.6  | `tags.yaml`, `skills.yaml`, `SPECIALIST.md` (7.2, 7.3)                |
+| `github.com/fsnotify/fsnotify`           | v1.10.1 | hot reload of skills (7.2)                                            |
+| `github.com/zricethezav/gitleaks/v8`     | v8.30.1 | secret redaction in transcripts (6.9)                                 |
+| `hyprctl` (Hyprland v0.57.2)             | CLI     | workspaces and silent windows (3.7, 7.6)                              |
+| `notify-send` (libnotify v0.8.9)         | CLI     | agent notifications (5.2, 6.7)                                        |
 
 > ✅ **Verified.** Every snippet marked ✅ was compiled and run on this machine
 > in one module **together with Bubble Tea v2.1.2, Lip Gloss v2.1.1 and Bubbles
@@ -63,13 +63,13 @@ snapshots) reads the emulator under the same lock.
 
 `import "github.com/creack/pty"`
 
-| API | What it does |
-| --- | ------------ |
+| API                                                                   | What it does                                                                 |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `pty.StartWithSize(cmd *exec.Cmd, ws *pty.Winsize) (*os.File, error)` | starts `cmd` on a new PTY of that size; returns the **master** side (`ptmx`) |
-| `pty.Winsize{Rows, Cols uint16}` | size in cells (`X`, `Y` are pixels; leave 0) |
-| `pty.Setsize(ptmx, &pty.Winsize{…})` | resize; the program gets `SIGWINCH` |
-| `pty.GetsizeFull(ptmx)` | read the current size |
-| `ptmx.Write(b)` / `ptmx.Read(b)` | send input / receive output |
+| `pty.Winsize{Rows, Cols uint16}`                                      | size in cells (`X`, `Y` are pixels; leave 0)                                 |
+| `pty.Setsize(ptmx, &pty.Winsize{…})`                                  | resize; the program gets `SIGWINCH`                                          |
+| `pty.GetsizeFull(ptmx)`                                               | read the current size                                                        |
+| `ptmx.Write(b)` / `ptmx.Read(b)`                                      | send input / receive output                                                  |
 
 `StartWithSize` already makes the child a **session leader with the PTY as its
 controlling terminal** (it sets `Setsid` and `Setctty`), so `ctrl+c`, job
@@ -124,15 +124,15 @@ modes. It's the emulator of TUIOS (Go + Bubble Tea v2), pure Go by default
 
 ### 2.1 Creating and feeding it
 
-| API | What it does |
-| --- | ------------ |
-| `vt.New(w, h) vt.Terminal` | new emulator (default scrollback: 10 000 lines) |
-| `vt.NewWithScrollback(w, h, maxLines)` | choose the scrollback size |
-| `term.Write(p)` | feed it what the program printed |
-| `term.Read(p)` | its **replies** to the program (cursor position, device attributes…); blocks until there is one |
-| `term.TakeResponses() []byte` | non-blocking alternative to `Read`, called after each `Write` |
-| `term.Resize(w, h)` | new size (reflows scrollback) |
-| `term.Close()` | stop it; a blocked `Read` returns `io.EOF` |
+| API                                    | What it does                                                                                    |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `vt.New(w, h) vt.Terminal`             | new emulator (default scrollback: 10 000 lines)                                                 |
+| `vt.NewWithScrollback(w, h, maxLines)` | choose the scrollback size                                                                      |
+| `term.Write(p)`                        | feed it what the program printed                                                                |
+| `term.Read(p)`                         | its **replies** to the program (cursor position, device attributes…); blocks until there is one |
+| `term.TakeResponses() []byte`          | non-blocking alternative to `Read`, called after each `Write`                                   |
+| `term.Resize(w, h)`                    | new size (reflows scrollback)                                                                   |
+| `term.Close()`                         | stop it; a blocked `Read` returns `io.EOF`                                                      |
 
 ✅ The two goroutines from §0:
 
@@ -161,17 +161,17 @@ Keep reads of the screen under the same mutex as `Write`.
 
 ### 2.2 Reading the screen
 
-| API | Returns | GoaTTY use |
-| --- | ------- | ---------- |
-| `term.String()` | the screen as plain text (trailing spaces trimmed) | tests, transcripts |
-| `term.Render()` | the screen with styles as escape sequences | a text-mode client, debugging (the window draws cells instead) |
-| `term.TailText(n)` | the last `n` rows **of the screen** that have text, blank rows skipped | MCP `read_pane`, screen-based state detection |
-| `term.CellAt(x, y)` | one cell (`.Content`, style) | fine-grained checks |
-| `term.CursorPosition()` | cursor column/row | where the window draws the cursor |
-| `term.IsCursorHidden()` | is the cursor hidden | don't draw it |
-| `term.IsAltScreen()` | is a full-screen app (vim, htop, claude) running | alt-screen rows don't enter scrollback |
-| `term.ScrollbackLen()` | lines in scrollback | scroll position |
-| `term.ScrollbackText(from, end, fn)` | scrollback lines as text, via a callback | `read_pane` with history, cold-resume text |
+| API                                  | Returns                                                                | GoaTTY use                                                     |
+| ------------------------------------ | ---------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `term.String()`                      | the screen as plain text (trailing spaces trimmed)                     | tests, transcripts                                             |
+| `term.Render()`                      | the screen with styles as escape sequences                             | a text-mode client, debugging (the window draws cells instead) |
+| `term.TailText(n)`                   | the last `n` rows **of the screen** that have text, blank rows skipped | MCP `read_pane`, screen-based state detection                  |
+| `term.CellAt(x, y)`                  | one cell (`.Content`, style)                                           | fine-grained checks                                            |
+| `term.CursorPosition()`              | cursor column/row                                                      | where the window draws the cursor                              |
+| `term.IsCursorHidden()`              | is the cursor hidden                                                   | don't draw it                                                  |
+| `term.IsAltScreen()`                 | is a full-screen app (vim, htop, claude) running                       | alt-screen rows don't enter scrollback                         |
+| `term.ScrollbackLen()`               | lines in scrollback                                                    | scroll position                                                |
+| `term.ScrollbackText(from, end, fn)` | scrollback lines as text, via a callback                               | `read_pane` with history, cold-resume text                     |
 
 > Gotcha: `String()` trims trailing spaces, so a `$ ` prompt reads as `$`.
 
@@ -179,12 +179,12 @@ Keep reads of the screen under the same mutex as `Write`.
 
 The emulator **encodes** keys only for the modern keyboard modes:
 
-| API | What it does |
-| --- | ------------ |
+| API                                                                        | What it does                                                                                                                                     |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `vt.EncodePaneKey(key, term.KittyKeyboardFlags(), term.ModifyOtherKeys())` | bytes for a key press when the program asked for the kitty keyboard protocol or modifyOtherKeys; `""` when the key keeps its **legacy** encoding |
-| `term.ApplicationCursorKeys()` | the program wants arrows as `ESC O A` instead of `ESC [ A` |
-| `term.BracketedPasteEnabled()` | the program wants pastes wrapped in `ESC[200~ … ESC[201~` |
-| `vt.SanitizePaste(text)` | removes control characters from pasted text |
+| `term.ApplicationCursorKeys()`                                             | the program wants arrows as `ESC O A` instead of `ESC [ A`                                                                                       |
+| `term.BracketedPasteEnabled()`                                             | the program wants pastes wrapped in `ESC[200~ … ESC[201~`                                                                                        |
+| `vt.SanitizePaste(text)`                                                   | removes control characters from pasted text                                                                                                      |
 
 A Bubble Tea `tea.Key` converts directly: `vt.KeyPressEvent(msg.Key())`.
 
@@ -282,11 +282,11 @@ C(line=1 exit=-1 text="ls -la")   ← CapturedText: the command
 D(line=3 exit=0  text="")         ← ExitCode
 ```
 
-| API | What it does |
-| --- | ------------ |
-| `term.SemanticMarkers()` | the marker list (thread-safe, bounded) |
+| API                              | What it does                                                                                   |
+| -------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `term.SemanticMarkers()`         | the marker list (thread-safe, bounded)                                                         |
 | `.Markers() []vt.SemanticMarker` | all markers: `Type` (`'A'`…`'D'`), `AbsLine`, `Col`, `ExitCode` (`-1` unknown), `CapturedText` |
-| `.Last(vt.MarkerPromptStart)` | the latest marker of a type |
+| `.Last(vt.MarkerPromptStart)`    | the latest marker of a type                                                                    |
 
 A transcript entry (VISION §3.7) is: `<prompt>` = `CapturedText` of `C`;
 `<result>` = the text from the `C` line to the `D` line (scrollback + screen);
@@ -298,11 +298,11 @@ A transcript entry (VISION §3.7) is: `<prompt>` = `CapturedText` of `C`;
 
 `import "tuios.dev/vt/snapshot"`
 
-| API | What it does |
-| --- | ------------ |
+| API                                                                          | What it does                                                                                                          |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `snapshot.Capture(term, width, height, maxScrollback, have) *snapshot.State` | everything needed to redraw this terminal; `have` = scrollback rows the receiver already holds (0 for a fresh client) |
-| `snapshot.Apply(term, state)` | brings another emulator to that state |
-| `snapshot.Replay(state) []byte` | bytes that repaint it on any xterm-compatible terminal |
+| `snapshot.Apply(term, state)`                                                | brings another emulator to that state                                                                                 |
+| `snapshot.Replay(state) []byte`                                              | bytes that repaint it on any xterm-compatible terminal                                                                |
 
 A `State` encodes with `encoding/json` and `encoding/gob`, so the same value
 travels over the socket (task 2.3, attach) and goes to disk
@@ -383,13 +383,13 @@ name := strings.TrimSpace(string(comm)) // "claude", "nvim", "zsh", …
 
 ### 4.1 Server and tools
 
-| API | What it does |
-| --- | ------------ |
-| `mcp.NewServer(&mcp.Implementation{Name, Version}, &mcp.ServerOptions{Instructions: "…"})` | the server; `Instructions` reach every client on connect (put the two-line orchestration summary here) |
-| `mcp.AddTool(srv, &mcp.Tool{Name, Description}, handler)` | adds a **typed** tool |
-| `func(ctx, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error)` | the handler shape (`ToolHandlerFor[In, Out]`) |
-| `mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, nil)` | an `http.Handler` for the Streamable HTTP transport |
-| `srv.AddResourceTemplate(&mcp.ResourceTemplate{URITemplate: "skill://{name}", …}, handler)` | `skill://{name}` resources (task 7.7) |
+| API                                                                                         | What it does                                                                                           |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `mcp.NewServer(&mcp.Implementation{Name, Version}, &mcp.ServerOptions{Instructions: "…"})`  | the server; `Instructions` reach every client on connect (put the two-line orchestration summary here) |
+| `mcp.AddTool(srv, &mcp.Tool{Name, Description}, handler)`                                   | adds a **typed** tool                                                                                  |
+| `func(ctx, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error)`              | the handler shape (`ToolHandlerFor[In, Out]`)                                                          |
+| `mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, nil)`         | an `http.Handler` for the Streamable HTTP transport                                                    |
+| `srv.AddResourceTemplate(&mcp.ResourceTemplate{URITemplate: "skill://{name}", …}, handler)` | `skill://{name}` resources (task 7.7)                                                                  |
 
 `AddTool` does the boring parts for you:
 
@@ -549,12 +549,12 @@ json.NewEncoder(c).Encode(Msg{Type: "list_sessions", ID: 1})
 
 `import "github.com/BurntSushi/toml"`
 
-| API | What it does |
-| --- | ------------ |
-| `toml.DecodeFile(path, &cfg) (toml.MetaData, error)` | parse a file into a struct |
-| `toml.Decode(text, &cfg)` | parse a string (tests) |
-| `md.Undecoded()` | keys in the file that **no struct field** matched: typos |
-| `md.IsDefined("skills", "sources")` | was a key set (to tell "unset" from "zero") |
+| API                                                  | What it does                                             |
+| ---------------------------------------------------- | -------------------------------------------------------- |
+| `toml.DecodeFile(path, &cfg) (toml.MetaData, error)` | parse a file into a struct                               |
+| `toml.Decode(text, &cfg)`                            | parse a string (tests)                                   |
+| `md.Undecoded()`                                     | keys in the file that **no struct field** matched: typos |
+| `md.IsDefined("skills", "sources")`                  | was a key set (to tell "unset" from "zero")              |
 
 ✅ Decoded the sample below and reported `undecoded keys: [typo_key]`:
 
@@ -590,9 +590,9 @@ for _, k := range md.Undecoded() {
 
 `import "go.yaml.in/yaml/v3"`
 
-| API | What it does |
-| --- | ------------ |
-| `yaml.Unmarshal(data, &v)` | parse into a struct or map |
+| API                                                               | What it does                                  |
+| ----------------------------------------------------------------- | --------------------------------------------- |
+| `yaml.Unmarshal(data, &v)`                                        | parse into a struct or map                    |
 | `yaml.NewDecoder(r)` + `dec.KnownFields(true)` + `dec.Decode(&v)` | **strict** parsing: unknown fields are errors |
 
 ### `tags.yaml` and `skills.yaml`
@@ -664,13 +664,13 @@ doesn't know, and GoaTTY never writes to them.
 
 `import "github.com/fsnotify/fsnotify"`
 
-| API | What it does |
-| --- | ------------ |
-| `fsnotify.NewWatcher()` | a watcher |
-| `w.Add(dir)` | watch one directory (**not recursive**) |
-| `w.Events` / `w.Errors` | channels to read in a loop |
-| `ev.Name`, `ev.Has(fsnotify.Create)` (`Write`, `Remove`, `Rename`, `Chmod`) | what changed |
-| `w.Close()` | stop |
+| API                                                                         | What it does                            |
+| --------------------------------------------------------------------------- | --------------------------------------- |
+| `fsnotify.NewWatcher()`                                                     | a watcher                               |
+| `w.Add(dir)`                                                                | watch one directory (**not recursive**) |
+| `w.Events` / `w.Errors`                                                     | channels to read in a loop              |
+| `ev.Name`, `ev.Has(fsnotify.Create)` (`Write`, `Remove`, `Rename`, `Chmod`) | what changed                            |
+| `w.Close()`                                                                 | stop                                    |
 
 ✅ Creating a `SKILL.md` in a watched directory produced a `Create` event.
 
@@ -821,11 +821,11 @@ go func() {
 
 `import "github.com/zricethezav/gitleaks/v8/detect"`
 
-| API | What it does |
-| --- | ------------ |
-| `detect.NewDetectorDefaultConfig() (*detect.Detector, error)` | a detector with gitleaks' default rules; build it once, it's slow to create |
-| `d.DetectString(s) []report.Finding` | every secret found in `s` |
-| `report.Finding` | `RuleID` (e.g. `github-pat`), `Secret` (the exact text), `StartLine`, `StartColumn`, `EndColumn` |
+| API                                                           | What it does                                                                                     |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `detect.NewDetectorDefaultConfig() (*detect.Detector, error)` | a detector with gitleaks' default rules; build it once, it's slow to create                      |
+| `d.DetectString(s) []report.Finding`                          | every secret found in `s`                                                                        |
+| `report.Finding`                                              | `RuleID` (e.g. `github-pat`), `Secret` (the exact text), `StartLine`, `StartColumn`, `EndColumn` |
 
 ✅ Verified (v8.30.1): this printed
 `export GITHUB_TOKEN=«redacted:github-pat» && curl -H "Authorization: Bearer x"`:
@@ -854,20 +854,20 @@ for _, f := range d.DetectString(line) {
 
 ## 12. Gotchas cheat sheet
 
-| Symptom | Cause | Fix |
-| ------- | ----- | --- |
-| Waiting for `"$ "` never matches | `term.String()` trims trailing spaces | match `"$"`, or read `CellAt` |
-| Programs hang on start (vim, some prompts) | emulator replies never reach the PTY | `go io.Copy(ptmx, term)` or `TakeResponses()` after `Write` |
-| Arrow keys broken in vim/less | ignored application cursor mode | check `term.ApplicationCursorKeys()` (`ESC O A`) |
-| Keys do nothing in Claude Code/Codex | the app enabled the kitty keyboard protocol | `vt.EncodePaneKey` first, legacy second |
-| `tput cols` wrong after resize | resized the emulator or the PTY, not both | `pty.Setsize` + `term.Resize` with the inner size |
-| `yes` freezes the UI | redraw per write | mark dirty, redraw on a ~60 fps tick |
-| Scrollback missing for vim/htop output | full-screen apps draw on the alternate screen | expected: alt-screen rows never enter scrollback |
-| MCP tool "crashes" the agent's call | returned a protocol error | return a Go `error` from the handler: it becomes `IsError: true` |
-| Data race in MCP handlers | touched sessions from an HTTP goroutine | go through the event loop (§4.2) |
-| `listen unix …: address already in use` | stale socket after a crash | `os.Remove(path)` before `Listen` (and check no server answers first) |
-| Server dies when the window closes | inherited the window's session | `SysProcAttr{Setsid: true}` |
-| Skill edits not picked up | fsnotify isn't recursive | add every skill folder, and new ones on `Create` |
-| A config typo silently ignored | struct decoding ignores unknown keys | `md.Undecoded()` (TOML), `KnownFields(true)` (YAML) |
-| Notification stuck on screen | `-u critical` | `-u normal -t 10000` |
-| No workspace id for a window | it's on a special workspace (scratchpad) | skip `workspace.type == "special"` |
+| Symptom                                    | Cause                                         | Fix                                                                   |
+| ------------------------------------------ | --------------------------------------------- | --------------------------------------------------------------------- |
+| Waiting for `"$ "` never matches           | `term.String()` trims trailing spaces         | match `"$"`, or read `CellAt`                                         |
+| Programs hang on start (vim, some prompts) | emulator replies never reach the PTY          | `go io.Copy(ptmx, term)` or `TakeResponses()` after `Write`           |
+| Arrow keys broken in vim/less              | ignored application cursor mode               | check `term.ApplicationCursorKeys()` (`ESC O A`)                      |
+| Keys do nothing in Claude Code/Codex       | the app enabled the kitty keyboard protocol   | `vt.EncodePaneKey` first, legacy second                               |
+| `tput cols` wrong after resize             | resized the emulator or the PTY, not both     | `pty.Setsize` + `term.Resize` with the inner size                     |
+| `yes` freezes the UI                       | redraw per write                              | mark dirty, redraw on a ~60 fps tick                                  |
+| Scrollback missing for vim/htop output     | full-screen apps draw on the alternate screen | expected: alt-screen rows never enter scrollback                      |
+| MCP tool "crashes" the agent's call        | returned a protocol error                     | return a Go `error` from the handler: it becomes `IsError: true`      |
+| Data race in MCP handlers                  | touched sessions from an HTTP goroutine       | go through the event loop (§4.2)                                      |
+| `listen unix …: address already in use`    | stale socket after a crash                    | `os.Remove(path)` before `Listen` (and check no server answers first) |
+| Server dies when the window closes         | inherited the window's session                | `SysProcAttr{Setsid: true}`                                           |
+| Skill edits not picked up                  | fsnotify isn't recursive                      | add every skill folder, and new ones on `Create`                      |
+| A config typo silently ignored             | struct decoding ignores unknown keys          | `md.Undecoded()` (TOML), `KnownFields(true)` (YAML)                   |
+| Notification stuck on screen               | `-u critical`                                 | `-u normal -t 10000`                                                  |
+| No workspace id for a window               | it's on a special workspace (scratchpad)      | skip `workspace.type == "special"`                                    |

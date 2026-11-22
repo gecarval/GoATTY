@@ -8,6 +8,8 @@ import (
 	"image"
 	"image/color"
 	"io"
+	"log"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -138,6 +140,9 @@ type win struct {
 	focusAsked bool
 
 	redraw       *throttle
+	aw           atomic.Pointer[app.Window] // replaced when the window is reopened
+	closing      atomic.Bool                // GoaTTY asked the window to close
+	reopens      reopenLimit
 	sentCellW    int
 	top          int // the grid's top in pixels: below the tab bar
 	tabRects     []image.Rectangle
@@ -199,7 +204,7 @@ func New(opt Options) *Window {
 	w := new(app.Window)
 	w.Option(app.Title(opt.Title), app.Size(unit.Dp(900), unit.Dp(560)))
 	ww := &win{
-		w: w, opt: opt, cfg: cfg,
+		opt: opt, cfg: cfg,
 		bindings: cfg.Bindings(),
 		tag:      new(int),
 		fontSize: fs,
@@ -217,7 +222,8 @@ func New(opt Options) *Window {
 		},
 		stop: make(chan struct{}),
 	}
-	ww.redraw = newThrottle(frameInterval, w.Invalidate)
+	ww.aw.Store(w)
+	ww.redraw = newThrottle(frameInterval, func() { ww.gw().Invalidate() })
 	fs.subscribe(ww.redraw.Kick)
 	return &Window{ww: ww}
 }
@@ -232,7 +238,7 @@ func (w *Window) Run(term Terminal) error {
 // left as it is: closing or detaching it is the caller's job. Any goroutine.
 func (w *Window) SetTerminal(t Terminal) {
 	w.ww.pending.Store(&t)
-	w.ww.w.Invalidate()
+	w.ww.gw().Invalidate()
 }
 
 // Terminal returns the terminal the window shows.
@@ -244,23 +250,26 @@ func (w *Window) Terminal() Terminal {
 }
 
 // Close closes the window. Any goroutine.
-func (w *Window) Close() { w.ww.w.Perform(system.ActionClose) }
+func (w *Window) Close() {
+	w.ww.closing.Store(true)
+	w.ww.gw().Perform(system.ActionClose)
+}
 
 // Ask shows a yes/no question in a dialog over the middle of the window
 // (dialog.go); No is the default. Keys and clicks answer it and go no
 // further. Any goroutine.
 func (w *Window) Ask(title, question string, answer func(yes bool)) {
 	w.ww.askMsg.Store(&pendingAsk{title: title, question: question, answer: answer, sel: 1})
-	w.ww.w.Invalidate()
+	w.ww.gw().Invalidate()
 }
 
 // Refresh redraws the window (after the tabs changed). Any goroutine.
-func (w *Window) Refresh() { w.ww.w.Invalidate() }
+func (w *Window) Refresh() { w.ww.gw().Invalidate() }
 
 // Status shows a message in the status line. Any goroutine.
 func (w *Window) Status(msg string) {
 	w.ww.statusMsg.Store(&msg)
-	w.ww.w.Invalidate()
+	w.ww.gw().Invalidate()
 }
 
 // install makes t the window's terminal. Loop only (or before the loop).
@@ -275,7 +284,7 @@ func (ww *win) install(t Terminal) {
 	ww.pendPaste = ""
 	t.SetNotify(ww.redraw.Kick)
 	go ww.watch(t)
-	ww.w.Invalidate()
+	ww.gw().Invalidate()
 }
 
 // watch waits for t to end: then OnEnded may give the next terminal, or the
@@ -295,11 +304,12 @@ func (ww *win) watch(t Terminal) {
 	if ww.opt.OnEnded != nil {
 		if next := ww.opt.OnEnded(t); next != nil {
 			ww.pending.Store(&next)
-			ww.w.Invalidate()
+			ww.gw().Invalidate()
 			return
 		}
 	}
-	ww.w.Perform(system.ActionClose)
+	ww.closing.Store(true)
+	ww.gw().Perform(system.ActionClose)
 }
 
 func (ww *win) loop() error {
@@ -307,8 +317,19 @@ func (ww *win) loop() error {
 	defer close(ww.stop)
 	go ww.blinker(ww.stop)
 	for {
-		switch e := ww.w.Event().(type) {
+		switch e := ww.gw().Event().(type) {
 		case app.DestroyEvent:
+			if e.Err != nil && !ww.closing.Load() && ww.reopens.allow(time.Now()) {
+				// The GPU side failed (Vulkan on some drivers, when a tiling
+				// window manager resizes the window many times a second): open
+				// a new window on the same terminal instead of losing it.
+				log.Printf("window: %v; reopening on the same session", e.Err)
+				ww.reopen()
+				continue
+			}
+			if e.Err != nil {
+				log.Printf("window closed: %v", e.Err)
+			}
 			ww.term.Close()
 			if ww.opt.OnClose != nil {
 				ww.opt.OnClose()
@@ -334,7 +355,7 @@ func (ww *win) loop() error {
 				ww.prompt = &promptState{p: p}
 			}
 			gtx := app.NewContext(&ops, e)
-			ww.frame(gtx.Ops, contextLike{gtx}, e.Size)
+			ww.safeFrame(gtx, e.Size)
 			e.Frame(gtx.Ops)
 		}
 	}
@@ -379,7 +400,7 @@ func (ww *win) blinker(stop <-chan struct{}) {
 		case <-stop:
 			return
 		case <-t.C:
-			ww.w.Invalidate()
+			ww.gw().Invalidate()
 		}
 	}
 }
@@ -465,7 +486,7 @@ func (ww *win) updateTitle() {
 	}
 	if t != ww.title {
 		ww.title = t
-		ww.w.Option(app.Title(t))
+		ww.gw().Option(app.Title(t))
 	}
 }
 
@@ -518,7 +539,7 @@ func (ww *win) statusText(ops *op.Ops, s string, col, maxCols, y0 int, c color.N
 func (ww *win) setStatus(msg string) {
 	ww.status = msg
 	ww.statusUntil = time.Now().Add(3 * time.Second)
-	time.AfterFunc(3100*time.Millisecond, ww.w.Invalidate)
+	time.AfterFunc(3100*time.Millisecond, ww.gw().Invalidate)
 }
 
 // handleEvents reads this frame's input.
@@ -929,4 +950,50 @@ func (t *throttle) Kick() {
 		t.mu.Unlock()
 		t.fn()
 	})
+}
+
+// gw is the Gio window: it changes when the window is reopened.
+func (ww *win) gw() *app.Window { return ww.aw.Load() }
+
+// reopen replaces a window the GPU side lost with a new one on the same
+// terminal.
+func (ww *win) reopen() {
+	nw := new(app.Window)
+	nw.Option(app.Title(ww.title), app.Size(unit.Dp(900), unit.Dp(560)))
+	ww.aw.Store(nw)
+	ww.focusAsked = false
+	ww.cols, ww.rows = 0, 0 // the new window sends its size
+	nw.Invalidate()
+}
+
+// reopenLimit allows a few reopens a minute, so a window that can't draw at
+// all closes instead of reopening forever.
+type reopenLimit struct{ times []time.Time }
+
+func (r *reopenLimit) allow(now time.Time) bool {
+	kept := r.times[:0]
+	for _, t := range r.times {
+		if now.Sub(t) < time.Minute {
+			kept = append(kept, t)
+		}
+	}
+	r.times = kept
+	if len(r.times) >= 5 {
+		return false
+	}
+	r.times = append(r.times, now)
+	return true
+}
+
+// safeFrame draws a frame; a panic while drawing (a bad screen during a burst
+// of resizes) costs that frame, not the window.
+func (ww *win) safeFrame(gtx layout.Context, size image.Point) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("window: frame panicked: %v\n%s", r, debug.Stack())
+			gtx.Ops.Reset()
+			ww.redraw.Kick()
+		}
+	}()
+	ww.frame(gtx.Ops, contextLike{gtx}, size)
 }

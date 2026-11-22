@@ -87,13 +87,13 @@ type promptState struct {
 // ShowMenu opens a menu over the window. Any goroutine.
 func (w *Window) ShowMenu(m *Menu) {
 	w.ww.menuMsg.Store(m)
-	w.ww.w.Invalidate()
+	w.ww.gw().Invalidate()
 }
 
 // ShowPrompt opens a prompt over the window. Any goroutine.
 func (w *Window) ShowPrompt(p *Prompt) {
 	w.ww.promptMsg.Store(p)
-	w.ww.w.Invalidate()
+	w.ww.gw().Invalidate()
 }
 
 // overlayOpen reports whether a dialog, menu or prompt takes the input.
@@ -511,7 +511,7 @@ func (ww *win) openMenu(m *Menu) {
 			case <-t.C:
 				items := m.Live()
 				ms.fresh.Store(&items)
-				ww.w.Invalidate()
+				ww.gw().Invalidate()
 			}
 		}
 	}()
