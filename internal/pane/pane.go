@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strings"
 	"sync"
 	"syscall"
 
@@ -328,4 +329,27 @@ func (p *Pane) Kill() {
 	if !p.Exited() {
 		_ = syscall.Kill(-p.Pid(), syscall.SIGKILL)
 	}
+}
+
+// Bottom returns the last n rows of the screen as text, blank rows
+// included, top first: what an agent shows at the bottom (its input box,
+// a question), for state detection.
+func (p *Pane) Bottom(n int) []string {
+	scr := p.Screen(0)
+	from := max(scr.Rows-n, 0)
+	out := make([]string, 0, scr.Rows-from)
+	for y := from; y < scr.Rows; y++ {
+		var b strings.Builder
+		for _, c := range scr.Row(y) {
+			switch {
+			case c.Cont:
+			case c.Text == "":
+				b.WriteByte(' ')
+			default:
+				b.WriteString(c.Text)
+			}
+		}
+		out = append(out, strings.TrimRight(b.String(), " "))
+	}
+	return out
 }

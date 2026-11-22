@@ -69,46 +69,37 @@ func Detect(comm string, args []string, commands map[string]string) string {
 	return ""
 }
 
-// screenRule maps a screen pattern to a state.
-type screenRule struct {
-	re    *regexp.Regexp
-	state string
-}
+// choiceRe and ynRe recognise a question waiting for an answer: a numbered
+// option under a cursor (❯ 1. Yes) or a [y/n] at the end of a line. Like
+// herdr, GoaTTY only calls an agent blocked when it sees such a UI at the
+// bottom of the screen; words such as "allow" in an answer don't count.
+var (
+	choiceRe = regexp.MustCompile(`^\s*[❯›>▶]\s*1[.)]\s+\S`)
+	ynRe     = regexp.MustCompile(`(?i)[\[(]y/n[\])]\s*[:?]?\s*$`)
+)
 
-// screenRules read an agent's state off its screen, first match wins. They
-// are a fallback for agents whose integration isn't installed.
-var screenRules = map[string][]screenRule{
-	"claude": {
-		{regexp.MustCompile(`Do you want to (proceed|make this edit|create|run)|❯ 1\. Yes|Allow .* to `), Blocked},
-		{regexp.MustCompile(`(?i)esc to interrupt|\(\d+s · .*tokens`), Working},
-	},
-	"codex": {
-		{regexp.MustCompile(`(?i)allow command\?|approve|\[y/n\]`), Blocked},
-		{regexp.MustCompile(`(?i)esc to interrupt|working`), Working},
-	},
-	"agy": {
-		{regexp.MustCompile(`(?i)allow|approve|\[y/n\]`), Blocked},
-		{regexp.MustCompile(`(?i)esc to (interrupt|cancel)|thinking`), Working},
-	},
-	"pi": {
-		{regexp.MustCompile(`(?i)\[y/n\]|approve`), Blocked},
-		{regexp.MustCompile(`(?i)esc to (interrupt|abort)|working`), Working},
-	},
-	"opencode": {
-		{regexp.MustCompile(`(?i)permission|approve|\[y/n\]`), Blocked},
-		{regexp.MustCompile(`(?i)esc to interrupt|working`), Working},
-	},
+// hasChoice reports whether the lines show a question waiting for an answer.
+func hasChoice(lines []string) bool {
+	for _, l := range lines {
+		if choiceRe.MatchString(l) || ynRe.MatchString(strings.TrimRight(l, " ")) {
+			return true
+		}
+	}
+	return false
 }
 
 // startupRe matches the questions agents ask before they take any work:
-// trusting the folder, first-run setup, a login. Every agent has some.
+// trusting the folder, first-run setup, a login.
 var startupRe = regexp.MustCompile(`(?i)do you trust|trust (this|the) (folder|directory|workspace|files|project)|` +
-	`(security|safety) (check|warning)|yes, (i trust|proceed)|no, exit|choose (a|the) (theme|text style)|` +
-	`select login method|log ?in to continue|press enter to continue`)
+	`(security|safety) (check|warning)|choose (a|the) (theme|text style)|select login method|log ?in to continue`)
 
 // StartupPrompt returns the line of a question an agent asks before it can
-// start (a folder trust prompt, a login), or "" when there is none.
+// start (a folder trust prompt, a login), or "" when there is none. lines
+// are the bottom rows of the screen; the question must come with choices.
 func StartupPrompt(lines []string) string {
+	if !hasChoice(lines) {
+		return ""
+	}
 	for _, l := range lines {
 		if startupRe.MatchString(l) {
 			return strings.TrimSpace(l)
@@ -117,22 +108,38 @@ func StartupPrompt(lines []string) string {
 	return ""
 }
 
-// ScreenState guesses an agent's state from the last lines of its screen:
-// blocked on a prompt, working, or idle.
+// workingRe shows an agent busy with a turn, per agent.
+var workingRe = map[string]*regexp.Regexp{
+	"claude":   regexp.MustCompile(`(?i)esc to interrupt|\(\d+s · .*tokens`),
+	"codex":    regexp.MustCompile(`(?i)esc to interrupt`),
+	"agy":      regexp.MustCompile(`(?i)esc to (interrupt|cancel)`),
+	"pi":       regexp.MustCompile(`(?i)esc to (interrupt|abort)`),
+	"opencode": regexp.MustCompile(`(?i)esc to interrupt`),
+}
+
+// ScreenState guesses an agent's state from the bottom rows of its screen:
+// blocked on a question, working, or idle. It is the fallback for agents
+// whose integration isn't installed.
 func ScreenState(agent string, lines []string) string {
-	if StartupPrompt(lines) != "" {
+	if hasChoice(lines) {
 		return Blocked
 	}
-	text := strings.Join(lines, "\n")
-	for _, r := range screenRules[agent] {
-		if r.re.MatchString(text) {
-			return r.state
-		}
+	re, ok := workingRe[agent]
+	if !ok {
+		return Unknown
 	}
-	if _, ok := screenRules[agent]; ok {
-		return Idle
+	if re.MatchString(strings.Join(lines, "\n")) {
+		return Working
 	}
-	return Unknown
+	return Idle
+}
+
+// IdleNotice reports a hook notification that only says the agent waits for
+// the next prompt (Claude Code sends one after a minute idle): that is idle,
+// not blocked.
+func IdleNotice(message string) bool {
+	m := strings.ToLower(message)
+	return strings.Contains(m, "waiting for your input") || strings.Contains(m, "waiting for input")
 }
 
 // claudeLine is one line of a Claude Code conversation log (JSONL).
