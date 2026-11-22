@@ -141,6 +141,10 @@ type Attach struct {
 	Rows    int    `json:"rows"`
 	// Workspace is the Hyprland workspace the window is on, when known.
 	Workspace int `json:"workspace,omitempty"`
+	// Swap is set when the person switches this window to another session:
+	// a window that shows that session takes this window's old one
+	// ([window] swap_on_switch).
+	Swap bool `json:"swap,omitempty"`
 }
 
 // Input is something typed into the attached terminal. Exactly one of Key,

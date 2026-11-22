@@ -949,6 +949,9 @@ helper_split     = "auto"         # where a helper pane opens: "down", "right", 
                                   # "auto" (right in a wide window, else down)
 max_helpers      = 1              # helper panes open at once per session; 0 = no
                                   # limit (more stack in the helper area)
+swap_on_switch   = true           # switching to a session another window shows
+                                  # swaps the two windows' sessions; false: both
+                                  # windows show that session
 
 [colors]
 foreground = "#c5c8c6"
