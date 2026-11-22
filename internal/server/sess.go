@@ -245,7 +245,7 @@ func (s *Server) createSession(name, cwd string, command []string) (*sess, error
 		return nil, err
 	}
 	se.main, se.paneID = p, id
-	se.lay = newLayout(p, 80, 24)
+	se.lay = s.layoutFor(p, 80, 24)
 	se.syncWatchers()
 	s.sessions = append(s.sessions, se)
 	s.log.Printf("session %s (%s) started", se.meta.Name, se.meta.ID)

@@ -945,6 +945,10 @@ scrollback_lines = 10000          # lines kept above the screen, per session
 cursor_shape     = "block"        # "block" | "beam" | "underline"
                                   # (programs can change it while they run)
 cursor_blink     = true
+helper_split     = "auto"         # where a helper pane opens: "down", "right", or
+                                  # "auto" (right in a wide window, else down)
+max_helpers      = 1              # helper panes open at once per session; 0 = no
+                                  # limit (more stack in the helper area)
 
 [colors]
 foreground = "#c5c8c6"
