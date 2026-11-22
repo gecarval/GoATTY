@@ -29,6 +29,7 @@ type Config struct {
 	Resume        Resume                 `toml:"resume"`
 	Notify        Notify                 `toml:"notify"`
 	Orchestration Orchestration          `toml:"orchestration"`
+	Specialists   Specialists            `toml:"specialists"`
 	Skills        Skills                 `toml:"skills"`
 	Transcripts   Transcripts            `toml:"transcripts"`
 	MCP           MCP                    `toml:"mcp"`
@@ -73,6 +74,7 @@ type Clipboard struct {
 type Resume struct {
 	Mode            string   `toml:"mode"`
 	RelaunchEditors []string `toml:"relaunch_editors"`
+	TrustFolders    bool     `toml:"trust_folders"`
 }
 
 // Notify is [notify].
@@ -84,6 +86,12 @@ type Notify struct {
 type Orchestration struct {
 	MaxOrchestrators int `toml:"max_orchestrators"`
 	MaxSpecialists   int `toml:"max_specialists"`
+}
+
+// Specialists is [specialists].
+type Specialists struct {
+	Show  string `toml:"show"`  // "window" | "tabs" | "hidden"
+	Trust string `toml:"trust"` // "auto" | "ask"
 }
 
 // Skills is [skills].
@@ -139,6 +147,8 @@ var DefaultKeys = map[string]string{
 	"session_picker":    "goatty_mod+s",
 	"make_orchestrator": "goatty_mod+o",
 	"help":              "goatty_mod+f1",
+	"next_tab":          "goatty_mod+right",
+	"previous_tab":      "goatty_mod+left",
 }
 
 // Default returns the configuration with every option at its default.
@@ -162,7 +172,8 @@ func Default() *Config {
 		Clipboard: Clipboard{
 			CopyOnSelect: true, CopyKey: "goatty_mod+c", PasteKey: "goatty_mod+v", Target: "clipboard",
 		},
-		Resume:        Resume{Mode: "manual", RelaunchEditors: []string{"nvim", "vim", "hx", "nano"}},
+		Resume:        Resume{Mode: "manual", RelaunchEditors: []string{"nvim", "vim", "hx", "nano"}, TrustFolders: true},
+		Specialists:   Specialists{Show: "window", Trust: "auto"},
 		Notify:        Notify{On: []string{"blocked", "done"}},
 		Skills:        Skills{Sources: []string{"goatty"}},
 		Orchestration: Orchestration{},
@@ -249,6 +260,8 @@ func (c *Config) Validate() error {
 	oneOf("window.cursor_shape", c.Window.CursorShape, "block", "beam", "underline")
 	oneOf("clipboard.target", c.Clipboard.Target, "clipboard", "primary", "both")
 	oneOf("resume.mode", c.Resume.Mode, "manual", "auto")
+	oneOf("specialists.show", c.Specialists.Show, "window", "tabs", "hidden")
+	oneOf("specialists.trust", c.Specialists.Trust, "auto", "ask")
 	for _, s := range c.Notify.On {
 		oneOf("notify.on", s, "working", "idle", "blocked", "done")
 	}

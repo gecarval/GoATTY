@@ -583,6 +583,14 @@ load it until you give it a subtag.
 Choose which folders agents may load skills from:
 
 ```toml
+[specialists]
+show  = "window"                  # how a specialist appears: "window" (its own,
+                                  # on the orchestrator's workspace), "tabs" (tabs in
+                                  # the orchestrator's window) or "hidden" (no window
+                                  # until it needs you: then its window opens)
+trust = "auto"                    # "auto": answer the agent's "trust this folder?"
+                                  # for specialists; "ask": leave it to you
+
 [skills]
 sources = ["goatty"]   # add "claude-global" and/or "claude-project"
 ```
@@ -951,6 +959,8 @@ previous_pane     = "goatty_mod+["
 session_picker    = "goatty_mod+s"
 make_orchestrator = "goatty_mod+o"
 help              = "goatty_mod+f1"
+next_tab          = "goatty_mod+right" # specialists shown as tabs ([specialists] show)
+previous_tab      = "goatty_mod+left"
 
 [clipboard]
 copy_on_select          = true            # copy when you release the mouse;
@@ -968,6 +978,8 @@ mode             = "manual"       # what plain `goatty` does:
                                   # "manual" (the picker) | "auto" (like --auto)
 relaunch_editors = ["nvim", "vim", "hx", "nano"]   # relaunched after a reboot,
                                                    # besides agents (§10)
+trust_folders    = true           # an agent brought back after a reboot ran in that
+                                  # folder before: answer its "trust this folder?"
 
 [notify]
 on = ["blocked", "done"]          # agent states that send a desktop
