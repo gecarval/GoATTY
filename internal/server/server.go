@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"testing"
 	"time"
 
 	"github.com/gecarval/GoaTTY/internal/config"
@@ -90,6 +91,16 @@ func New(o Options) *Server {
 	}
 	if o.StateDir == "" {
 		o.StateDir = config.StateDir()
+	}
+	if testing.Testing() {
+		// A test never reaches the desktop: no notifications, no windows,
+		// whatever its options say about the real ones.
+		if o.Notify == nil {
+			o.Notify = func(string, string) {}
+		}
+		if o.OpenWindow == nil {
+			o.OpenWindow = func(int, []string) error { return nil }
+		}
 	}
 	if o.ConfigDir == "" {
 		o.ConfigDir = config.Dir()
