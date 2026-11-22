@@ -34,6 +34,7 @@ type client struct {
 	info      protocol.SessionInfo
 	font      float64
 	infoDirty bool
+	infoVer   uint64 // bumped on every info change, so one made while a frame is sent isn't lost
 	events    []protocol.SessionEvent
 }
 
@@ -62,6 +63,7 @@ func (c *client) setSource(src source, info *protocol.SessionInfo) {
 	c.src, c.scroll, c.last, c.lastHist = src, 0, nil, 0
 	if info != nil {
 		c.info, c.infoDirty = *info, true
+		c.infoVer++
 	}
 	c.mu.Unlock()
 	c.kick()
@@ -71,6 +73,7 @@ func (c *client) setSource(src source, info *protocol.SessionInfo) {
 func (c *client) setInfo(in protocol.SessionInfo, font float64) {
 	c.mu.Lock()
 	c.info, c.font, c.infoDirty = in, font, true
+	c.infoVer++
 	c.mu.Unlock()
 	c.kick()
 }
@@ -119,7 +122,7 @@ func (c *client) writeLoop() {
 
 		c.mu.Lock()
 		src, scroll, lastHist, last := c.src, c.scroll, c.lastHist, c.last
-		info, font, infoDirty := c.info, c.font, c.infoDirty
+		info, font, infoDirty, ver := c.info, c.font, c.infoDirty, c.infoVer
 		events := c.events
 		c.events = nil
 		c.mu.Unlock()
@@ -142,8 +145,10 @@ func (c *client) writeLoop() {
 			c.mu.Lock()
 			if c.src == src {
 				c.last, c.scroll, c.lastHist = scr, scr.Scroll, hist
-				if c.infoDirty && c.info.ID == info.ID {
+				if c.infoVer == ver {
 					c.infoDirty = false
+				} else {
+					c.kick() // changed while this frame went out: send again
 				}
 			}
 			c.mu.Unlock()
