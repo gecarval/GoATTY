@@ -3,6 +3,7 @@ package agents
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -104,17 +105,46 @@ func TestIdleNotice(t *testing.T) {
 	}
 }
 
+// claudeTrust is Claude Code's folder trust dialog as it shows on screen.
+var claudeTrust = []string{
+	"Accessing workspace:",
+	"",
+	"/home/kazekura",
+	"",
+	"Quick safety check: Is this a project you created or one you trust? (Like your own code, a",
+	"well-known open source project, or work from your team). If not, take a moment to review",
+	"what's in this folder first.",
+	"",
+	"Claude Code'll be able to read, edit, and execute files here.",
+	"",
+	"Security guide",
+	"",
+	"❯ No, exit",
+	"  Yes, I trust this folder",
+	"",
+	"Enter to confirm · Esc to cancel",
+}
+
 func TestTrustAnswer(t *testing.T) {
-	yes := []string{"Do you trust the files in this folder?", "❯ 1. Yes, I trust this folder", "  2. No, exit"}
-	if k := TrustAnswer(yes); k != "\r" {
+	if q := StartupPrompt(claudeTrust); q == "" {
+		t.Fatal("Claude Code's trust dialog not recognised")
+	}
+	if ScreenState("claude", claudeTrust) != Blocked {
+		t.Fatal("the trust dialog is not blocked")
+	}
+	if k := strings.Join(TrustAnswer(claudeTrust), " "); k != "down enter" {
+		t.Fatalf("keys %q, want down enter (the cursor starts on No)", k)
+	}
+	yesFirst := []string{"Do you trust the files in this folder?", "❯ 1. Yes, I trust this folder", "  2. No, exit"}
+	if k := strings.Join(TrustAnswer(yesFirst), " "); k != "enter" {
 		t.Fatalf("cursor on yes: %q", k)
 	}
-	no := []string{"Do you trust the files in this folder?", "  1. Yes, proceed", "❯ 2. No, exit"}
-	no[2] = "❯ 1. No, exit" // a cursor on an option that isn't yes
-	if k := TrustAnswer(no); k != "1" {
-		t.Fatalf("cursor elsewhere: %q", k)
-	}
-	if k := TrustAnswer([]string{"Select login method:", "❯ 1. Claude account"}); k != "" {
+	if k := TrustAnswer([]string{"Select login method:", "❯ 1. Claude account"}); k != nil {
 		t.Fatalf("a login is no trust question: %q", k)
+	}
+	// Claude's input box with text typed is not a question.
+	box := []string{"────", "❯ I trusted ~, spawn it again", "────", "  ⏵⏵ auto mode on (shift+tab to cycle)"}
+	if ScreenState("claude", box) != Idle {
+		t.Fatal("the input box read as a question")
 	}
 }

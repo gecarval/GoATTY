@@ -339,3 +339,52 @@ read -r a
 	}
 	waitFor(t, "its window when it asks", func() bool { return len(e.windows()) == 1 })
 }
+
+// fakeClaudeTrust behaves like Claude Code's folder trust dialog: an arrow-key
+// menu with the cursor on "No, exit", where Enter takes the chosen option.
+const fakeClaudeTrust = `#!/usr/bin/env python3
+import sys, termios, tty, os
+fd = sys.stdin.fileno()
+old = termios.tcgetattr(fd)
+tty.setraw(fd)
+opts = ["No, exit", "Yes, I trust this folder"]
+sel = 0
+def draw():
+    out = "\x1b[2J\x1b[HAccessing workspace:\r\n\r\n/home/x\r\n\r\nQuick safety check: Is this a project you created or one you trust?\r\n\r\n"
+    for i, o in enumerate(opts):
+        out += ("❯ " if i == sel else "  ") + o + "\r\n"
+    out += "\r\nEnter to confirm · Esc to cancel\r\n"
+    os.write(1, out.encode())
+draw()
+buf = b""
+while True:
+    buf += os.read(fd, 16)
+    if b"\x1b[B" in buf: sel = min(sel + 1, 1); buf = b""; draw()
+    elif b"\x1b[A" in buf: sel = max(sel - 1, 0); buf = b""; draw()
+    elif b"\r" in buf:
+        break
+termios.tcsetattr(fd, termios.TCSADRAIN, old)
+if sel == 0:
+    print("exiting"); sys.exit(1)
+os.write(1, b"\x1b[2J\x1b[Hfake-agent-ready\n")
+for line in sys.stdin:
+    print("got: " + line.strip(), flush=True)
+`
+
+func TestSpecialistTrustsClaudeStyleDialog(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 not installed")
+	}
+	e := newOrchEnv(t, 0)
+	ctx := context.Background()
+	_, orch := startOrchestrator(t, e, "api")
+	bin := filepath.Dir(mustLook(t, "claude"))
+	os.WriteFile(filepath.Join(bin, "claude"), []byte(fakeClaudeTrust), 0o700)
+	if _, err := e.srv.SpawnAgent(ctx, orch.ID, "go-tester", "five lines", nil); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the task after trusting", func() bool {
+		text, _ := e.srv.ReadPane(ctx, "api", "A2", 30)
+		return strings.Contains(text, "got: Task: five lines")
+	})
+}

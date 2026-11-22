@@ -293,7 +293,11 @@ func (s *Server) relaunch(se *sess, sv *saved) {
 	case sv.CommandName != "" && slices.Contains(s.cfg.Resume.RelaunchEditors, filepath.Base(sv.CommandName)):
 		line = shellJoin(sv.Command)
 	case sv.CommandName != "" && len(sv.Command) > 0:
-		note = fmt.Sprintf("── %q was running before the reboot; not restarted ──", filepath.Base(sv.Command[0]))
+		name := filepath.Base(sv.Command[0])
+		if sv.Command[0] == "" || name == "." {
+			name = sv.CommandName // some programs leave argv[0] empty
+		}
+		note = fmt.Sprintf("── %q was running before the reboot; not restarted ──", name)
 	}
 	p := se.main
 	if note != "" {
