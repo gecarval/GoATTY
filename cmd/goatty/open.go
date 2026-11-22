@@ -383,6 +383,9 @@ func (c *controller) afterScreen(sc *screen) (window.Terminal, error) {
 			if r := c.current(); r != nil && r.Info().ID == m.Choice.ID && sc.back == window.Terminal(r) {
 				return r, nil
 			}
+			if sc.back != nil {
+				return c.switchTo(m.Choice.ID) // from another session: may swap windows
+			}
 			return c.attachTo(m.Choice.ID, "")
 		case "new":
 			return c.namePrompt(sc.back)
@@ -666,4 +669,18 @@ func (c *controller) showTab(i int) {
 		old.Release()
 	}
 	c.win.SetTerminal(t)
+}
+
+// switchTo is attachTo for a person switching sessions in this window.
+func (c *controller) switchTo(id string) (window.Terminal, error) {
+	r, err := client.Switch(c.conn, id)
+	if err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	c.remote = r
+	c.mu.Unlock()
+	r.OnSessionEvent(func(ev protocol.SessionEvent) { c.onSessionEvent(r, ev) })
+	go c.reportWorkspace(r)
+	return r, nil
 }

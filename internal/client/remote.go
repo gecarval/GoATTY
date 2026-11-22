@@ -43,10 +43,20 @@ func (r *Remote) OnSessionEvent(fn func(protocol.SessionEvent)) {
 // returns it as a terminal. cols and rows are the window's size in cells
 // (0 to let the first resize set them).
 func Attach(c *protocol.Client, sess, sub string, cols, rows int) (*Remote, error) {
+	return attach(c, protocol.Attach{Session: sess, Sub: sub, Cols: cols, Rows: rows})
+}
+
+// Switch attaches like Attach, for a person switching sessions: a window
+// that showed the target takes this window's old session.
+func Switch(c *protocol.Client, sess string) (*Remote, error) {
+	return attach(c, protocol.Attach{Session: sess, Swap: true})
+}
+
+func attach(c *protocol.Client, a protocol.Attach) (*Remote, error) {
 	r := &Remote{c: c, scr: grid.NewScreen(1, 1), ended: make(chan struct{})}
 	c.OnEvent(r.onEvent)
 	var info protocol.SessionInfo
-	if err := c.Call(protocol.TypeAttach, protocol.Attach{Session: sess, Sub: sub, Cols: cols, Rows: rows}, &info); err != nil {
+	if err := c.Call(protocol.TypeAttach, a, &info); err != nil {
 		return nil, err
 	}
 	r.mu.Lock()

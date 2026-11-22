@@ -52,6 +52,7 @@ type Window struct {
 	CursorBlink     bool   `toml:"cursor_blink"`
 	HelperSplit     string `toml:"helper_split"`
 	MaxHelpers      int    `toml:"max_helpers"`
+	SwapOnSwitch    bool   `toml:"swap_on_switch"`
 }
 
 // Colors is [colors].
@@ -162,7 +163,7 @@ func Default() *Config {
 	return &Config{
 		SkillsChooser: "orchestrator",
 		Font:          Font{Family: "FiraCode Nerd Font Mono", Size: 11, Ligatures: true, Emoji: "Noto Color Emoji"},
-		Window:        Window{Padding: 4, ScrollbackLines: 10000, CursorShape: "block", CursorBlink: true, HelperSplit: "auto", MaxHelpers: 1},
+		Window:        Window{Padding: 4, ScrollbackLines: 10000, CursorShape: "block", CursorBlink: true, HelperSplit: "auto", MaxHelpers: 1, SwapOnSwitch: true},
 		Colors: Colors{
 			Foreground: "#c5c8c6", Background: "#1d1f21", Cursor: "#c5c8c6", Selection: "#373b41",
 			Palette: []string{
