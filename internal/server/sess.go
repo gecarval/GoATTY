@@ -61,6 +61,7 @@ type sess struct {
 	lastInputBy string      // "user", "agent" or "orchestrator"
 	hookAt      time.Time   // the last state report from an integration
 	agentLog    string      // the agent's conversation log, from its hook
+	hooked      bool        // its integration reports states: the screen is not read
 
 	// Orchestration (orch.go).
 	startedByGoatty bool              // GoaTTY started its agent: never ask about it

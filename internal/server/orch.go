@@ -716,7 +716,7 @@ func (s *Server) waitReady(sub *sess, agent string) string {
 			continue
 		}
 		started = true
-		lines := p.TailText(20)
+		lines := p.Bottom(1 << 12) // the whole screen: startup dialogs are often drawn at the top
 		q := agents.StartupPrompt(lines)
 		// A question stays on some agents' screens after it was answered:
 		// once the person typed after GoaTTY asked, only a new one counts.

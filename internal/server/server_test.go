@@ -295,3 +295,38 @@ func TestShutdownLeavesNoOrphans(t *testing.T) {
 		return true
 	})
 }
+
+// TestStatusFollowsEveryChange: a state that changes while a frame goes out
+// still reaches the window (the window used to keep a stale state).
+func TestStatusFollowsEveryChange(t *testing.T) {
+	sock := startServer(t)
+	c := dial(t, sock)
+	var info protocol.SessionInfo
+	c.Call(protocol.TypeCreateSession, protocol.CreateSession{Name: "s"}, &info)
+	r, err := client.Attach(c, "s", "", 80, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hook := dial(t, sock)
+	var l protocol.Sessions
+	hook.Call(protocol.TypeListSessions, nil, &l)
+	pane := ""
+	// The pane id comes from the session's environment.
+	typeLine(r, "echo PANE=$GOATTY_PANE_ID")
+	waitFor(t, "pane id", func() bool {
+		for _, line := range strings.Split(screenText(r.Screen()), "\n") {
+			if i := strings.Index(line, "PANE=p-"); i >= 0 {
+				pane = strings.TrimSpace(line[i+5:])
+				return true
+			}
+		}
+		return false
+	})
+	states := []string{"working", "blocked", "working", "idle", "working", "done"}
+	for i := 0; i < 20; i++ {
+		for _, st := range states {
+			hook.Call(protocol.TypeReportState, protocol.ReportState{PaneID: pane, State: st, Agent: "claude"}, nil)
+		}
+	}
+	waitFor(t, "the last state in the window", func() bool { return r.Info().State == "done" })
+}

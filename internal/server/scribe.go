@@ -164,6 +164,9 @@ func (s *Server) recordHelper(se *sess, h *helper, code int) {
 // the agent has no integration). Loop only.
 func (s *Server) noteInput(se *sess, by string, k *input.Key, paste *string) {
 	se.lastInputBy = by
+	if by == "user" && se.state == agents.Done {
+		s.setState(se, agents.Idle) // you've seen it: done becomes idle, as in herdr
+	}
 	if by == "user" {
 		se.inputAt.Store(time.Now().UnixNano())
 	}
@@ -231,7 +234,7 @@ func (s *Server) poll() {
 		}
 		if agent == "" {
 			if se.agent != "" {
-				se.agent, se.state, se.turn = "", "", nil
+				se.agent, se.state, se.turn, se.hooked = "", "", nil, false
 				s.onAgentExited(se)
 				s.refresh(se)
 			}
@@ -245,10 +248,10 @@ func (s *Server) poll() {
 				s.onAgentStarted(se)
 			}
 		}
-		if time.Since(se.hookAt) < 15*time.Second {
-			continue // the integration reports the state
+		if se.hooked {
+			continue // its integration reports the state: the screen is only a fallback
 		}
-		st := agents.ScreenState(agent, se.main.TailText(15))
+		st := agents.ScreenState(agent, se.main.Bottom(bottomRows))
 		switch {
 		case st == agents.Idle && (se.state == agents.Working || se.state == agents.Done):
 			st = agents.Done // a turn just finished
@@ -375,6 +378,12 @@ func (s *Server) reportState(r protocol.ReportState) error {
 			continue
 		}
 		se.hookAt = time.Now()
+		se.hooked = true
+		if r.State == agents.Blocked && agents.IdleNotice(r.Message) {
+			// Claude Code's Notification hook also fires when it only waits
+			// for the next prompt: that is idle, not a question.
+			r.State = agents.Idle
+		}
 		if r.Agent != "" {
 			se.agent = r.Agent
 		}
@@ -405,6 +414,9 @@ func (s *Server) reportState(r protocol.ReportState) error {
 type errNoPane string
 
 func (e errNoPane) Error() string { return "no pane " + string(e) }
+
+// bottomRows is how much of the screen's bottom state detection reads.
+const bottomRows = 14
 
 // detectAgentName recognises an agent from a saved command.
 func detectAgentName(comm string, args []string, cmds map[string]string) string {
