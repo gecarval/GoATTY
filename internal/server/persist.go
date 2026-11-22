@@ -262,7 +262,7 @@ func (s *Server) wake(se *sess) error {
 		}
 		_, _ = e.Write([]byte("\x1b[2m" + note + "\x1b[0m\r\n"))
 	})
-	se.main, se.paneID, se.lay = p, id, newLayout(p, 100, 30)
+	se.main, se.paneID, se.lay = p, id, s.layoutFor(p, 100, 30)
 	se.sleeping = nil
 	se.startedByGoatty = true
 	s.log.Printf("session %s woke up", se.meta.Name)

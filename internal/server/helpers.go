@@ -56,6 +56,15 @@ func (s *Server) openHelper(se *sess, command, reason, by string) (*helper, erro
 			return nil, ErrAgentInHelper
 		}
 	}
+	if hs := se.lay.helperList(); s.cfg.Window.MaxHelpers > 0 && len(hs) >= s.cfg.Window.MaxHelpers {
+		// At [window] max_helpers: yours focuses the last one, an agent waits.
+		if by == "you" {
+			se.lay.focusHelper()
+			se.kick()
+			return hs[len(hs)-1], nil
+		}
+		return nil, fmt.Errorf("%s has %d helper pane(s) open, the most ([window] max_helpers): close one first", se.meta.Name, len(hs))
+	}
 	var argv []string
 	if command != "" {
 		argv = []string{"/bin/sh", "-c", command}
@@ -164,4 +173,13 @@ func (s *Server) OpenInputPane(ctx context.Context, callerKey, command, reason s
 		h.pane.Close() // the agent gave up: don't leave the prompt open
 		return InputResult{}, ctx.Err()
 	}
+}
+
+// focusHelper focuses the helper pane.
+func (l *layout) focusHelper() {
+	l.mu.Lock()
+	if len(l.helpers) > 0 {
+		l.focus = len(l.helpers)
+	}
+	l.mu.Unlock()
 }

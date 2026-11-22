@@ -76,7 +76,7 @@ func TestOpenInputPaneNeverStoresWhatWasTyped(t *testing.T) {
 		t.Fatal("open_input_pane did not return")
 	}
 	// The pane closed: the session's own terminal fills the window again.
-	waitFor(t, "helper gone", func() bool { return !strings.Contains(screenText(r.Screen()), "helper ·") })
+	waitFor(t, "helper gone", func() bool { return !strings.Contains(screenText(r.Screen()), "ctrl+shift+w closes") })
 	if len(*notes) != 1 || !strings.Contains((*notes)[0], "test the helper") {
 		t.Fatalf("notifications %q", *notes)
 	}
@@ -117,7 +117,7 @@ func TestHelperShortcuts(t *testing.T) {
 	if err := r.Action("open_helper_pane"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "manual helper", func() bool { return strings.Contains(screenText(r.Screen()), "── helper ") })
+	waitFor(t, "manual helper", func() bool { return strings.Contains(screenText(r.Screen()), "ctrl+shift+w closes") })
 	typeLine(r, "echo in-helper")
 	waitFor(t, "typed in helper", func() bool { return strings.Contains(screenText(r.Screen()), "in-helper") })
 	if err := r.Action("previous_pane"); err != nil { // back to the main pane
@@ -130,5 +130,28 @@ func TestHelperShortcuts(t *testing.T) {
 	if err := r.Action("close_helper_pane"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "helper closed", func() bool { return !strings.Contains(screenText(r.Screen()), "── helper ") })
+	waitFor(t, "helper closed", func() bool { return !strings.Contains(screenText(r.Screen()), "ctrl+shift+w closes") })
+}
+
+// TestHelperLimit: with max_helpers = 1 (the default) an agent's request is
+// refused while a helper is open, and yours focuses the open one.
+func TestHelperLimit(t *testing.T) {
+	srv, sock, _, _ := helperEnv(t)
+	c := dial(t, sock)
+	var info protocol.SessionInfo
+	c.Call(protocol.TypeCreateSession, protocol.CreateSession{Name: "lim"}, &info)
+	r, err := client.Attach(c, "lim", "", 80, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Action("open_helper_pane"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Action("open_helper_pane"); err != nil {
+		t.Fatalf("a second Ctrl+Shift+Enter should focus the open one: %v", err)
+	}
+	_, err = srv.OpenInputPane(context.Background(), info.ID, "true", "")
+	if err == nil || !strings.Contains(err.Error(), "max_helpers") {
+		t.Fatalf("agent's second helper: %v", err)
+	}
 }

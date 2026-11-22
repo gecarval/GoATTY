@@ -285,7 +285,7 @@ func (s *Server) spawn(caller Caller, name, task string, chosen []string) (Spawn
 		return SpawnResult{}, err
 	}
 	sub.main, sub.paneID = p, id
-	sub.lay = newLayout(p, 100, 30)
+	sub.lay = s.layoutFor(p, 100, 30)
 	sub.syncWatchers()
 	orch.subs = append(orch.subs, sub)
 	s.log.Printf("session %s: spawned %s (%s) with skills %v", orch.meta.Name, sub.meta.Name, prof.Name, sk)
