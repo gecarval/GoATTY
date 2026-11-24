@@ -73,12 +73,20 @@ session keeps its letter. After `Z` come `AA`, `AB`, and so on.
 ```sh
 git clone git@github.com:gecarval/GoaTTY.git
 cd GoaTTY
-make vulkan    # or: make opengl
+make install   # the OpenGL build, into ~/.local/bin
 ```
 
-`make vulkan` needs the `vulkan-headers` package; `make opengl` doesn't.
-Copy `bin/vulkan/goatty` (or `bin/opengl/goatty`) to a folder on your `PATH`. From v1.0 there is an AUR package:
-`yay -S goatty-bin`.
+| Command                                            | What it does                                                |
+| -------------------------------------------------- | ----------------------------------------------------------- |
+| `make install`                                     | builds the OpenGL build and installs it with the man page   |
+| `make install RENDERER=vulkan` (or `install-vulkan`) | the same with the Vulkan build (needs `vulkan-headers`)   |
+| `make install-opengl`                              | the OpenGL build, by name                                   |
+| `make uninstall`                                   | removes the binary and the man page                         |
+| `make vulkan` / `make opengl`                      | only build, into `bin/vulkan/` or `bin/opengl/`             |
+
+`~/.local/bin` must be on your `PATH`. For a system-wide install, run
+`sudo make install PREFIX=/usr/local` (and uninstall with the same `PREFIX`).
+From v1.0 there is an AUR package: `yay -S goatty-bin`.
 
 ### Your first session
 

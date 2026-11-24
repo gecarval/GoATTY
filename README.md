@@ -39,8 +39,11 @@ make check    # the pre-PR gates from CONTRIBUTING.md
 
 Run it with `bin/vulkan/goatty` or `bin/opengl/goatty` (or `go run
 ./cmd/goatty`): the first one starts the server and opens a new session.
-Install by copying the binary into your `PATH`; `docs/goatty.1` is the man
-page and `packaging/goatty.service` an optional systemd user unit.
+Install it with `make install` (the OpenGL build, into `~/.local/bin`, with
+the man page), or `make install RENDERER=vulkan` / `make install-vulkan` for
+the Vulkan build; `PREFIX=/usr/local` installs system-wide (with sudo), and
+`make uninstall` removes it. `packaging/goatty.service` is an optional
+systemd user unit.
 
 Every setting, with its default and what it does, is in
 [`docs/config.example.toml`](docs/config.example.toml); copy it to
