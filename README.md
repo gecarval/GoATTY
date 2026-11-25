@@ -1,62 +1,117 @@
-# GoaTTY
+<h1 align="center">GoaTTY</h1>
 
-A terminal emulator for running and managing coding agents, written in Go:
-a native Wayland window (Gio), a server that keeps every session alive, and
-an MCP server agents use to drive it. Its own screens (picker, prompts) are
-built with [Bubble Tea v2](https://github.com/charmbracelet/bubbletea).
+<p align="center">
+  A native Wayland terminal emulator for coding agents, written in Go.
+  <br />
+  Sessions that never die · agents that work together · everything written down.
+  <br /><br />
+  <a href="#about">About</a>
+  ·
+  <a href="#install">Install</a>
+  ·
+  <a href="#getting-started">Getting started</a>
+  ·
+  <a href="docs/DOCUMENTATION.md">Documentation</a>
+  ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
 
-- **Sessions that never die:** closing a window detaches; `goatty --auto`
-  brings the last session back, and after a reboot sessions return with their
-  scrollback, history, agents (resumed) and editors.
-- **Agents drive terminals:** `read_pane`, `send_text`, `open_input_pane`
-  (you type the sudo password, the agent never sees it), transcripts with
-  secrets censored.
-- **Orchestrators and specialists:** an orchestrator agent starts specialists
-  in their own windows on its workspace, each with skills from its subtag.
-- **A real terminal:** colours, wide characters, ligatures, kitty graphics and
-  sixel images, mouse, safe paste, the kitty keyboard protocol.
+<p align="center">
+  <img alt="Go 1.27" src="https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white">
+  <img alt="Wayland" src="https://img.shields.io/badge/Wayland-native-FFBC00?logo=wayland&logoColor=black">
+  <img alt="Hyprland" src="https://img.shields.io/badge/Hyprland-ready-58E1FF?logo=hyprland&logoColor=black">
+  <img alt="MCP" src="https://img.shields.io/badge/MCP-server-8A2BE2">
+</p>
 
-The [user guide](docs/DOCUMENTATION.md) covers everything; `man goatty` the
-essentials.
+<p align="center">
+  <img src="docs/images/terminal.png" width="100%" alt="A GoaTTY window: an orchestrator and two specialists as tabs, goatty ls, ligatures, emoji and box drawing">
+</p>
 
-## Requirements
+## About
 
-- Go 1.27+ with cgo, and the Wayland, EGL and xkbcommon development files
-  (present on Arch)
-- `vulkan-headers` for the Vulkan build (`sudo pacman -S vulkan-headers`)
+GoaTTY is a terminal emulator, like kitty or ghostty, built for running coding
+agents: Claude Code, Codex, AGY, Pi and OpenCode. It draws its own window on
+Wayland, is made to live in Hyprland's tiles, and keeps every terminal in a
+background server, so a window is just a view.
 
-## Build and run
+- **Nothing dies when you close a window.** The server owns every shell and
+  agent. Close the window, open another, and you're back mid-task. After a
+  reboot, sessions return with their coloured scrollback and history, agents
+  resume their conversations, and editors reopen their files.
+- **Agents work together.** An orchestrator agent starts specialist agents,
+  each in its own terminal with only the skills of its team, shown as tabs
+  that turn green when done and red when they need you.
+- **Agents drive terminals, safely.** Through MCP, an agent reads another
+  session's screen, types into it, or opens a helper pane where *you* type the
+  `sudo` password, which it never sees.
+- **Everything is written down.** Every terminal keeps a transcript of what
+  was run and what came back, with secrets censored before anything reaches
+  the disk.
+- **A real terminal.** Ligatures, colour emoji, Nerd Font icons, seamless box
+  drawing, kitty graphics and sixel images, the kitty keyboard protocol, safe
+  paste, and no prefix key: every shortcut is Ctrl+Shift, like kitty.
 
-GoaTTY draws with the GPU through Gio, and each build uses one graphics
-backend:
+<table>
+  <tr>
+    <td><img src="docs/images/session-menu.png" alt="The session menu over a terminal"></td>
+    <td><img src="docs/images/orchestrator-dialog.png" alt="The orchestrator dialog"></td>
+  </tr>
+  <tr>
+    <td align="center">Ctrl+Shift+S: switch sessions, live</td>
+    <td align="center">An agent starts: make it an orchestrator?</td>
+  </tr>
+</table>
+
+## Install
+
+You need Go 1.27+ with cgo and the Wayland, EGL and xkbcommon development
+files (all present on Arch). The Vulkan build also needs `vulkan-headers`.
 
 ```sh
-make vulkan   # Vulkan only        → bin/vulkan/goatty
-make opengl   # OpenGL (EGL) only  → bin/opengl/goatty
-make          # both
-make check    # the pre-PR gates from CONTRIBUTING.md
+git clone git@github.com:gecarval/GoaTTY.git
+cd GoaTTY
+make install            # the OpenGL build, into ~/.local/bin, with the man page
 ```
 
-Run it with `bin/vulkan/goatty` or `bin/opengl/goatty` (or `go run
-./cmd/goatty`): the first one starts the server and opens a new session.
-Install it with `make install` (the OpenGL build, into `~/.local/bin`, with
-the man page), or `make install RENDERER=vulkan` / `make install-vulkan` for
-the Vulkan build; `PREFIX=/usr/local` installs system-wide (with sudo), and
-`make uninstall` removes it. `packaging/goatty.service` is an optional
-systemd user unit.
+| Command                                              | What it does                                              |
+| ---------------------------------------------------- | --------------------------------------------------------- |
+| `make install`                                       | build and install the OpenGL build                        |
+| `make install RENDERER=vulkan` (or `install-vulkan`) | the Vulkan build instead                                  |
+| `sudo make install PREFIX=/usr/local`                | system-wide                                               |
+| `make uninstall`                                     | remove it (with the same `PREFIX`)                        |
+| `make vulkan` / `make opengl`                        | only build, into `bin/vulkan/` or `bin/opengl/`           |
 
-Every setting, with its default and what it does, is in
-[`docs/config.example.toml`](docs/config.example.toml); copy it to
+> [!TIP]
+> Not sure which build? Take OpenGL. Some Vulkan drivers lose the GPU while a
+> tiling compositor resizes windows very fast; GoaTTY survives it by reopening
+> the window, but OpenGL avoids it altogether.
+
+## Getting started
+
+```sh
+goatty            # the session menu: resume one, or start a new one
+goatty --auto     # the last session no window shows, or a new one
+goatty new api    # a new session called "api"
+goatty ls         # every session, as a tree
+goatty log api    # its transcript
+```
+
+Type `claude` (or `codex`, `agy`, `pi`, `opencode`) in any session and GoaTTY
+asks whether to make it an orchestrator. Connect your agent to GoaTTY's MCP
+server once:
+
+```sh
+claude mcp add --scope user --transport http goatty http://127.0.0.1:7777/mcp
+```
+
+Every option, with its default and what it does, is in
+[`docs/config.example.toml`](docs/config.example.toml): copy it to
 `~/.config/goatty/config.toml` and change what you need.
 
-Releases are built with GoReleaser (`.goreleaser.yaml`), and
-`packaging/aur/PKGBUILD` is the `goatty-bin` AUR package.
+### Hyprland
 
-## Hyprland
-
-Windows have the class `goatty` and titles like `goatty: api-work` (a
-specialist's: `goatty: api-work › A3 · go-tester`), so binds and rules can
-find them. In `hyprland.conf`:
+Windows have the class `goatty` and titles like `goatty: api`, so binds and
+rules can find them:
 
 ```ini
 bind = SUPER, Return,       exec, goatty --auto   # resume the last session
@@ -70,63 +125,104 @@ windowrule {
 }
 ```
 
-The first `goatty` starts the server in the background (log:
-`~/.local/state/goatty/server.log`). Closing a window only detaches: the
-session keeps running, and `goatty ls` lists it.
+Specialists that open their own windows land on their orchestrator's
+workspace without stealing your focus.
 
-## Keys
+### Keys
 
-| Key                      | Action             |
-| ------------------------ | ------------------ |
-| `ctrl+shift+c`           | Copy the selection |
-| `ctrl+shift+v`           | Paste              |
-| `ctrl+shift+up` / `down` | Scroll             |
-| `ctrl+shift+=` / `-`     | Font size          |
+| Key                         | Action                         |
+| --------------------------- | ------------------------------ |
+| Ctrl+Shift+C / V            | copy / paste (safely)          |
+| Ctrl+Shift+S                | switch session                 |
+| Ctrl+Shift+Enter / W        | open / close a helper pane     |
+| Ctrl+Shift+Left / Right     | previous / next tab            |
+| Ctrl+Shift+O                | make this agent an orchestrator |
+| Ctrl+Shift+F1               | every shortcut                 |
 
-The full list is in the [user guide](docs/DOCUMENTATION.md#keys).
+Ctrl+C and Ctrl+V always belong to the program.
 
-## Project layout
+## Documentation
+
+| Document                                          | What's in it                                                               |
+| ------------------------------------------------- | -------------------------------------------------------------------------- |
+| [User guide](docs/DOCUMENTATION.md)               | windows, keys, the CLI, agents, orchestrators, MCP tools, every option     |
+| [Vision and roadmap](docs/VISION.md)              | the design, its rules, versions and tasks                                  |
+| [Server API guide](docs/SERVER_API_GUIDE.md)      | PTY, emulator, MCP, socket, config, skills, Hyprland, notifications        |
+| [Charm API guide](docs/CHARM_API_GUIDE.md)        | the Bubble Tea, Bubbles, Lip Gloss and Glamour APIs                        |
+| [Learning resources](docs/LEARNING.md)            | where to learn the stack                                                   |
+| `man goatty`                                      | the essentials, offline                                                    |
+
+## Roadmap and status
+
+GoaTTY is built in versions, each ending with a real-world gate:
+
+|  Version   | Step                                                                  | Status |
+| :--------: | --------------------------------------------------------------------- | :----: |
+| v0.1 Kid        | a native terminal window: drawing, keys, selection, copy and paste    |   ✅   |
+| v0.2 Herd       | the server: closing a window detaches, several windows per session    |   ✅   |
+| v0.3 Homecoming | names, the session menu, auto mode, Hyprland workspaces               |   ✅   |
+| v0.4 Bleat      | the MCP server                                                        |   ✅   |
+| v0.5 Pasture    | helper panes for passwords and prompts                                |   ✅   |
+| v0.6 Scribe     | transcripts, agent states, notifications                              |   ✅   |
+| v0.7 Shepherd   | orchestrators, specialists, skills                                    |   ✅   |
+| v0.8 Hibernate  | resume after a reboot                                                 |   ✅   |
+| v1.0 GOAT       | fonts and images ✅, full config ✅, CI and the AUR package            |   🚧   |
+
+Details, tasks and gates are in [VISION.md](docs/VISION.md#6-milestones-and-versions).
+
+## Contributing and developing
+
+Ideas, bugs and pull requests are welcome: read
+[CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, the commit format and the
+checklist. Before every commit:
+
+```sh
+make check   # build, vet both renderers, gofmt, go test -race, go mod tidy
+```
+
+<details>
+<summary>Project layout</summary>
 
 ```
-.
-├── Makefile        # vulkan, opengl and check targets
-├── cmd/goatty/        # program entry point
-├── internal/config/  # config.toml
-├── internal/grid/    # screen model and frames (what a window draws)
-├── internal/input/   # key, mouse and paste events
-├── internal/emu/     # terminal emulator adapter (tuios.dev/vt)
-├── internal/pane/    # a program on a PTY; GoaTTY's own screens in-process
-├── internal/window/  # the Gio window: drawing, input, selection, clipboard
-├── internal/ui/      # GoaTTY's screens as Bubble Tea programs
-├── internal/protocol/ # client⇄server messages
-├── internal/server/  # the daemon: sessions, helper panes, transcripts, resume
-├── internal/client/  # the window's side of the server
-├── internal/mcpserver/ # MCP tools for agents
-├── internal/session/ # names, letters, auto-mode choice
-├── internal/transcript/ # <entry> transcripts
-├── internal/redact/  # secret censoring
-├── internal/shellinteg/ # OSC 133 marks for zsh and bash
-├── internal/agents/  # agent detection and logs
-├── internal/skills/  # skills, tags, specialists
-├── internal/hypr/    # Hyprland
-├── internal/notify/  # desktop notifications
-├── packaging/        # systemd unit, AUR PKGBUILD
-├── CONTRIBUTING.md # how to contribute
-└── docs/
-    ├── CHARM_API_GUIDE.md # the Charm APIs GoaTTY uses, with recipes
-    ├── SERVER_API_GUIDE.md # PTY, emulator, MCP, socket, config, Hyprland APIs
-    ├── VISION.md          # vision, milestones and tasks
-    └── LEARNING.md        # Bubble Tea, Bubbles and Lip Gloss resources
+cmd/goatty/            the CLI, and the controller wiring a window to the server
+internal/server/       the daemon: sessions, helpers, orchestration, states, resume
+internal/window/       the Gio window: drawing, fonts, input, overlays, tabs
+internal/client/       the window's side of the socket
+internal/protocol/     client⇄server messages
+internal/grid/         the screen model and frame diffs
+internal/emu/          the terminal emulator adapter (tuios.dev/vt)
+internal/pane/         a program on a PTY
+internal/mcpserver/    MCP tools for agents
+internal/agents/       agent detection, screen states, prompts
+internal/skills/       skills, tags, specialist profiles
+internal/transcript/   transcripts
+internal/redact/       secret censoring
+internal/shellinteg/   OSC 133 marks for zsh and bash
+internal/session/      names and letters
+internal/hypr/         Hyprland
+internal/notify/       desktop notifications
+internal/config/       config.toml
+internal/input/        key, mouse and paste events
+internal/ui/           in-process Bubble Tea screens
+packaging/             systemd user unit, AUR PKGBUILD
+docs/                  the guides, the example config, the man page
 ```
 
-## Docs
+</details>
 
-- [User guide](docs/DOCUMENTATION.md): how to use GoaTTY: windows, keys, the CLI, agents, orchestrators, MCP tools and configuration
-- [Vision and roadmap](docs/VISION.md): where GoaTTY is going, versions, milestones and tasks
-- [Charm API guide](docs/CHARM_API_GUIDE.md): the Bubble Tea, Bubbles, Lip Gloss and Glamour APIs GoaTTY uses (client)
-- [Server API guide](docs/SERVER_API_GUIDE.md): PTY, terminal emulator, MCP, socket, config, skills, Hyprland and notifications (server)
-- [Learning resources](docs/LEARNING.md)
+## Acknowledgments
 
-## Contributing
+GoaTTY stands on [Gio](https://gioui.org) for its window,
+[`tuios.dev/vt`](https://github.com/Gaurav-Gosain/tuios) for terminal
+emulation, [creack/pty](https://github.com/creack/pty), the
+[MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk),
+[gitleaks](https://github.com/gitleaks/gitleaks) and
+[Charm](https://charm.sh)'s libraries. Its keys and graphics follow
+[kitty](https://sw.kovidgoyal.net/kitty/)'s protocols, its dialogs tip their
+hat to [btop](https://github.com/aristocratic/btop), and its idea of a
+terminal owes much to [ghostty](https://ghostty.org) and
+[tmux](https://github.com/tmux/tmux).
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, commit format and the pre-PR checklist.
+---
+
+<p align="center">🐐 Made on Arch, for Hyprland.</p>
