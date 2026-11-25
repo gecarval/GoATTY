@@ -3,7 +3,7 @@
 Everything behind the socket: real terminals, terminal emulation, the event
 loop, the client/server protocol, MCP, config and skill files, persistence,
 agent states, Hyprland, notifications and secret redaction. The window side
-(Gio, drawing, input, overlays) is in [CHARM_API_GUIDE.md](CHARM_API_GUIDE.md);
+(Gio, drawing, input, overlays) is in [WINDOW_API_GUIDE.md](WINDOW_API_GUIDE.md);
 the order to build things in is in [LEARNING.md](LEARNING.md); the design is
 [VISION.md](VISION.md).
 

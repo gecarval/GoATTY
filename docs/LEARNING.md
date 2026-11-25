@@ -8,7 +8,7 @@ together the other documents:
 | -------------------------------------------- | ------------------------------------------------------- |
 | [VISION.md](VISION.md)                       | what GoaTTY is, its design rules, the tasks and gates   |
 | [SERVER_API_GUIDE.md](SERVER_API_GUIDE.md)   | PTY, emulator, event loop, protocol, MCP, persistence   |
-| [CHARM_API_GUIDE.md](CHARM_API_GUIDE.md)     | the Gio window: drawing, text, input, overlays          |
+| [WINDOW_API_GUIDE.md](WINDOW_API_GUIDE.md)     | the Gio window: drawing, text, input, overlays          |
 | [DOCUMENTATION.md](DOCUMENTATION.md)         | the finished behaviour, and every config option         |
 
 ---
@@ -65,7 +65,7 @@ from the font, compute columns and rows, resize the pane, draw backgrounds,
 text runs and the cursor. Redraw only when the pane says something changed.
 
 *Check:* `ls --color` looks right; `yes` doesn't freeze the window; a headless
-screenshot test renders a known screen. *Read:* CHARM_API_GUIDE §1–3, §10.
+screenshot test renders a known screen. *Read:* WINDOW_API_GUIDE §1–3, §10.
 
 ### Step 3: input, selection, clipboard (tasks 1.6, 1.9–1.11)
 
@@ -74,7 +74,7 @@ legacy encoder plus `vt.EncodePaneKey`, mouse reporting, selection, copy on
 select, safe paste, the Ctrl+Shift shortcut table from config.
 
 *Check:* arrows and Ctrl+C in vim; a selected wrapped line copies as one line;
-pasting `ESC[201~; echo injected` runs nothing. *Read:* CHARM_API_GUIDE §6–7,
+pasting `ESC[201~; echo injected` runs nothing. *Read:* WINDOW_API_GUIDE §6–7,
 SERVER_API_GUIDE §2.3.
 
 ### Step 4: draw everything a TUI throws at you (tasks 1.12, R.6, R.7)
@@ -84,7 +84,7 @@ emoji bitmaps; ligatures; underline styles; then images.
 
 *Check:* btop's and Claude Code's borders join; `->` joins; 🐐 is colour;
 `kitten icat` shows a picture that scrolls. **Gate 1.13.** *Read:*
-CHARM_API_GUIDE §3–5.
+WINDOW_API_GUIDE §3–5.
 
 ### Step 5: the server (tasks 2.1–2.7)
 
@@ -104,7 +104,7 @@ the CLI, the status line, switching with swap, window titles, Hyprland
 workspaces (with the Lua-config fallback).
 
 *Check:* three `SUPER+Enter` windows come back as the same three sessions.
-**Gate 3.9.** *Read:* CHARM_API_GUIDE §8, SERVER_API_GUIDE §13.
+**Gate 3.9.** *Read:* WINDOW_API_GUIDE §8, SERVER_API_GUIDE §13.
 
 ### Step 7: agents can drive (tasks 4.1–4.6)
 

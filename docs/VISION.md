@@ -9,7 +9,7 @@
 This is the design: what GoaTTY is, how it is built, and the order it is
 built in. The user guide is [DOCUMENTATION.md](DOCUMENTATION.md); the API
 guides are [SERVER_API_GUIDE.md](SERVER_API_GUIDE.md) (everything behind the
-socket) and [CHARM_API_GUIDE.md](CHARM_API_GUIDE.md) (the window);
+socket) and [WINDOW_API_GUIDE.md](WINDOW_API_GUIDE.md) (the window);
 [LEARNING.md](LEARNING.md) is the route for building it from zero.
 
 ---
