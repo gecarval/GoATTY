@@ -5,8 +5,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"gioui.org/f32"
 	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 	"gioui.org/op"
 
 	"github.com/gecarval/GoaTTY/internal/grid"
@@ -17,8 +17,8 @@ import (
 // Yes / No buttons. y, n and Esc answer; ←/→/Tab pick a button and Enter
 // presses it; a click on a button presses it.
 
-// pendingAsk is a question waiting for its answer.
-type pendingAsk struct {
+// dialogState is an open yes/no question.
+type dialogState struct {
 	title    string
 	question string
 	answer   func(bool)
@@ -62,7 +62,7 @@ func put(scr *grid.Screen, x, y int, s string, c grid.Cell) int {
 
 // dialogScreen lays the dialog out as cells, which the painter draws like
 // any terminal: borders come out cell-exact through the box-drawing code.
-func dialogScreen(q *pendingAsk, maxCols int) (*grid.Screen, int, int, int) {
+func dialogScreen(q *dialogState, maxCols int) (*grid.Screen, int, int, int) {
 	inner := min(max(44, utf8.RuneCountInString(q.title)+8), maxCols-4)
 	body := wrap(q.question, inner-4)
 	for _, l := range body {
@@ -120,65 +120,60 @@ func dialogScreen(q *pendingAsk, maxCols int) (*grid.Screen, int, int, int) {
 	return scr, bx, bx + len(yes) + gap, by
 }
 
-// drawDialog dims the window and draws the dialog in the middle.
-func (ww *win) drawDialog(ops *op.Ops, size image.Point) {
-	q := ww.asking
-	p := &ww.painter
-	t := p.theme
-	dim := t.bg
-	dim.A = 0xb8
-	fillRect(ops, image.Rectangle{Max: size}, dim)
-	cw, ch := p.m.cellW, p.m.cellH
-	maxCols := max(size.X/cw, 20)
-	scr, yesX, noX, by := dialogScreen(q, maxCols)
-	origin := image.Pt((size.X-scr.Cols*cw)/2, (size.Y-scr.Rows*ch)/2)
-	// A soft shadow under the box.
-	shadow := t.bg
-	shadow.A = 0x90
-	fillRect(ops, image.Rect(origin.X+cw/2, origin.Y+ch/2, origin.X+scr.Cols*cw+cw/2, origin.Y+scr.Rows*ch+ch/2), shadow)
-	saved := p.theme.palette[0]
-	p.theme.palette[0] = blend(t.bg, t.fg, 0.06) // the box is a touch lighter than the screen
-	p.draw(ops, scr, origin, selRange{}, false, true)
-	p.theme.palette[0] = saved
+// draw draws the dialog in the middle of the window and remembers where
+// its buttons are, for clicks.
+func (q *dialogState) draw(ww *win, ops *op.Ops, size image.Point) {
+	cw, ch := ww.painter.m.cellW, ww.painter.m.cellH
+	scr, yesX, noX, by := dialogScreen(q, max(size.X/cw, 20))
+	origin := ww.drawOverlay(ops, size, scr, false)
 	q.yesRect = image.Rect(origin.X+yesX*cw, origin.Y+by*ch, origin.X+(yesX+7)*cw, origin.Y+(by+1)*ch)
 	q.noRect = image.Rect(origin.X+noX*cw, origin.Y+by*ch, origin.X+(noX+6)*cw, origin.Y+(by+1)*ch)
 }
 
-// dialogKey handles a key while the dialog is open.
-func (ww *win) dialogKey(e key.Event) {
-	q := ww.asking
+// onKey: y, n and Esc answer; ←/→/Tab move between the buttons; Enter and
+// Space press the chosen one.
+func (q *dialogState) onKey(ww *win, e key.Event) {
 	if isModifierKey(e.Name) {
 		return
 	}
+	plain := e.Modifiers&^key.ModShift == 0
 	switch {
-	case e.Name == "Y" && e.Modifiers&^key.ModShift == 0:
-		ww.answer(true)
-	case e.Name == "N" && e.Modifiers&^key.ModShift == 0, e.Name == key.NameEscape:
-		ww.answer(false)
+	case e.Name == "Y" && plain:
+		q.answerWith(ww, true)
+	case e.Name == "N" && plain, e.Name == key.NameEscape:
+		q.answerWith(ww, false)
 	case e.Name == key.NameLeftArrow, e.Name == key.NameRightArrow, e.Name == key.NameTab:
 		q.sel = 1 - q.sel
 		ww.redraw.Kick()
 	case e.Name == key.NameReturn, e.Name == key.NameEnter, e.Name == key.NameSpace:
-		ww.answer(q.sel == 0)
+		q.answerWith(ww, q.sel == 0)
 	}
 }
 
-// dialogClick presses the button under a click.
-func (ww *win) dialogClick(pos f32.Point) {
-	q := ww.asking
-	pt := image.Pt(int(pos.X), int(pos.Y))
+// onText ignores typing: the dialog answers to keys only.
+func (q *dialogState) onText(*win, string) {}
+
+// onPointer presses the button under a click.
+func (q *dialogState) onPointer(ww *win, e pointer.Event) {
+	if e.Kind != pointer.Press {
+		return
+	}
+	pt := image.Pt(int(e.Position.X), int(e.Position.Y))
 	switch {
 	case pt.In(q.yesRect):
-		ww.answer(true)
+		q.answerWith(ww, true)
 	case pt.In(q.noRect):
-		ww.answer(false)
+		q.answerWith(ww, false)
 	}
 }
 
-// answer closes the dialog with an answer.
-func (ww *win) answer(yes bool) {
-	q := ww.asking
-	ww.asking = nil
-	ww.redraw.Kick()
-	go q.answer(yes)
+func (q *dialogState) closed() {}
+
+// answerWith closes the dialog and hands the answer to its caller, off the
+// window's loop.
+func (q *dialogState) answerWith(ww *win, yes bool) {
+	ww.dismiss(q)
+	if q.answer != nil {
+		go q.answer(yes)
+	}
 }

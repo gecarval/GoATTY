@@ -69,18 +69,17 @@ func TestScreenshot(t *testing.T) {
 	}
 	pt.draw(&ops, s, image.Pt(8, top), sel, true, true)
 	pt.drawPictures(&ops, s, image.Pt(8, 8), NewLocal(p))
+	// Overlays draw through a window with only a painter.
+	ww := &win{painter: pt}
 	if os.Getenv("GOATTY_SHOT_MENU") != "" {
-		ww := &win{painter: pt}
-		ww.menu = sessionMenuForShot()
-		ww.drawMenu(&ops, image.Pt(w, h))
+		sessionMenuForShot().draw(ww, &ops, image.Pt(w, h))
 	}
 	if os.Getenv("GOATTY_SHOT_PROMPT") != "" {
-		ww := &win{painter: pt, prompt: &promptState{p: &Prompt{Title: "New session", Label: "Name this session:", Default: "C1"}}}
-		ww.drawPrompt(&ops, image.Pt(w, h))
+		ps := &promptState{p: &Prompt{Title: "New session", Label: "Name this session:", Default: "C1"}}
+		ps.draw(ww, &ops, image.Pt(w, h))
 	}
 	if q := os.Getenv("GOATTY_SHOT_DIALOG"); q != "" {
-		ww := &win{painter: pt, asking: &pendingAsk{title: "Orchestrator", question: q, sel: 1}}
-		ww.drawDialog(&ops, image.Pt(w, h))
+		(&dialogState{title: "Orchestrator", question: q, sel: 1}).draw(ww, &ops, image.Pt(w, h))
 	}
 	if err := hw.Frame(&ops); err != nil {
 		t.Fatal(err)

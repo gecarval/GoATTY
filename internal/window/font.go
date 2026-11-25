@@ -4,7 +4,6 @@ import (
 	"math"
 	"os/exec"
 	"strings"
-	"time"
 
 	"gioui.org/font"
 	"gioui.org/font/gofont"
@@ -91,6 +90,3 @@ func measure(sh *text.Shaper, f font.Font, pxPerEm float32) metrics {
 	m.cellH = max(m.baseline+g.Descent.Ceil(), 1)
 	return m
 }
-
-// frameInterval is the shortest time between two frames (~60 fps, task 1.5).
-const frameInterval = time.Second / 60
