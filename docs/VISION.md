@@ -724,6 +724,7 @@ internal/skills        # skills, profiles, tags; built-in skill and specialists
 internal/config        # config.toml
 internal/ui            # Bubble Tea screens and the shortcut descriptions
 docs/config.example.toml   # every option with its default
+unit_test/             # tests through packages' exported APIs (white-box tests stay beside their code)
 packaging/             # systemd unit, AUR
 ```
 
