@@ -18,7 +18,7 @@ func TestWrap(t *testing.T) {
 }
 
 func TestDialogLayout(t *testing.T) {
-	q := &pendingAsk{title: "Orchestrator", question: "Make D1 an orchestrator?", sel: 1}
+	q := &dialogState{title: "Orchestrator", question: "Make D1 an orchestrator?", sel: 1}
 	scr, yesX, noX, by := dialogScreen(q, 80)
 	row := func(y int) string {
 		var b strings.Builder

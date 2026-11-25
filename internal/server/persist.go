@@ -267,7 +267,8 @@ func (s *Server) wake(se *sess) error {
 	// Its agent is relaunched below: until it runs, the session has none,
 	// so the poll doesn't take the missing agent for an exit (which ended an
 	// orchestrator's specialists right after a reboot).
-	se.agent, se.state = "", ""
+	se.agent = ""
+	se.track.Reset()
 	se.startedByGoatty = true
 	s.log.Printf("session %s woke up", se.meta.Name)
 	s.relaunch(se, sv)

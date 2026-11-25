@@ -7,14 +7,14 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"gioui.org/f32"
 	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 	"gioui.org/op"
 
 	"github.com/gecarval/GoaTTY/internal/grid"
 )
 
-// Menus and prompts are drawn like the dialog (dialog.go), as btop draws
+// Menus and prompts are overlays (overlay.go), drawn as btop draws
 // its menus: a box over the dimmed window, the title in the rounded
 // border, the chosen row filled with the accent colour, a key hint in the
 // bottom edge. GoaTTY's session switcher, help, name prompt and skill
@@ -54,17 +54,6 @@ type Menu struct {
 	Live func() []MenuItem
 }
 
-// Prompt asks for a line of text.
-type Prompt struct {
-	Title   string
-	Label   string
-	Default string // shown greyed; Enter on an empty field takes it
-	// Check returns why a value can't be used, or "".
-	Check    func(v string) string
-	OnDone   func(v string)
-	OnCancel func()
-}
-
 // menuState is an open menu.
 type menuState struct {
 	m      *Menu
@@ -77,27 +66,10 @@ type menuState struct {
 	vis    []int // the visible items' indexes, in order
 }
 
-// promptState is an open prompt.
-type promptState struct {
-	p     *Prompt
-	value []rune
-	err   string
-}
-
 // ShowMenu opens a menu over the window. Any goroutine.
 func (w *Window) ShowMenu(m *Menu) {
-	w.ww.menuMsg.Store(m)
-	w.ww.gw().Invalidate()
+	w.ww.post(func(ww *win) { ww.openMenu(m) })
 }
-
-// ShowPrompt opens a prompt over the window. Any goroutine.
-func (w *Window) ShowPrompt(p *Prompt) {
-	w.ww.promptMsg.Store(p)
-	w.ww.gw().Invalidate()
-}
-
-// overlayOpen reports whether a dialog, menu or prompt takes the input.
-func (ww *win) overlayOpen() bool { return ww.asking != nil || ww.menu != nil || ww.prompt != nil }
 
 func (ms *menuState) visible() []int {
 	var out []int
@@ -278,29 +250,10 @@ func boxScreen(w, h int, title, hint string) *grid.Screen {
 	return scr
 }
 
-// drawOverlay dims the window and draws a box screen in its middle; it
-// returns the box's top-left in pixels.
-func (ww *win) drawOverlay(ops *op.Ops, size image.Point, scr *grid.Screen, cursor bool) image.Point {
-	p := &ww.painter
-	t := p.theme
-	dim := t.bg
-	dim.A = 0xb8
-	fillRect(ops, image.Rectangle{Max: size}, dim)
-	cw, ch := p.m.cellW, p.m.cellH
-	origin := image.Pt((size.X-scr.Cols*cw)/2, max((size.Y-scr.Rows*ch)/2, 0))
-	shadow := t.bg
-	shadow.A = 0x90
-	fillRect(ops, image.Rect(origin.X+cw/2, origin.Y+ch/2, origin.X+scr.Cols*cw+cw/2, origin.Y+scr.Rows*ch+ch/2), shadow)
-	saved := p.theme.palette[0]
-	p.theme.palette[0] = blend(t.bg, t.fg, 0.06)
-	p.draw(ops, scr, origin, selRange{}, cursor, true)
-	p.theme.palette[0] = saved
-	return origin
-}
-
-// drawMenu draws the open menu.
-func (ww *win) drawMenu(ops *op.Ops, size image.Point) {
-	ms := ww.menu
+// draw draws the menu, after taking any fresh rows from Live, and
+// remembers where its rows are, for clicks.
+func (ms *menuState) draw(ww *win, ops *op.Ops, size image.Point) {
+	ms.applyFresh()
 	cw, ch := ww.painter.m.cellW, ww.painter.m.cellH
 	scr, y0 := menuScreen(ms, max(size.X/cw, 24), max(size.Y/ch, 10))
 	origin := ww.drawOverlay(ops, size, scr, false)
@@ -311,35 +264,8 @@ func (ww *win) drawMenu(ops *op.Ops, size image.Point) {
 	}
 }
 
-// drawPrompt draws the open prompt.
-func (ww *win) drawPrompt(ops *op.Ops, size image.Point) {
-	ps := ww.prompt
-	cw := ww.painter.m.cellW
-	w := min(max(utf8.RuneCountInString(ps.p.Label)+28, 50), max(size.X/cw-4, 24))
-	h := 7
-	scr := boxScreen(w, h, ps.p.Title, "enter ok · esc cancel")
-	bg := grid.Indexed(0)
-	plain := grid.Cell{BG: bg}
-	x := put(scr, 2, 2, ps.p.Label+" ", plain)
-	field := grid.Cell{BG: grid.Indexed(8), FG: grid.Indexed(15)}
-	for fx := x; fx < w-2; fx++ {
-		scr.Set(fx, 2, field)
-	}
-	if len(ps.value) == 0 {
-		put(scr, x+1, 2, ps.p.Default, grid.Cell{BG: grid.Indexed(8), FG: grid.Indexed(7), Attr: grid.Italic})
-	} else {
-		put(scr, x+1, 2, string(ps.value), field)
-	}
-	if ps.err != "" {
-		put(scr, 2, 4, ps.err, grid.Cell{FG: grid.Indexed(1), BG: bg})
-	}
-	scr.Cursor = grid.Cursor{X: x + 1 + len(ps.value), Y: 2, Visible: true, Shape: grid.CursorBar}
-	ww.drawOverlay(ops, size, scr, true)
-}
-
-// menuKey handles a key while a menu is open.
-func (ww *win) menuKey(e key.Event) {
-	ms := ww.menu
+// onKey moves, filters, checks, kills and picks.
+func (ms *menuState) onKey(ww *win, e key.Event) {
 	m := ms.m
 	ctrl := e.Modifiers.Contain(key.ModCtrl)
 	switch {
@@ -349,7 +275,7 @@ func (ww *win) menuKey(e key.Event) {
 			ms.fix()
 			break
 		}
-		ww.closeMenu()
+		ww.dismiss(ms)
 		if m.OnCancel != nil {
 			go m.OnCancel()
 		}
@@ -358,13 +284,9 @@ func (ww *win) menuKey(e key.Event) {
 	case e.Name == key.NameDownArrow || ctrl && e.Name == "N" || e.Name == key.NameTab:
 		ms.move(+1)
 	case e.Name == key.NamePageUp:
-		for range 10 {
-			ms.move(-1)
-		}
+		ms.moveBy(-10)
 	case e.Name == key.NamePageDown:
-		for range 10 {
-			ms.move(+1)
-		}
+		ms.moveBy(+10)
 	case ctrl && e.Name == "X" && m.OnKill != nil && ms.sel >= 0:
 		if items := m.OnKill(m.Items[ms.sel]); items != nil {
 			m.Items = items
@@ -377,14 +299,13 @@ func (ww *win) menuKey(e key.Event) {
 		ms.filter = string(rs[:len(rs)-1])
 		ms.fix()
 	case e.Name == key.NameReturn || e.Name == key.NameEnter:
-		ww.menuPick(ms.sel)
+		ms.pick(ww, ms.sel)
 	}
 	ww.redraw.Kick()
 }
 
-// menuText adds typed text to the filter.
-func (ww *win) menuText(text string) {
-	ms := ww.menu
+// onText adds typed text to the filter.
+func (ms *menuState) onText(ww *win, text string) {
 	if !ms.m.Filter || ms.m.Multi && text == " " {
 		return
 	}
@@ -393,9 +314,60 @@ func (ww *win) menuText(text string) {
 	ww.redraw.Kick()
 }
 
-// menuPick closes the menu with a pick.
-func (ww *win) menuPick(i int) {
-	ms := ww.menu
+// onPointer picks (or checks) the row under a click and moves with the
+// wheel.
+func (ms *menuState) onPointer(ww *win, e pointer.Event) {
+	switch e.Kind {
+	case pointer.Press:
+		ms.click(ww, image.Pt(int(e.Position.X), int(e.Position.Y)))
+	case pointer.Scroll:
+		if n := int(e.Scroll.Y / 33); n != 0 {
+			ms.moveBy(n)
+			ww.redraw.Kick()
+		}
+	}
+}
+
+// closed stops the Live refresh.
+func (ms *menuState) closed() {
+	if ms.stop != nil {
+		close(ms.stop)
+		ms.stop = nil
+	}
+}
+
+// moveBy moves the selection n rows (negative: up).
+func (ms *menuState) moveBy(n int) {
+	dir := 1
+	if n < 0 {
+		dir, n = -1, -n
+	}
+	for range n {
+		ms.move(dir)
+	}
+}
+
+// click picks the row at pt, or toggles it in a Multi menu.
+func (ms *menuState) click(ww *win, pt image.Point) {
+	for row, r := range ms.rows {
+		if !pt.In(r) || ms.top+row >= len(ms.vis) {
+			continue
+		}
+		i := ms.vis[ms.top+row]
+		if ms.m.Multi {
+			ms.m.Items[i].Checked = !ms.m.Items[i].Checked
+			ms.sel = i
+			ww.redraw.Kick()
+			return
+		}
+		ms.pick(ww, i)
+		return
+	}
+}
+
+// pick closes the menu with row i, or with the checked rows of a Multi
+// menu. The callbacks run off the window's loop.
+func (ms *menuState) pick(ww *win, i int) {
 	m := ms.m
 	if m.Multi {
 		var checked []MenuItem
@@ -404,7 +376,7 @@ func (ww *win) menuPick(i int) {
 				checked = append(checked, it)
 			}
 		}
-		ww.closeMenu()
+		ww.dismiss(ms)
 		if m.OnDone != nil {
 			go m.OnDone(checked)
 		}
@@ -413,116 +385,41 @@ func (ww *win) menuPick(i int) {
 	if i < 0 || i >= len(m.Items) || m.Items[i].Disabled {
 		return
 	}
-	ww.closeMenu()
+	ww.dismiss(ms)
 	if m.OnPick != nil {
 		it := m.Items[i]
 		go m.OnPick(it)
 	}
 }
 
-// menuClick picks the row under a click.
-func (ww *win) menuClick(pos f32.Point) {
-	ms := ww.menu
-	pt := image.Pt(int(pos.X), int(pos.Y))
-	for row, r := range ms.rows {
-		if pt.In(r) && ms.top+row < len(ms.vis) {
-			i := ms.vis[ms.top+row]
-			if ms.m.Multi {
-				ms.m.Items[i].Checked = !ms.m.Items[i].Checked
-				ms.sel = i
-				ww.redraw.Kick()
-				return
-			}
-			ww.menuPick(i)
-			return
-		}
-	}
-}
-
-// menuScroll moves the selection with the wheel.
-func (ww *win) menuScroll(lines int) {
-	dir := 1
-	if lines < 0 {
-		dir, lines = -1, -lines
-	}
-	for range lines {
-		ww.menu.move(dir)
-	}
-	ww.redraw.Kick()
-}
-
-// promptKey handles a key while a prompt is open.
-func (ww *win) promptKey(e key.Event) {
-	ps := ww.prompt
-	switch e.Name {
-	case key.NameEscape:
-		ww.prompt = nil
-		if ps.p.OnCancel != nil {
-			go ps.p.OnCancel()
-		}
-	case key.NameDeleteBackward:
-		if len(ps.value) > 0 {
-			ps.value = ps.value[:len(ps.value)-1]
-		}
-		ps.err = ""
-	case key.NameReturn, key.NameEnter:
-		v := strings.TrimSpace(string(ps.value))
-		if v == "" {
-			v = ps.p.Default
-		}
-		if ps.p.Check != nil {
-			if msg := ps.p.Check(v); msg != "" {
-				ps.err = msg
-				break
-			}
-		}
-		ww.prompt = nil
-		if ps.p.OnDone != nil {
-			go ps.p.OnDone(v)
-		}
-	}
-	ww.redraw.Kick()
-}
-
-// promptText adds typed text to the field.
-func (ww *win) promptText(text string) {
-	ww.prompt.value = append(ww.prompt.value, []rune(text)...)
-	ww.prompt.err = ""
-	ww.redraw.Kick()
-}
-
-// openMenu shows a menu and, when it has a Live source, refreshes its rows
-// every second while it is open.
+// openMenu shows m in place of any open menu and, when it has a Live
+// source, refreshes its rows every second while it is open. Loop only.
 func (ww *win) openMenu(m *Menu) {
-	ww.closeMenu()
-	ms := &menuState{m: m, sel: m.Sel, stop: make(chan struct{})}
+	ww.dismissWhere(func(o overlay) bool { _, ok := o.(*menuState); return ok })
+	ms := &menuState{m: m, sel: m.Sel}
 	ms.fix()
-	ww.menu = ms
+	ww.push(ms)
 	if m.Live == nil {
 		return
 	}
-	go func() {
-		t := time.NewTicker(time.Second)
-		defer t.Stop()
-		for {
-			select {
-			case <-ms.stop:
-				return
-			case <-t.C:
-				items := m.Live()
-				ms.fresh.Store(&items)
-				ww.gw().Invalidate()
-			}
-		}
-	}()
+	ms.stop = make(chan struct{})
+	go ms.refresh(ww, ms.stop)
 }
 
-// closeMenu closes the open menu.
-func (ww *win) closeMenu() {
-	if ww.menu != nil && ww.menu.stop != nil {
-		close(ww.menu.stop)
+// refresh asks Live for rows every second until stop closes.
+func (ms *menuState) refresh(ww *win, stop <-chan struct{}) {
+	t := time.NewTicker(time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-t.C:
+			items := ms.m.Live()
+			ms.fresh.Store(&items)
+			ww.gw().Invalidate()
+		}
 	}
-	ww.menu = nil
 }
 
 // applyFresh takes rows from Live, keeping the chosen row by its key.

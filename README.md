@@ -208,6 +208,7 @@ internal/config/       config.toml
 internal/input/        key, mouse and paste events
 internal/ui/           in-process Bubble Tea screens
 packaging/             systemd user unit, AUR PKGBUILD
+unit_test/             tests that use only a package's exported API
 docs/                  the guides, the example config, the man page
 ```
 

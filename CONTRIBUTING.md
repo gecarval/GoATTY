@@ -92,7 +92,9 @@ This is non-negotiable. **For every problem you find, add a test that covers it*
 and where you can, tests for the neighbouring cases too, so the same class of
 bug can't sneak back through a slightly different door.
 
-- Tests live next to the code as `*_test.go` files (standard `go test`).
+- Tests that use only a package's exported API live in `unit_test/<package>/`;
+  tests that need its internals live next to the code as `*_test.go` files
+  (standard `go test`, which only lets a package's own folder see them).
 - Bubble Tea models are plain values, so test them directly: feed a message to
   `Update`, then assert on the returned model, the returned `tea.Cmd`, and the
   content of `View()`.

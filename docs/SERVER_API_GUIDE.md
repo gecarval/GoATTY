@@ -688,10 +688,19 @@ so the repository itself never holds a string a secret scanner flags.
 **Hooks.** `goatty report-state <state> --agent claude` reads the hook's JSON
 on stdin (`session_id`, the notification text, …), finds its session through
 `$GOATTY_SOCKET` and `$GOATTY_PANE_ID`, and sends `report_state`. Outside
-GoaTTY it does nothing, so hooks are safe in every terminal. A pane that has
-reported through a hook is **hooked**: from then on the hook wins over the
-screen. A Notification whose text means "waiting for your input"
-(`IdleNotice`) is idle, not blocked.
+GoaTTY it does nothing, so hooks are safe in every terminal.
+
+**One state machine owns the rules.** `agents.Tracker` holds an agent's state
+and changes it only through four events, each returning a `Transition`
+(`From`, `To`, `Finished()` when a turn just ended); the server only carries
+out the side effects (notify, redraw, write the finished turn):
+
+| Event                                | Transition                                                                                  |
+| ------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `Hook(reported, message)`            | → reported; a "waiting for your input" notice (`IdleNotice`) is idle. The hook owns the state from now on. |
+| `Screen(read)`                       | → read, unless a hook owns the state; idle right after working is `done`                    |
+| `Report()`                           | → `done` (a specialist's `report_result`)                                                   |
+| `Input()`                            | `done` → `idle` (the person has seen it)                                                    |
 
 **The screen** (for agents without hooks), read once a second from the
 **bottom 14 rows** only:
@@ -699,9 +708,7 @@ screen. A Notification whose text means "waiting for your input"
 - `blocked` only with a real choice: a numbered menu (`❯ 1.`), a cursor line
   plus a hint like "Enter to confirm", or `[y/n]`;
 - `working` from the agent's own busy line ("esc to interrupt");
-- otherwise idle. Never `done` from the screen.
-
-`done` becomes `idle` when a person types in that session.
+- otherwise idle.
 
 **Startup prompts.** `StartupPrompt(lines)` recognises a folder-trust dialog
 ("Accessing workspace", "Do you trust the files in this folder?", "one you
@@ -711,7 +718,20 @@ the cursor's row to the *Yes* row, then Enter. Claude Code's dialog starts on
 
 **Sending the first prompt** to a new specialist: wait until the agent has
 drawn below its launch line and is idle (and answer the trust prompt on the
-way), then paste the prompt and press Enter. Typing earlier loses keys.
+way), then paste the prompt and press Enter. Typing earlier loses keys. This
+is a state machine of state functions (`startup.go`), where each state does
+its part and returns the next:
+
+```go
+type startStep func(*startup) startStep
+
+func (st *startup) run() {
+    for step := startStep((*startup).launchAgent); step != nil; {
+        step = step(st)
+    }
+}
+// launchAgent → waitAgent → watch → sendTask, and fail from any of them
+```
 
 **Agent answers** for transcripts: Claude Code writes one JSONL file per
 conversation under `~/.claude/projects/`; the last user and assistant entries
