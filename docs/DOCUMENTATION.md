@@ -1,10 +1,8 @@
 # GoaTTY user guide
 
-> **Status:** GoaTTY is under construction. Today `goatty` only shows a
-> placeholder page. This guide teaches GoaTTY as it is designed in
-> [VISION.md](VISION.md), so you can learn it ahead of time.
-> [What works when](#15-what-works-when) lists the version that brings each
-> part. Names and flags can still change until their version ships.
+Everything you need to use GoaTTY: windows and keys, sessions, agents and
+specialists, helper panes, transcripts, resume, the MCP tools, and every
+configuration option. The design behind it is in [VISION.md](VISION.md).
 
 ## Contents
 
@@ -22,21 +20,23 @@
 12. [Configuration](#12-configuration)
 13. [Files and environment variables](#13-files-and-environment-variables)
 14. [Troubleshooting](#14-troubleshooting)
-15. [What works when](#15-what-works-when)
+15. [Versions](#15-versions)
 
 ---
 
 ## 1. What GoaTTY is
 
 GoaTTY is a terminal emulator, like kitty or ghostty, built for running coding
-agents: Claude Code, Codex, AGY, Pi and OpenCode. Three things set it apart
-from a normal terminal:
+agents: Claude Code, Codex, AGY, Pi and OpenCode. It runs natively on Wayland
+and is made to live in Hyprland's tiles. Three things set it apart from a
+normal terminal:
 
 - **Nothing dies when you close a window.** A background server owns every
   shell and agent. Closing a window only detaches; open another window and
   you're back where you were.
 - **Agents can work together.** An orchestrator agent hands tasks to
-  specialist agents, each in its own window with its own skills.
+  specialist agents, each in its own terminal with its own skills, shown as
+  tabs in the orchestrator's window.
 - **Everything is written down.** Every terminal keeps a transcript of what
   was typed and what came back, and agents can read it.
 
@@ -94,18 +94,20 @@ From v1.0 there is an AUR package: `yay -S goatty-bin`.
    for a name (Enter keeps `A1`) and opens a shell. Use it like any terminal.
 2. Start something long, like `htop`, and **close the window**. `htop` keeps
    running in the server.
-3. Run `goatty` again. The picker shows your session:
+3. Run `goatty` again. The session menu opens over the window:
 
 ```
-Which session do you want to resume?
-▸ A1              htop     idle      1 min ago
-  + new session
+╭─ Which session do you want to resume? ─────────╮
+│ ▸ A1              htop     idle      1 min ago  │
+│   + new session                                 │
+╰─────────────────────────────────────────────────╯
 ```
 
 4. Press Enter. `A1` comes back, with `htop` still running.
 
-**In the picker:** move with the arrow keys, type to filter, press Enter to
-open, and Ctrl+X to end the selected session. `+ new session` creates one.
+**In the menu:** move with the arrow keys or the mouse, type to filter,
+press Enter to open, Ctrl+X to end the selected session, Esc to close.
+`+ new session` creates one. The rows stay live while the menu is open.
 
 | Mark | Meaning                                                                                         |
 | ---- | ----------------------------------------------------------------------------------------------- |
@@ -118,7 +120,7 @@ open, and Ctrl+X to end the selected session. `+ new session` creates one.
 
 | Command                     | What happens                                                                                                                                                                                           |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `goatty`                    | **Manual mode:** the picker.                                                                                                                                                                           |
+| `goatty`                    | **Manual mode:** the session menu.                                                                                                                                                                           |
 | `goatty --auto`             | **Auto mode:** opens the most recently touched session that no window is showing. If every session is already open somewhere, it creates a new one and names it automatically. It never asks anything. |
 | `goatty --auto-with-naming` | Auto mode, but it asks for a name when it creates a session.                                                                                                                                           |
 | `goatty new`                | Always a new session.                                                                                                                                                                                  |
@@ -134,7 +136,7 @@ session:
 3. Close the first window, then open another: `A1` is free again and was
    touched most recently, so it comes back.
 
-To show one session in two windows on purpose, use the picker and choose the
+To show one session in two windows on purpose, use the session menu and choose the
 session marked `●`. Both windows then show the same terminal (see
 [Several windows on one session](#several-windows-on-one-session)).
 
@@ -167,8 +169,11 @@ quietly on workspace 1.
 ## 3. Using a window
 
 A window shows the session and **one status line**: the session name, the
-agent's state and how many windows show this session. There's nothing else to
-turn on.
+agent's state, how many windows show this session, and short messages such as
+`copied 42 chars`. Two things appear only when they exist: a row of tabs when
+an orchestrator shows its specialists as tabs (§6), and a helper pane while
+one is open (§8). GoaTTY's menus, dialogs and prompts open as boxes over the
+middle of the window; the terminal stays visible around them.
 
 ### Keys
 
@@ -188,7 +193,7 @@ has the same action, GoaTTY uses kitty's key.
 | Ctrl+Shift+Enter             | open a helper pane (§8)                                 |
 | Ctrl+Shift+W                 | close the helper pane                                   |
 | Ctrl+Shift+] / Ctrl+Shift+[  | focus the next / previous pane                          |
-| Ctrl+Shift+S                 | session picker: switch this window to another session   |
+| Ctrl+Shift+S                 | session menu: switch this window to another session   |
 | Ctrl+Shift+Left / Right      | previous / next tab, when specialists show as tabs (§6) |
 | Ctrl+Shift+O                 | make this window's agent an orchestrator (§6)           |
 | Ctrl+Shift+F1                | help                                                    |
@@ -225,7 +230,7 @@ shortcut can also be changed or turned off one by one in `[keys]` (§12).
 ### Several windows on one session
 
 When two windows show the same session (you picked a `●` session in the
-picker), typing in either reaches the same terminal.
+session menu), typing in either reaches the same terminal.
 
 - **The session fits the smallest window.** Its columns and rows fit the
   smallest window that shows it, so no window ever cuts the text off. Bigger
@@ -247,7 +252,7 @@ picker), typing in either reaches the same terminal.
 - **Ctrl+Shift+F1** lists every shortcut in the same kind of menu.
 - **Closing the window** detaches. Everything inside keeps running.
 - **Ending a session:** type `exit` in its shell, press Ctrl+X on it in the
-  picker, or run `goatty kill <name>`.
+  session menu, or run `goatty kill <name>`.
 
 ### Fonts and images
 
@@ -355,7 +360,11 @@ Type the agent's command in any session: `claude`, `codex`, `agy`, `pi` or
 `opencode`. GoaTTY notices and asks in a dialog over the middle of the window:
 
 ```
-claude started in D1. Make it an orchestrator? [y/N]
+╭─ Orchestrator ─────────────────────╮
+│ claude started in D1.               │
+│ Make it an orchestrator?            │
+│          [  Yes  ]  [  No  ]        │
+╰─ y yes · n no · ←→ enter ──────────╯
 ```
 
 - Press **n** or **Esc**, or choose **No** (the default): it's a **free
@@ -374,7 +383,7 @@ a plain shell again.
 
 ### Agent states
 
-The status line and the picker show what each agent is doing:
+The status line, the tabs and the session menu show what each agent is doing:
 
 | State     | Meaning                                                                        |
 | --------- | ------------------------------------------------------------------------------ |
@@ -449,13 +458,14 @@ The commands can be changed in `[agents.<name>]` (§12).
 An **orchestrator** splits work into tasks and hands each one to a
 **specialist**: an agent started for one kind of work (UI, tests, docs…),
 with only the skills it needs. Each specialist runs in its own sub-session,
-in its own window.
+shown as a tab in the orchestrator's window, or in a window of its own
+(see [Where specialists appear](#where-specialists-appear)).
 
 ```
  ★ orchestrator session "api-work"                  skills: orchestration
    │  spawn_agent(specialist="go-tester", task="add tests for pane.Resize")
    ├──────────────► ◆ sub-session A3 · go-tester     skills: go-testing, go-race
-   │  spawn_agent(specialist="ui-builder", task="build the session picker")
+   │  spawn_agent(specialist="ui-builder", task="build the session menu")
    └──────────────► ◆ sub-session A2 · ui-builder    skills: bubbletea, lipgloss-layout
             ▲                    │
             └── report_result ───┘
@@ -494,10 +504,11 @@ At a limit, GoaTTY refuses with `max orchestrators reached (3)` or
 ### What happens during a delegation
 
 1. The orchestrator calls `spawn_agent(specialist, task, skills?)` (§11).
-2. GoaTTY creates a sub-session (`A2`), opens its window on the
-   orchestrator's workspace without taking focus, and starts the specialist's
-   agent.
-3. GoaTTY sends the first prompt, built from the specialist's profile: its
+2. GoaTTY creates a sub-session (`A2`), adds its tab (or opens its window
+   on the orchestrator's workspace, without taking focus), and starts the
+   specialist's agent. If the agent asks whether to trust the folder, GoaTTY
+   answers yes.
+3. Once the agent is ready, GoaTTY sends the first prompt, built from the specialist's profile: its
    role, the task, and *"Your skills: bubbletea, lipgloss-layout. Read them
    with `read_skill` before starting."*
 4. The specialist works. You can watch its window or type into it any time.
@@ -507,7 +518,7 @@ At a limit, GoaTTY refuses with `max orchestrators reached (3)` or
 **Specialists stay open after reporting.** The orchestrator can give one a
 follow-up task with `send_task`, and the specialist still has its context.
 The orchestrator can close one with `close_subsession`, but the orchestration
-skill tells it not to. You can always close a specialist's window yourself.
+skill tells it not to. You can always close a specialist yourself.
 
 **Only orchestrators delegate, one level deep.** A specialist that calls
 `spawn_agent` gets `specialists cannot spawn agents`.
@@ -536,8 +547,8 @@ set `trust = "ask"` to answer it yourself in the specialist's window.
 ### When the orchestrator quits
 
 If the orchestrator's agent exits, **its specialists exit with it**: GoaTTY
-ends their agents and closes their windows, and the session goes back to a
-plain shell. A reboot doesn't count as quitting: after a reboot the
+ends their agents and closes their tabs or windows, and the session goes back
+to a plain shell. A reboot doesn't count as quitting: after a reboot the
 orchestrator comes back with its specialists (§10).
 
 ### Writing a specialist profile
@@ -755,7 +766,7 @@ left it, with the same programs, screen, scrollback, and agents mid-task.
 ### After a reboot
 
 The server saves the session tree, so after a reboot your sessions show up in
-the picker as **sleeping** (`◌`). Opening one brings back:
+the session menu as **sleeping** (`◌`). Opening one brings back:
 
 | What was running | What GoaTTY does                                                                                                                                       |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -881,7 +892,7 @@ Each skill is also readable as an MCP resource: `skill://{name}`.
 | Tool               | Arguments                       | What it does                                                                                                                                                                                                           |
 | ------------------ | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `list_specialists` | none                            | Returns the specialist profiles: name, description, subtag, agent, default skills.                                                                                                                                     |
-| `spawn_agent`      | `specialist`, `task`, `skills?` | Starts a specialist in a new sub-session of the caller's session, opens its window, sends the first prompt. Returns the sub-session's name (`A2`) and transcript path. Every skill must carry the specialist's subtag. |
+| `spawn_agent`      | `specialist`, `task`, `skills?` | Starts a specialist in a new sub-session of the caller's session, shows it (`[specialists] show`), sends the first prompt. Returns the sub-session's name (`A2`) and transcript path. Every skill must carry the specialist's subtag. |
 | `send_task`        | `sub`, `task`                   | Gives one of the caller's specialists a follow-up task.                                                                                                                                                                |
 | `list_subsessions` | none                            | Lists the caller's specialists: state, last report, transcript path.                                                                                                                                                   |
 | `close_subsession` | `sub`                           | Closes one of the caller's specialists. Allowed, but discouraged: an open specialist keeps its context.                                                                                                                |
@@ -1151,7 +1162,7 @@ themselves. Hold Shift while you drag.
 
 **A new window opened a new session instead of my old one.** In auto mode,
 sessions that are already open in another window are skipped. Run `goatty`
-(the picker) and choose the session marked `●` to show it in two windows.
+(the session menu) and choose the session marked `●` to show it in two windows.
 
 **There's blank space around the text in one window.** A smaller window shows
 the same session, and a session fits the smallest window that shows it. Close
@@ -1180,19 +1191,19 @@ it and run `goatty server` in a terminal to watch what it does.
 
 ---
 
-## 15. What works when
+## 15. Versions
 
 | Version | Codename   | What you get                                                                                                    |
 | ------- | ---------- | --------------------------------------------------------------------------------------------------------------- |
 | v0.1    | Kid        | the GoaTTY window: drawing, keys, resizing, selection, copy and paste                                           |
 | v0.2    | Herd       | the server: closing a window detaches, `goatty attach`, several windows on one session                          |
-| v0.3    | Homecoming | session names, the picker, auto mode, `goatty new`/`ls`/`kill`, the status line, Hyprland titles and workspaces |
+| v0.3    | Homecoming | session names, the session menu, auto mode, `goatty new`/`ls`/`kill`, the status line, Hyprland titles and workspaces |
 | v0.4    | Bleat      | the MCP server: sessions and terminals tools, the optional token                                                |
 | v0.5    | Pasture    | helper panes and `open_input_pane`                                                                              |
 | v0.6    | Scribe     | transcripts, `goatty log`, `read_transcript`, agent states, notifications                                       |
-| v0.7    | Shepherd   | orchestrators, specialists, skills, tags and subtags, limits                                                    |
+| v0.7    | Shepherd   | orchestrators, specialists (as tabs, windows or hidden), skills, tags and subtags, limits                      |
 | v0.8    | Hibernate  | resume after a reboot                                                                                           |
-| v1.0    | GOAT       | ligatures, colour emoji, images, the full config, the AUR package                                               |
+| v1.0    | GOAT       | ligatures, colour emoji, images, windows that survive GPU errors, the full config, the AUR package             |
 
 The details of every version, with its tasks, are in
 [VISION.md](VISION.md#6-milestones-and-versions).

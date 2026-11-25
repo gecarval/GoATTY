@@ -1,609 +1,561 @@
-# GoaTTY: the server-side APIs you'll actually use
+# GoaTTY: the server-side APIs
 
-The companion to [CHARM_API_GUIDE.md](CHARM_API_GUIDE.md). That guide covers
-the client (Bubble Tea, Bubbles, Lip Gloss, Glamour); this one covers
-everything else GoaTTY needs: real terminals, terminal emulation, the MCP
-server, the client/server socket, config and skill files, file watching,
-Hyprland and notifications. Only the parts GoaTTY uses are here, each tied to
-the task in [VISION.md](VISION.md) that needs it.
+Everything behind the socket: real terminals, terminal emulation, the event
+loop, the client/server protocol, MCP, config and skill files, persistence,
+agent states, Hyprland, notifications and secret redaction. The window side
+(Gio, drawing, input, overlays) is in [WINDOW_API_GUIDE.md](WINDOW_API_GUIDE.md);
+the order to build things in is in [LEARNING.md](LEARNING.md); the design is
+[VISION.md](VISION.md).
 
-Versions documented (read from the source with `go doc`, Nov 2026):
+Each section names the package that owns the code and the VISION tasks it
+serves. Snippets marked ✅ were compiled and run against these versions:
 
-| Package                                  | Version | Used for (vision task)                                                |
-| ---------------------------------------- | ------- | --------------------------------------------------------------------- |
-| `github.com/creack/pty`                  | v1.1.24 | real shells on a PTY (1.2, 1.7)                                       |
-| `tuios.dev/vt` (+ `vt/snapshot`)         | v0.3.3  | terminal emulator, scrollback, OSC 133, snapshots (1.3–1.6, 6.2, 8.2) |
-| `golang.org/x/sys/unix`                  | v0.50.0 | foreground process of a terminal (6.5)                                |
-| `github.com/modelcontextprotocol/go-sdk` | v1.8.0  | MCP server and tools (4.x, 5.2, 7.x)                                  |
-| `net`, `encoding/json` (stdlib)          | Go 1.27 | client⇄server Unix socket protocol (2.1, 2.2)                         |
-| `github.com/BurntSushi/toml`             | v1.6.0  | `config.toml` (3.4, R.1)                                              |
-| `go.yaml.in/yaml/v3`                     | v3.0.6  | `tags.yaml`, `skills.yaml`, `SPECIALIST.md` (7.2, 7.3)                |
-| `github.com/fsnotify/fsnotify`           | v1.10.1 | hot reload of skills (7.2)                                            |
-| `github.com/zricethezav/gitleaks/v8`     | v8.30.1 | secret redaction in transcripts (6.9)                                 |
-| `hyprctl` (Hyprland v0.57.2)             | CLI     | workspaces and silent windows (3.7, 7.6)                              |
-| `notify-send` (libnotify v0.8.9)         | CLI     | agent notifications (5.2, 6.7)                                        |
-
-> ✅ **Verified.** Every snippet marked ✅ was compiled and run on this machine
-> in one module **together with Bubble Tea v2.1.2, Lip Gloss v2.1.1 and Bubbles
-> v2.2.1**, so these versions resolve together without dependency conflicts.
-> The one thing not run is `hyprctl dispatch exec` with a workspace rule (it
-> opens a window); it's marked ⚠️.
+| Package                                  | Version | Used for                                               |
+| ---------------------------------------- | ------- | ------------------------------------------------------ |
+| `github.com/creack/pty`                  | v1.1.24 | real shells on a PTY                                   |
+| `tuios.dev/vt`                           | v0.3.3  | the emulator: cells, scrollback, OSC 133, images, keys |
+| `github.com/charmbracelet/ultraviolet`   | 2026-10 | the key and mouse types (`uv.Key`) windows send        |
+| `golang.org/x/sys/unix`                  | v0.47.0 | the foreground process of a terminal                   |
+| `net`, `encoding/json` (stdlib)          | Go 1.27 | the client⇄server socket                               |
+| `github.com/modelcontextprotocol/go-sdk` | v1.8.0  | the MCP server                                         |
+| `github.com/BurntSushi/toml`             | v1.6.0  | `config.toml`                                          |
+| `go.yaml.in/yaml/v3`                     | v3.0.6  | `tags.yaml`, `skills.yaml`, frontmatter                |
+| `github.com/fsnotify/fsnotify`           | v1.9.0  | skill hot reload                                       |
+| `github.com/zricethezav/gitleaks/v8`     | v8.30.1 | secret detection                                       |
+| `hyprctl` (Hyprland v0.57.2)             | CLI     | workspaces, silent windows                             |
+| `notify-send` (libnotify v0.8.9)         | CLI     | desktop notifications                                  |
 
 ---
 
-## 0. The shape of a terminal in GoaTTY
+## 0. The shape of a terminal
 
-Every session, sub-session and helper pane is the same three-part machine:
+Every session, sub-session and helper pane is the same machine
+(`internal/pane`):
 
 ```
- program (bash, claude, nvim…)
-   ▲ keys, paste              │ output bytes
+ program (zsh, claude, nvim…)
+   ▲ keys, paste, mouse       │ output bytes
    │                          ▼
- ┌──────────── PTY (creack/pty) ────────────┐
- │  ptmx *os.File: Write = input, Read = output │
- └──────────────────────────────────────────┘
-   ▲ replies (cursor pos…)    │ output bytes
-   │                          ▼
- ┌──────── emulator (tuios.dev/vt) ─────────┐
- │  screen cells, cursor, scrollback, modes, │
- │  OSC 133 marks, title, cwd, snapshots     │
- └──────────────────────────────────────────┘
-                              │ String / Render / snapshot
+ ┌──────────── PTY (creack/pty) ─────────────┐
+ │ ptmx *os.File: Write = input, Read = output│
+ └────────────────────────────────────────────┘
+   ▲ replies (cursor position, DA…)  │ output bytes
+   │                                 ▼
+ ┌──────── emulator (internal/emu over tuios.dev/vt) ───────┐
+ │ cells, cursor, modes, scrollback, OSC 133, images         │
+ └───────────────────────────────────────────────────────────┘
+                              │ grid.Screen (GoaTTY's own model)
                               ▼
-            server: transcripts, read_pane, frames to clients
+     server: frames to windows · transcripts · read_pane · snapshots
 ```
 
-One goroutine reads the PTY and writes into the emulator; another copies the
-emulator's replies back into the PTY. Everything else (rendering, MCP reads,
-snapshots) reads the emulator under the same lock.
+One goroutine reads the PTY into the emulator, another copies the emulator's
+replies back into the PTY. Everything else reads the emulator under the same
+mutex.
 
 ---
 
-## 1. `creack/pty`: real terminals
+## 1. `creack/pty`: real terminals (tasks 1.2, 1.7)
 
-`import "github.com/creack/pty"`
+| API                                    | What it does                                                        |
+| -------------------------------------- | ------------------------------------------------------------------- |
+| `pty.StartWithSize(cmd, &pty.Winsize{})` | starts `cmd` on a new PTY; returns the master side (`ptmx`)        |
+| `pty.Setsize(ptmx, &pty.Winsize{})`    | resize; the program gets `SIGWINCH`                                 |
+| `ptmx.Write` / `ptmx.Read`             | input / output                                                      |
 
-| API                                                                   | What it does                                                                 |
-| --------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `pty.StartWithSize(cmd *exec.Cmd, ws *pty.Winsize) (*os.File, error)` | starts `cmd` on a new PTY of that size; returns the **master** side (`ptmx`) |
-| `pty.Winsize{Rows, Cols uint16}`                                      | size in cells (`X`, `Y` are pixels; leave 0)                                 |
-| `pty.Setsize(ptmx, &pty.Winsize{…})`                                  | resize; the program gets `SIGWINCH`                                          |
-| `pty.GetsizeFull(ptmx)`                                               | read the current size                                                        |
-| `ptmx.Write(b)` / `ptmx.Read(b)`                                      | send input / receive output                                                  |
+`StartWithSize` makes the child a session leader with the PTY as its
+controlling terminal, so Ctrl+C, job control and `TIOCGPGRP` (§4) work.
 
-`StartWithSize` already makes the child a **session leader with the PTY as its
-controlling terminal** (it sets `Setsid` and `Setctty`), so `ctrl+c`, job
-control and `TIOCGPGRP` (§3) work without extra setup.
-
-✅ Start a shell with GoaTTY's environment:
+✅ A shell with GoaTTY's environment:
 
 ```go
-cmd := exec.Command(os.Getenv("SHELL"))
+cmd := exec.Command(shell)
 cmd.Dir = cwd
 cmd.Env = append(os.Environ(),
     "TERM=xterm-256color",
     "GOATTY_SESSION="+sessionID,
     "GOATTY_PANE_ID="+paneID,
     "GOATTY_MCP_URL=http://127.0.0.1:7777/mcp",
+    "GOATTY_SOCKET="+socketPath,
 )
 ptmx, err := pty.StartWithSize(cmd, &pty.Winsize{Rows: uint16(rows), Cols: uint16(cols)})
-if err != nil {
-    return err
-}
 ```
 
-✅ **Resize the PTY and the emulator together** (task 1.7), always with the
-pane's *inner* size (window minus status line):
+**Resize the PTY and the emulator together**, always with the terminal's own
+size (not the window's):
 
 ```go
 pty.Setsize(ptmx, &pty.Winsize{Rows: uint16(rows), Cols: uint16(cols)})
 term.Resize(cols, rows)
 ```
 
-Verified with `stty size` inside the shell printing `30 100` after a resize to
-100×30.
+**Exit:** a goroutine waits for the process and posts to the event loop
+(`go func() { err := cmd.Wait(); s.post(func() { s.paneExited(p, err) }) }()`).
 
-**Exit** (task 1.8): a goroutine waits for the process and tells the event loop:
-
-```go
-go func() {
-    err := cmd.Wait()
-    events <- paneExited{pane: paneID, err: err}
-}()
-```
+**Stopping a process group** (helper panes, shutdown): `syscall.Kill(-pgid,
+syscall.SIGHUP)`, then `SIGKILL` after a grace period.
 
 ---
 
-## 2. `tuios.dev/vt`: the terminal emulator
+## 2. `tuios.dev/vt`: the terminal emulator (tasks 1.3, 1.6, 6.2, R.7)
 
-`import "tuios.dev/vt"`
-
-The emulator keeps what a program drew: cells, colours, cursor, scrollback and
-modes. It's the emulator of TUIOS (Go + Bubble Tea v2), pure Go by default
-(a `ghostty` build tag swaps in libghostty-vt through cgo).
+The emulator of TUIOS, pure Go. GoaTTY uses it only inside `internal/emu`
+(§3), so nothing else imports it.
 
 ### 2.1 Creating and feeding it
 
-| API                                    | What it does                                                                                    |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `vt.New(w, h) vt.Terminal`             | new emulator (default scrollback: 10 000 lines)                                                 |
-| `vt.NewWithScrollback(w, h, maxLines)` | choose the scrollback size                                                                      |
-| `term.Write(p)`                        | feed it what the program printed                                                                |
-| `term.Read(p)`                         | its **replies** to the program (cursor position, device attributes…); blocks until there is one |
-| `term.TakeResponses() []byte`          | non-blocking alternative to `Read`, called after each `Write`                                   |
-| `term.Resize(w, h)`                    | new size (reflows scrollback)                                                                   |
-| `term.Close()`                         | stop it; a blocked `Read` returns `io.EOF`                                                      |
+| API                                    | What it does                                     |
+| -------------------------------------- | ------------------------------------------------ |
+| `vt.NewWithScrollback(w, h, maxLines)` | a new emulator                                   |
+| `t.Write(p)`                           | feed it what the program printed                 |
+| `t.Read(p)`                            | its replies to the program; blocks until one     |
+| `t.Resize(w, h)`                       | new size (reflows the scrollback)                |
+| `t.Close()`                            | stop; a blocked `Read` returns `io.EOF`          |
 
-✅ The two goroutines from §0:
+✅ The two goroutines:
 
 ```go
-term := vt.New(cols, rows)
-go io.Copy(ptmx, term) // replies back to the program
+term := vt.NewWithScrollback(cols, rows, 10000)
+go io.Copy(ptmx, term) // replies back to the program, or programs hang on start
 
 go func() {
     buf := make([]byte, 32*1024)
     for {
         n, err := ptmx.Read(buf)
         if n > 0 {
-            p.mu.Lock()
+            mu.Lock()
             term.Write(buf[:n])
-            p.dirty = true // the ~60 fps tick redraws only dirty panes (task 1.5)
-            p.mu.Unlock()
+            mu.Unlock()
+            notify() // wake the frame writers; never redraw per write
         }
         if err != nil {
-            return // the program exited or the PTY closed
+            return
         }
     }
 }()
 ```
 
-Keep reads of the screen under the same mutex as `Write`.
-
 ### 2.2 Reading the screen
 
-| API                                  | Returns                                                                | GoaTTY use                                                     |
-| ------------------------------------ | ---------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `term.String()`                      | the screen as plain text (trailing spaces trimmed)                     | tests, transcripts                                             |
-| `term.Render()`                      | the screen with styles as escape sequences                             | a text-mode client, debugging (the window draws cells instead) |
-| `term.TailText(n)`                   | the last `n` rows **of the screen** that have text, blank rows skipped | MCP `read_pane`, screen-based state detection                  |
-| `term.CellAt(x, y)`                  | one cell (`.Content`, style)                                           | fine-grained checks                                            |
-| `term.CursorPosition()`              | cursor column/row                                                      | where the window draws the cursor                              |
-| `term.IsCursorHidden()`              | is the cursor hidden                                                   | don't draw it                                                  |
-| `term.IsAltScreen()`                 | is a full-screen app (vim, htop, claude) running                       | alt-screen rows don't enter scrollback                         |
-| `term.ScrollbackLen()`               | lines in scrollback                                                    | scroll position                                                |
-| `term.ScrollbackText(from, end, fn)` | scrollback lines as text, via a callback                               | `read_pane` with history, cold-resume text                     |
+| API                                                    | Returns                                                       |
+| ------------------------------------------------------ | ------------------------------------------------------------- |
+| `t.CellAt(x, y)`                                       | one cell: content, colours, attributes, width                 |
+| `t.Width()`, `t.Height()`                              | the size                                                      |
+| `t.CursorPosition()`, `t.IsCursorHidden()`, `t.CursorStyle()` | the cursor                                            |
+| `t.ScrollbackLen()`, `t.ScrollbackLine(i)`             | the scrollback, line by line, styled                          |
+| `t.RowSoftWrapped(y)`, `t.ScrollbackSoftWrapped(i)`    | does this row continue on the next (copy joins them)          |
+| `t.IsAltScreen()`                                      | a full-screen program runs (its rows never enter scrollback)  |
+| `t.HasMouseMode()`                                     | the program wants the mouse (selection needs Shift)           |
+| `t.String()`, `t.TailText(n)`                          | plain text: tests, `read_pane`, state detection               |
 
-> Gotcha: `String()` trims trailing spaces, so a `$ ` prompt reads as `$`.
+`String()` trims trailing spaces, so a `$ ` prompt reads as `$`.
 
-### 2.3 Sending keys and paste
+### 2.3 Keys, mouse and paste
 
-The emulator **encodes** keys only for the modern keyboard modes:
+| API                                                                     | What it does                                                                            |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `vt.EncodePaneKey(vt.KeyPressEvent(k), t.KittyKeyboardFlags(), t.ModifyOtherKeys())` | bytes for a key when the program enabled the kitty protocol or modifyOtherKeys; `""` otherwise |
+| `t.ApplicationCursorKeys()`                                             | arrows as `ESC O A` instead of `ESC [ A`                                                 |
+| `t.EncodeMouseEvent(m)`                                                 | bytes for a mouse event in the program's mouse mode                                      |
+| `t.BracketedPasteEnabled()`                                             | wrap pastes in `ESC[200~ … ESC[201~`                                                     |
+| `vt.SanitizePaste(text)`                                                | removes control characters (tabs and newlines stay)                                      |
 
-| API                                                                        | What it does                                                                                                                                     |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `vt.EncodePaneKey(key, term.KittyKeyboardFlags(), term.ModifyOtherKeys())` | bytes for a key press when the program asked for the kitty keyboard protocol or modifyOtherKeys; `""` when the key keeps its **legacy** encoding |
-| `term.ApplicationCursorKeys()`                                             | the program wants arrows as `ESC O A` instead of `ESC [ A`                                                                                       |
-| `term.BracketedPasteEnabled()`                                             | the program wants pastes wrapped in `ESC[200~ … ESC[201~`                                                                                        |
-| `vt.SanitizePaste(text)`                                                   | removes control characters from pasted text                                                                                                      |
-
-A Bubble Tea `tea.Key` converts directly: `vt.KeyPressEvent(msg.Key())`.
-
-✅ **The legacy encoder is yours to write** (task 1.6). This one passed the
-tests for Enter, ctrl+c, arrows (normal and application mode), text and alt:
+✅ **The legacy encoder is yours to write.** `input.Key` is ultraviolet's
+`uv.Key` (`Code`, `Text`, `Mod`), the same type `vt.KeyPressEvent` takes. Try
+the modern encoder first:
 
 ```go
-func encodeKey(term vt.Terminal, k tea.Key) string {
-    if s := vt.EncodePaneKey(vt.KeyPressEvent(k), term.KittyKeyboardFlags(), term.ModifyOtherKeys()); s != "" {
-        return s // the program asked for kitty keys or modifyOtherKeys
+func encodeKey(t vt.Terminal, k input.Key) string {
+    if s := vt.EncodePaneKey(vt.KeyPressEvent(k), t.KittyKeyboardFlags(), t.ModifyOtherKeys()); s != "" {
+        return s
     }
     arrow := func(c byte) string {
-        if term.ApplicationCursorKeys() {
+        if t.ApplicationCursorKeys() {
             return "\x1bO" + string(c)
         }
         return "\x1b[" + string(c)
     }
     var s string
     switch k.Code {
-    case tea.KeyEnter:
+    case uv.KeyEnter:
         s = "\r"
-    case tea.KeyTab:
+    case uv.KeyTab:
         s = "\t"
-    case tea.KeyBackspace:
+    case uv.KeyBackspace:
         s = "\x7f"
-    case tea.KeyEscape:
+    case uv.KeyEscape:
         s = "\x1b"
-    case tea.KeyUp:
+    case uv.KeyUp:
         s = arrow('A')
-    case tea.KeyDown:
+    case uv.KeyDown:
         s = arrow('B')
-    case tea.KeyRight:
+    case uv.KeyRight:
         s = arrow('C')
-    case tea.KeyLeft:
+    case uv.KeyLeft:
         s = arrow('D')
     default:
-        if k.Mod.Contains(tea.ModCtrl) && k.Code >= 'a' && k.Code <= 'z' {
-            s = string(rune(k.Code - 'a' + 1)) // ctrl+a → 0x01 … ctrl+z → 0x1a
+        if k.Mod.Contains(input.ModCtrl) && k.Code >= 'a' && k.Code <= 'z' {
+            s = string(rune(k.Code - 'a' + 1)) // ctrl+a → 0x01
         } else {
             s = k.Text
         }
     }
-    if k.Mod.Contains(tea.ModAlt) && s != "" {
+    if k.Mod.Contains(input.ModAlt) && s != "" {
         s = "\x1b" + s
     }
     return s
 }
 ```
 
-Still to add as you need them: Home/End, PgUp/PgDn, Delete, F-keys, shift+tab
-(`ESC [ Z`).
+Also needed: Home/End, PgUp/PgDn, Insert/Delete, F1–F12 (with modifiers as
+`ESC [ 1 ; <mod> X`), and Shift+Tab (`ESC [ Z`).
 
-**Paste** (client `tea.PasteMsg`, MCP `send_text`):
+**Safe paste** (Ctrl+Shift+V and MCP `send_text`):
 
 ```go
 text = vt.SanitizePaste(text)
-if term.BracketedPasteEnabled() {
+if t.BracketedPasteEnabled() {
     text = "\x1b[200~" + text + "\x1b[201~"
 }
 ptmx.Write([]byte(text))
 if submit {
-    time.Sleep(50 * time.Millisecond) // let the app finish the paste first
+    time.Sleep(50 * time.Millisecond) // let the app take the paste first
     ptmx.Write([]byte("\r"))
 }
 ```
 
-### 2.4 Callbacks: what the program tells the host
+### 2.4 Callbacks and OSC 133 marks
 
 ```go
-term.SetCallbacks(vt.Callbacks{
-    Title:            func(t string) { events <- titleChanged{pane, t} },  // window title, picker
-    WorkingDirectory: func(dir string) { events <- cwdChanged{pane, dir} }, // OSC 7 → session cwd
-    Bell:             func() { events <- bell{pane} },
-    AltScreen:        func(on bool) { events <- altScreen{pane, on} },
+t.SetCallbacks(vt.Callbacks{
+    Title:            func(s string) { … }, // window title
+    WorkingDirectory: func(dir string) { … }, // OSC 7: the session's cwd for resume
+    Bell:             func() { … },
+    AltScreen:        func(on bool) { … },
 })
 ```
 
-Assume callbacks run while `Write` parses the output, on the PTY reader
-goroutine, so only send events to the event loop from them; never change
-sessions there. `WorkingDirectory` keeps a
-session's `cwd` current for cold resume.
+Callbacks run on the PTY reader goroutine, inside `Write`: only record or
+post from them, never touch sessions.
 
-### 2.5 OSC 133 marks: the source of transcripts
+Shells with semantic-prompt integration print OSC 133 marks: `A` prompt,
+`B` command start, `C` output start, `D;<exit>` finished. The emulator
+records them as `vt.SemanticMarker{Type, AbsLine, ExitCode, CapturedText}`.
+✅ For `ls -la` (exit 0): `C` carries `"ls -la"`, `D` carries exit `0`. A
+transcript entry is the `C` text as prompt, the lines from `C` to `D` as
+result, and `D`'s exit code. GoaTTY makes its shells print the marks
+(`internal/shellinteg`): a zsh `ZDOTDIR` or a bash `--rcfile` that sources the
+user's own config, then adds the `precmd`/`preexec` hooks.
 
-Shells with "semantic prompt" integration print OSC 133 marks: `A` prompt
-starts, `B` command starts, `C` output starts, `D;<exit>` command finished. The
-emulator records them.
+### 2.5 Images
 
-✅ Feeding the marks a shell prints for `ls -la` (exit 0) gave:
+`tuios.dev/vt` parses the kitty graphics protocol and sixel, and marks the
+cells a picture covers. GoaTTY keeps the pixels itself:
 
-```
-A(line=0 exit=-1 text="")
-B(line=0 exit=-1 text="")
-C(line=1 exit=-1 text="ls -la")   ← CapturedText: the command
-D(line=3 exit=0  text="")         ← ExitCode
-```
+- `t.SetKittyPassthroughFunc(fn)` hands GoaTTY each `vt.KittyCommand`
+  (transmit, place, delete, query; chunked uploads; PNG, RGB, RGBA, zlib;
+  `vt.KittyInTempDir` for file transfers). Answer queries with
+  `vt.BuildKittyResponse` and `t.WriteResponse`.
+- `t.SetSixelPassthroughFunc(fn)` hands over sixel data; `vt.DecodeSixel`
+  turns it into an image; `vt.SixelCells` says how many cells it covers.
+- `t.PlaceImageMarkers(...)` writes marker cells, `vt.IsSixelMarker` and
+  `vt.ParseSixelMarker` read them back, `t.EraseImageMarkers` removes them.
+  **Ids must stay at or below `vt.SixelMaxID`**, so GoaTTY maps the program's
+  image ids to its own small ones.
+- `t.SetCellSize(w, h)` tells it a cell's pixel size, which the window
+  reports (`CellSizer`).
 
-| API                              | What it does                                                                                   |
-| -------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `term.SemanticMarkers()`         | the marker list (thread-safe, bounded)                                                         |
-| `.Markers() []vt.SemanticMarker` | all markers: `Type` (`'A'`…`'D'`), `AbsLine`, `Col`, `ExitCode` (`-1` unknown), `CapturedText` |
-| `.Last(vt.MarkerPromptStart)`    | the latest marker of a type                                                                    |
+The window asks the server for a picture by id (`image` request) and draws it
+under the cells that carry its marker, so it scrolls with the text.
 
-A transcript entry (VISION §3.7) is: `<prompt>` = `CapturedText` of `C`;
-`<result>` = the text from the `C` line to the `D` line (scrollback + screen);
-`exit` = `D.ExitCode`. GoaTTY must make its shells **print** the marks (task
-6.2): inject a small zsh/bash snippet that emits `\e]133;A\a` in the prompt,
-`\e]133;C\a` before a command runs and `\e]133;D;$?\a` after it.
+---
 
-### 2.6 Snapshots: attach and cold resume
+## 3. GoaTTY's own model: `internal/emu` and `internal/grid` (design rule 2)
 
-`import "tuios.dev/vt/snapshot"`
-
-| API                                                                          | What it does                                                                                                          |
-| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `snapshot.Capture(term, width, height, maxScrollback, have) *snapshot.State` | everything needed to redraw this terminal; `have` = scrollback rows the receiver already holds (0 for a fresh client) |
-| `snapshot.Apply(term, state)`                                                | brings another emulator to that state                                                                                 |
-| `snapshot.Replay(state) []byte`                                              | bytes that repaint it on any xterm-compatible terminal                                                                |
-
-A `State` encodes with `encoding/json` and `encoding/gob`, so the same value
-travels over the socket (task 2.3, attach) and goes to disk
-(`scrollback.snap`, task 8.2).
-
-✅ Round trip through JSON, screens identical:
-
-```go
-st := snapshot.Capture(src, w, h, 1000, 0)
-data, _ := json.Marshal(st) // socket or file
-var back snapshot.State
-json.Unmarshal(data, &back)
-dst := vt.New(w, h)
-snapshot.Apply(dst, &back) // dst.String() == src.String()
-```
-
-**After attach, frames are diffs** (VISION design rule 10). `tuios.dev/vt`
-v0.3.3 has no changed-cell tracking (no damage or dirty API), so the server
-keeps the last grid it sent to each window and compares it with
-`term.CellAt(x, y)`, sending only the cells that differ, plus the cursor and
-modes. `Capture`'s `have` argument already avoids resending scrollback rows a
-window holds.
-
-### 2.7 The adapter (design rule 2)
-
-Keep `tuios.dev/vt` behind GoaTTY's own interface so it can be swapped for
-`github.com/charmbracelet/x/vt` (which has its own `SendKey`/`Paste`) in one
-file:
+Nothing above `internal/emu` imports `tuios.dev/vt`:
 
 ```go
 type Emulator interface {
     Write(p []byte) (int, error)
+    Responses() io.Reader        // replies for the PTY
     Resize(cols, rows int)
-    Render() string
-    PlainText() string
+    Size() (cols, rows int)
+    Screen(scroll int) *grid.Screen // the picture, scrolled back `scroll` lines
+    HistoryLen() int
+    Text(a, b input.Pos) string  // selection copy: trims, joins soft wraps
     TailText(n int) []string
-    Cursor() (x, y int, visible bool)
-    EncodeKey(k tea.Key) string
+    String() string
+    EncodeKey(k input.Key) string
+    EncodeMouse(m input.Mouse) string
     Paste(text string) []byte
-    Snapshot(have int) ([]byte, error)
+    Modes() grid.Modes
+    SetCellSize(w, h int)
+    Picture(id uint32) *Picture
+    SetCallbacks(cb Callbacks)
+    Close() error
 }
 ```
 
+`grid.Screen` is what windows draw: `Cols`, `Rows`, `Cells` (text, colours,
+underline colour, attributes, `Wide`/`Cont` halves, image marker), `Wrapped`
+rows, `Cursor`, `Modes` (mouse, alt screen, bracketed paste), `Title`,
+`Scroll`. `grid.Diff(old, cur)` returns a `grid.Frame`: everything when the
+size changed or there is no old screen, else spans of changed cells plus the
+cursor and modes. The window applies frames to its own copy.
+
 ---
 
-## 3. `golang.org/x/sys/unix`: which program is in the foreground
-
-`import "golang.org/x/sys/unix"`
-
-The foreground process group of a terminal tells GoaTTY which agent (or
-editor) is running, for agent detection (task 6.5) and the cold-resume policy
-(task 8.5).
+## 4. `golang.org/x/sys/unix`: the foreground process (tasks 6.5, 8.5)
 
 ✅ With `sleep 3` running in the shell this printed `sleep`:
 
 ```go
 pgid, err := unix.IoctlGetInt(int(ptmx.Fd()), unix.TIOCGPGRP)
-if err != nil {
-    return "", err
-}
-comm, err := os.ReadFile(fmt.Sprintf("/proc/%d/comm", pgid))
-name := strings.TrimSpace(string(comm)) // "claude", "nvim", "zsh", …
+comm, _ := os.ReadFile(fmt.Sprintf("/proc/%d/comm", pgid))
+name := strings.TrimSpace(string(comm)) // "claude", "nvim", "zsh"…
+args, _ := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pgid)) // NUL-separated
+cwd, _ := os.Readlink(fmt.Sprintf("/proc/%d/cwd", pgid))
 ```
 
-- `/proc/<pgid>/comm` is the short name (max 15 chars); `/proc/<pgid>/cmdline`
-  (NUL-separated) is the full command line, which is what cold resume saves to
-  relaunch an editor with the same files.
-- When `name` is the shell itself, nothing is running in the foreground.
-- Some agents run as `node` (pi runs `node …/node_modules/.bin/pi`) or a
-  version-named binary. Match on `cmdline` only as a last resort, after the
-  agent's own integration and `comm` (VISION §3.8).
+- `comm` is at most 15 characters; `cmdline` is what resume saves to relaunch
+  an editor.
+- The shell itself in the foreground means nothing runs.
+- Agents under an interpreter (`node …/bin/pi`) are found in `cmdline`, only
+  after the integration and `comm` (VISION §3.8).
 
 ---
 
-## 4. MCP Go SDK: the server agents call
+## 5. The event loop (design rule 1; `internal/server`)
 
-`import "github.com/modelcontextprotocol/go-sdk/mcp"`
-
-### 4.1 Server and tools
-
-| API                                                                                         | What it does                                                                                           |
-| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `mcp.NewServer(&mcp.Implementation{Name, Version}, &mcp.ServerOptions{Instructions: "…"})`  | the server; `Instructions` reach every client on connect (put the two-line orchestration summary here) |
-| `mcp.AddTool(srv, &mcp.Tool{Name, Description}, handler)`                                   | adds a **typed** tool                                                                                  |
-| `func(ctx, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error)`              | the handler shape (`ToolHandlerFor[In, Out]`)                                                          |
-| `mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, nil)`         | an `http.Handler` for the Streamable HTTP transport                                                    |
-| `srv.AddResourceTemplate(&mcp.ResourceTemplate{URITemplate: "skill://{name}", …}, handler)` | `skill://{name}` resources (task 7.7)                                                                  |
-
-`AddTool` does the boring parts for you:
-
-- the **input JSON schema** comes from the `In` struct; descriptions come from
-  `jsonschema:"…"` tags; invalid input is rejected before your handler runs;
-- the `Out` value becomes `StructuredContent`, and also the JSON text content;
-- returning an **error** produces a tool error (`IsError: true`, the message
-  as text), not a protocol failure, so the agent can read it and recover. That's
-  how "specialists cannot spawn agents" reaches the specialist.
-
-✅ A tool, served, and called by a real MCP client:
+One goroutine owns every session. Everything else sends it functions:
 
 ```go
-type readPaneIn struct {
-    Session string `json:"session" jsonschema:"session name or id"`
-    Lines   int    `json:"lines,omitempty" jsonschema:"how many lines, default 50"`
-}
-type readPaneOut struct {
-    Text string `json:"text"`
+type Server struct {
+    loop chan func()
+    quit chan struct{}
+    …
 }
 
-srv := mcp.NewServer(&mcp.Implementation{Name: "goatty", Version: version},
-    &mcp.ServerOptions{Instructions: "GoaTTY: sessions, panes, specialists and skills."})
-
-mcp.AddTool(srv, &mcp.Tool{Name: "read_pane", Description: "Last lines of a session's screen."},
-    func(ctx context.Context, req *mcp.CallToolRequest, in readPaneIn) (*mcp.CallToolResult, readPaneOut, error) {
-        caller := ""
-        if req.Extra != nil {
-            caller = req.Extra.Header.Get("X-GoaTTY-Session") // who is calling (see 4.3)
+func (s *Server) run() {
+    for {
+        select {
+        case fn := <-s.loop:
+            fn()
+        case <-tick.C: // 1 s: poll foreground processes and screen states
+            s.poll()
+        case <-snaps.C: // periodic scrollback snapshots
+            s.snapshotAll()
+        case <-s.quit:
+            return
         }
-        text, err := ask(ctx, loop, func(s *State) (string, error) { // the bridge (4.2)
-            return s.readPane(caller, in.Session, in.Lines)
-        })
-        return nil, readPaneOut{Text: text}, err
-    })
-
-hs := &http.Server{Addr: "127.0.0.1:7777", Handler: mcp.NewStreamableHTTPHandler(
-    func(*http.Request) *mcp.Server { return srv }, nil)}
-go hs.ListenAndServe()
-// on shutdown: hs.Shutdown(ctx)  (task R.2)
-```
-
-The verification call returned `{"caller":"api-work","echo":"hello"}`, and a
-handler returning `errors.New("text is empty")` came back as `IsError: true`
-with that message.
-
-### 4.2 The bridge to the event loop (design rule 1)
-
-MCP handlers run on HTTP goroutines. They never touch sessions; they send a
-request with a reply channel to the event loop and wait:
-
-✅ Ran under `go run -race` with an event loop owning the state: a found and a
-missing session both came back correctly, with no data race.
-
-```go
-type request struct {
-    do    func(s *State) (any, error) // runs inside the event loop
-    reply chan result
-}
-type result struct {
-    val any
-    err error
+    }
 }
 
-func ask[T any](ctx context.Context, loop chan<- request, do func(*State) (T, error)) (T, error) {
-    var zero T
-    r := request{
-        do:    func(s *State) (any, error) { return do(s) },
-        reply: make(chan result, 1), // buffered: the loop never blocks on a gone caller
+// post runs fn on the loop later (PTY readers, callbacks).
+func (s *Server) post(fn func()) {
+    select {
+    case s.loop <- fn:
+    case <-s.quit:
+    }
+}
+
+// Call runs fn on the loop and waits, with the caller's deadline (MCP, socket).
+func (s *Server) Call(ctx context.Context, fn func()) error {
+    done := make(chan struct{})
+    select {
+    case s.loop <- func() { fn(); close(done) }:
+    case <-s.quit:
+        return errShuttingDown
+    case <-ctx.Done():
+        return ctx.Err()
     }
     select {
-    case loop <- r:
+    case <-done:
+        return nil
+    case <-s.quit:
+        return errShuttingDown
     case <-ctx.Done():
-        return zero, ctx.Err()
-    }
-    select {
-    case res := <-r.reply:
-        if res.err != nil {
-            return zero, res.err
-        }
-        return res.val.(T), nil
-    case <-ctx.Done():
-        return zero, ctx.Err()
-    case <-time.After(5 * time.Second):
-        return zero, errors.New("goatty: event loop timeout")
+        return fmt.Errorf("the server is busy: %w", ctx.Err())
     }
 }
 ```
 
-### 4.3 Who is calling
-
-Two ways, both available:
-
-- **A header**: `req.Extra.Header` holds the HTTP request headers ✅. If an
-  agent's MCP config can send a custom header with an environment variable in
-  it (`X-GoaTTY-Session: ${GOATTY_SESSION}`), the server knows the caller
-  without any argument. *Not verified yet: check each agent's MCP config
-  (task 6.6).*
-- **An argument**: every tool takes an optional `caller` filled from
-  `$GOATTY_SESSION` / `$GOATTY_PANE_ID`. It works with every agent, so make it
-  the fallback.
-
-### 4.4 Testing
-
-- **In Go** (what the verification did): `mcp.NewClient(…).Connect(ctx,
-  &mcp.StreamableClientTransport{Endpoint: url}, nil)` then
-  `session.CallTool(ctx, &mcp.CallToolParams{Name: "read_pane", Arguments:
-  map[string]any{…}})`. Run the server on `127.0.0.1:0` in tests.
-- **By hand**: `npx @modelcontextprotocol/inspector`, Streamable HTTP,
-  `http://127.0.0.1:7777`.
+✅ Ran under `go test -race` with MCP handlers and socket clients hammering it.
+Code on the loop must never block on I/O; long work (waiting for an agent to
+be ready, writing snapshots) runs in a goroutine that posts its result back.
 
 ---
 
-## 5. The client⇄server socket (stdlib)
+## 6. The socket protocol (stdlib; `internal/protocol`, tasks 2.1–2.6)
 
-`net` + `encoding/json`: newline-delimited JSON over a Unix socket (tasks 2.1, 2.2).
-
-✅ Server and client exchanging an envelope:
+Newline-delimited JSON over a Unix socket at
+`$XDG_RUNTIME_DIR/goatty/goatty.sock` (directory `0700`, socket `0600`).
 
 ```go
 type Msg struct {
-    Type    string          `json:"type"`              // "list_sessions", "attach", "input", "frame"…
-    ID      int             `json:"id,omitempty"`      // matches replies to requests
-    Payload json.RawMessage `json:"payload,omitempty"` // decoded per Type
+    Type    string          `json:"type"`
+    ID      int             `json:"id,omitempty"`      // matches a reply to its request
+    Payload json.RawMessage `json:"payload,omitempty"`
 }
+```
 
-// server
-dir := filepath.Join(os.Getenv("XDG_RUNTIME_DIR"), "goatty")
-os.MkdirAll(dir, 0o700)
-path := filepath.Join(dir, "goatty.sock")
-os.Remove(path) // a stale socket from a crash blocks Listen
+| From window            | Meaning                                                    |
+| ---------------------- | ---------------------------------------------------------- |
+| `hello`                | first message, with `proto` (old clients fail clearly)     |
+| `list_sessions`        | the session tree                                           |
+| `create_session`       | a new shell, optionally named                              |
+| `attach`, `detach`     | show a session (`swap: true` to trade with another window) |
+| `input`                | keys, paste, mouse                                         |
+| `resize`, `scroll`     | the window's size in cells; the scroll position            |
+| `select_text`          | the text between two positions, for copying                |
+| `font_size`            | the session's font size                                    |
+| `kill_session`         | end a session                                              |
+| `action`               | a shortcut the server handles (helpers, orchestrator, …)   |
+| `image`                | a picture's pixels by id                                   |
+| `report_state`         | from `goatty report-state` (agent hooks)                   |
+
+| From server     | Meaning                                                                   |
+| --------------- | ------------------------------------------------------------------------- |
+| `reply`         | the answer to a request (`ID`), or an error                               |
+| `frame`         | a `grid.Frame`, the session's font size and its `SessionInfo`            |
+| `session_event` | `ended`, `message` (status line), `ask` (a dialog), `choose_skills`, …  |
+
+Rules that matter:
+
+- `json.Encoder.Encode` writes one value and `\n`; `Decoder.Decode` reads one,
+  so the stream needs no framing. **One writer goroutine per connection.**
+- **Frames are rate-limited** to 60 a second per window and diffed against
+  what that window last got. A `kick` channel (capacity 1) wakes the writer.
+- **Versioned info:** session info changes bump a counter; the writer clears
+  its "dirty" flag only if the counter didn't move while the frame went out,
+  so a change during a send is never lost.
+- **The size a session gets** is the smallest of its windows' sizes.
+
+✅ Server and client exchanging messages:
+
+```go
+os.Remove(path) // a stale socket blocks Listen; check no server answers first
 ln, err := net.Listen("unix", path)
-os.Chmod(path, 0o600) // only this user
-
+os.Chmod(path, 0o600)
 for {
     c, err := ln.Accept()
     if err != nil {
         return err
     }
-    go serveClient(c) // json.NewDecoder(c) in a loop, json.NewEncoder(c) for replies
+    go s.serveConn(c)
 }
-
-// client
-c, err := net.Dial("unix", path) // fails → start the server (§9), retry
-json.NewEncoder(c).Encode(Msg{Type: "list_sessions", ID: 1})
 ```
 
-- `json.Encoder.Encode` writes one value plus `\n`; `json.Decoder.Decode`
-  reads one at a time, so the stream needs no extra framing.
-- Use one writer goroutine per connection (frames and replies interleave);
-  `Encode` from two goroutines at once corrupts the stream.
-- Put `"proto": 1` in the first `hello` message so old clients fail clearly.
+**Starting the server from a window** (task 2.4): when `Dial` fails, run
+`goatty server` in its own session so closing the window can't SIGHUP it:
+
+```go
+cmd := exec.Command(os.Args[0], "server")
+cmd.Stdout, cmd.Stderr = logf, logf // ~/.local/state/goatty/server.log
+cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+cmd.Start()
+cmd.Process.Release()
+// then retry Dial for about 2 s
+```
+
+**Shutdown** (R.2): `signal.NotifyContext(ctx, syscall.SIGTERM,
+syscall.SIGINT)`; then snapshot every session, SIGHUP every process group,
+close the PTYs, `http.Server.Shutdown`, remove the socket.
 
 ---
 
-## 6. `BurntSushi/toml`: `config.toml`
+## 7. MCP Go SDK (`internal/mcpserver`, tasks 4.x, 5.2, 7.x)
 
-`import "github.com/BurntSushi/toml"`
+| API                                                                                   | What it does                                       |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `mcp.NewServer(&mcp.Implementation{Name, Version}, &mcp.ServerOptions{Instructions})` | the server; `Instructions` reach every client      |
+| `mcp.AddTool(srv, &mcp.Tool{Name, Description}, handler)`                             | a typed tool: the input schema comes from the struct |
+| `mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, nil)`   | the HTTP handler                                   |
+| `srv.AddResourceTemplate(&mcp.ResourceTemplate{URITemplate: "skill://{name}"}, h)`    | skills as resources                                |
 
-| API                                                  | What it does                                             |
-| ---------------------------------------------------- | -------------------------------------------------------- |
-| `toml.DecodeFile(path, &cfg) (toml.MetaData, error)` | parse a file into a struct                               |
-| `toml.Decode(text, &cfg)`                            | parse a string (tests)                                   |
-| `md.Undecoded()`                                     | keys in the file that **no struct field** matched: typos |
-| `md.IsDefined("skills", "sources")`                  | was a key set (to tell "unset" from "zero")              |
+Returning a Go `error` from a handler gives the agent a tool error
+(`IsError: true`) it can read and recover from, not a protocol failure. That
+is how `specialists cannot spawn agents` reaches a specialist.
 
-✅ Decoded the sample below and reported `undecoded keys: [typo_key]`:
+✅ A tool, served and called by a real client:
 
 ```go
-type Config struct {
-    Resume string `toml:"resume"` // "manual" | "auto"
-    Skills struct {
-        Sources []string `toml:"sources"`
-    } `toml:"skills"`
-    Agents map[string]struct {
-        Command string `toml:"command"`
-        Resume  string `toml:"resume"`
-    } `toml:"agents"`
+type readPaneIn struct {
+    Session string `json:"session" jsonschema:"session name or id"`
+    Lines   int    `json:"lines,omitempty" jsonschema:"how many lines, default 50"`
+    Caller  string `json:"caller,omitempty" jsonschema:"your $GOATTY_SESSION"`
+}
+type readPaneOut struct {
+    Text string `json:"text"`
 }
 
-cfg := defaultConfig() // start from defaults; the file only overrides
-md, err := toml.DecodeFile(filepath.Join(configDir, "config.toml"), &cfg)
-if errors.Is(err, fs.ErrNotExist) {
-    // no file: defaults are fine
-} else if err != nil {
+mcp.AddTool(srv, &mcp.Tool{Name: "read_pane", Description: "Last lines of a session's screen."},
+    func(ctx context.Context, req *mcp.CallToolRequest, in readPaneIn) (*mcp.CallToolResult, readPaneOut, error) {
+        caller := in.Caller
+        if req.Extra != nil && req.Extra.Header.Get("X-GoaTTY-Session") != "" {
+            caller = req.Extra.Header.Get("X-GoaTTY-Session")
+        }
+        var text string
+        err := s.Call(ctx, func() { text, err = s.readPane(caller, in.Session, in.Lines) })
+        return nil, readPaneOut{Text: text}, err
+    })
+```
+
+**The token:** wrap the handler in middleware that compares
+`Authorization: Bearer <token>` with `subtle.ConstantTimeCompare`.
+
+**Long tools** (`open_input_pane` waits for a person): start the work through
+`Call`, then wait on a channel outside the loop, with `ctx.Done()`.
+
+**Testing:** `mcp.NewClient(…).Connect(ctx, &mcp.StreamableClientTransport{
+Endpoint: url}, nil)`, then `session.CallTool`. Serve on `127.0.0.1:0` in
+tests. By hand: `npx @modelcontextprotocol/inspector`.
+
+---
+
+## 8. `BurntSushi/toml`: `config.toml` (`internal/config`, R.1)
+
+| API                                     | What it does                                    |
+| --------------------------------------- | ----------------------------------------------- |
+| `toml.Decode(text, &cfg)`               | parse into a struct that already holds defaults |
+| `md.Undecoded()`                        | keys no field matched: report them as typos     |
+| `toml.NewEncoder(w).Encode(v)`          | write a struct back (used by a test)            |
+
+✅ Decode over defaults, reject unknown keys:
+
+```go
+cfg := Default() // every option has a default; the file only overrides
+md, err := toml.Decode(string(data), cfg)
+if err != nil {
     return err
 }
-for _, k := range md.Undecoded() {
-    log.Printf("config.toml: unknown key %q (typo?)", k.String())
+if keys := md.Undecoded(); len(keys) > 0 {
+    return fmt.Errorf("unknown options: %v", keys)
 }
+return cfg.Validate() // enums, colours, sizes, "set a token" beyond localhost
 ```
 
-`configDir`: `os.UserConfigDir()` + `/goatty` (respects `$XDG_CONFIG_HOME`).
+**Keep the docs honest with two tests** (design rule 12):
+
+1. `docs/config.example.toml` must equal the TOML code block in
+   DOCUMENTATION §12, byte for byte.
+2. Encode `Default()` with the TOML encoder, decode it and the example into
+   `map[string]any`, flatten both into dotted names, and fail for any option
+   in the code that the example lacks. A new option can't ship undocumented.
+
+`configDir` is `os.UserConfigDir()` + `/goatty`.
 
 ---
 
-## 7. `go.yaml.in/yaml/v3`: tags, skills and specialists
+## 9. `yaml/v3` and `fsnotify`: skills (`internal/skills`, tasks 7.2–7.7)
 
-`import "go.yaml.in/yaml/v3"`
-
-| API                                                               | What it does                                  |
-| ----------------------------------------------------------------- | --------------------------------------------- |
-| `yaml.Unmarshal(data, &v)`                                        | parse into a struct or map                    |
-| `yaml.NewDecoder(r)` + `dec.KnownFields(true)` + `dec.Decode(&v)` | **strict** parsing: unknown fields are errors |
-
-### `tags.yaml` and `skills.yaml`
-
-Both are plain maps; decoding straight into `map[string][]string` gives the
-"two levels only" rule for free:
+`tags.yaml` and `skills.yaml` decode straight into `map[string][]string`,
+which makes "two levels only" free: ✅ a nested subtag fails to decode.
 
 ```go
-var tags map[string][]string // tag → subtags
+var tags map[string][]string
 if err := yaml.Unmarshal(data, &tags); err != nil {
-    return fmt.Errorf("tags.yaml: %w", err) // a sub-subtag lands here ✅
+    return fmt.Errorf("tags.yaml: %w", err)
 }
 seen := map[string]string{}
 for tag, subs := range tags {
@@ -614,25 +566,14 @@ for tag, subs := range tags {
         seen[sub] = tag
     }
 }
-
-var skillSubtags map[string][]string // skills.yaml: skill → subtags
 ```
 
-✅ `frontend:\n  ui: [buttons]` (a nested subtag) fails to decode into
-`map[string][]string`, so nesting can't sneak in. Merge the built-in defaults
-with the user's file before validating.
-
-### `SPECIALIST.md` frontmatter
+**Frontmatter** (`SPECIALIST.md`, `SKILL.md`): split on the `---` fences, then
+decode. Use `dec.KnownFields(true)` for `SPECIALIST.md` (GoaTTY's own format:
+a typo is an error) but **not** for `SKILL.md` (Claude Code's format may carry
+fields GoaTTY doesn't know).
 
 ```go
-type SpecialistMeta struct {
-    Name        string   `yaml:"name"`
-    Description string   `yaml:"description"`
-    Subtag      string   `yaml:"subtag"`
-    Agent       string   `yaml:"agent"`
-    Skills      []string `yaml:"skills"`
-}
-
 func splitFrontmatter(b []byte) (meta, body []byte, err error) {
     const fence = "---\n"
     if !bytes.HasPrefix(b, []byte(fence)) {
@@ -645,58 +586,29 @@ func splitFrontmatter(b []byte) (meta, body []byte, err error) {
     }
     return rest[:end+1], rest[end+1+len(fence):], nil
 }
-
-meta, body, err := splitFrontmatter(data)
-dec := yaml.NewDecoder(bytes.NewReader(meta))
-dec.KnownFields(true) // "subtagg: ui" is an error, not a silent empty subtag ✅
-var sp SpecialistMeta
-err = dec.Decode(&sp)
-rolePrompt := string(body)
 ```
 
-Use the same splitter to read `name`/`description` from `SKILL.md` files, but
-**not** `KnownFields(true)` there: Claude Code skills may carry fields GoaTTY
-doesn't know, and GoaTTY never writes to them.
+**Built-in files** (the `orchestration` skill, two example specialists) are
+embedded with `//go:embed builtin` and merged under the user's.
 
----
-
-## 8. `fsnotify`: hot reload of skills
-
-`import "github.com/fsnotify/fsnotify"`
-
-| API                                                                         | What it does                            |
-| --------------------------------------------------------------------------- | --------------------------------------- |
-| `fsnotify.NewWatcher()`                                                     | a watcher                               |
-| `w.Add(dir)`                                                                | watch one directory (**not recursive**) |
-| `w.Events` / `w.Errors`                                                     | channels to read in a loop              |
-| `ev.Name`, `ev.Has(fsnotify.Create)` (`Write`, `Remove`, `Rename`, `Chmod`) | what changed                            |
-| `w.Close()`                                                                 | stop                                    |
-
-✅ Creating a `SKILL.md` in a watched directory produced a `Create` event.
-
-Watching isn't recursive, so add the config dir, `skills/`, `specialists/` and
-**every skill folder**, and add new folders when they appear. Editors save in
-bursts (write temp file, rename), so **debounce** before reloading:
+**Hot reload:** fsnotify isn't recursive, so watch the config folder,
+`skills/`, `specialists/` and every skill folder, add new folders on
+`Create`, and debounce bursts (editors write a temp file and rename it):
 
 ```go
-w, _ := fsnotify.NewWatcher()
-defer w.Close()
-for _, d := range dirsToWatch() { // config dir, skills/, skills/*, specialists/, specialists/*
-    w.Add(d)
-}
 var timer *time.Timer
 for {
     select {
     case ev := <-w.Events:
         if ev.Has(fsnotify.Create) {
             if fi, err := os.Stat(ev.Name); err == nil && fi.IsDir() {
-                w.Add(ev.Name) // a new skill folder
+                w.Add(ev.Name)
             }
         }
         if timer != nil {
             timer.Stop()
         }
-        timer = time.AfterFunc(200*time.Millisecond, func() { events <- skillsChanged{} })
+        timer = time.AfterFunc(200*time.Millisecond, func() { s.post(s.reloadSkills) })
     case err := <-w.Errors:
         log.Printf("skills watcher: %v", err)
     case <-ctx.Done():
@@ -707,167 +619,184 @@ for {
 
 ---
 
-## 9. Starting the server in the background
+## 10. Persistence and cold resume (tasks 8.1–8.10)
 
-The client starts `goatty server` when the socket is missing (task 2.4). It must
-outlive the client's window:
+| File              | What                                              | Written                         |
+| ----------------- | ------------------------------------------------- | ------------------------------- |
+| `session.json`    | metadata, foreground command line, agent and id   | on change, debounced            |
+| `scrollback.snap` | the screen and scrollback as lines, gzipped       | periodically and on shutdown    |
+| `transcript.log`  | entries (§11)                                     | appended                        |
+| `history`         | the session's shell `HISTFILE`                    | by the shell                    |
 
-```go
-logf, _ := os.OpenFile(filepath.Join(stateDir, "server.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
-cmd := exec.Command(os.Args[0], "server")
-cmd.Stdout, cmd.Stderr = logf, logf
-cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // own session: closing the window doesn't SIGHUP it
-if err := cmd.Start(); err != nil {
-    return err
-}
-cmd.Process.Release()
-// then retry net.Dial for up to ~2 s
-```
+**The snapshot keeps colours.** Each line is saved as styled text (SGR
+sequences): `Lines()` returns plain, styled and wrapped rows. Redaction works
+on plain text, so the rows of one logical line (joined at soft wraps, so a
+secret split over two rows is still found) are redacted together; a line that
+held a secret is saved redacted and plain, every other line styled. The
+newest lines are kept within a size cap.
 
-In the server, catch signals for a clean shutdown (task R.2):
+**Resuming:** the server starts with every saved session **sleeping**
+(`◌`). Attaching one starts a fresh shell in its folder, writes the old lines
+into the emulator, then the `── resumed <date> ──` divider, then:
 
-```go
-ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
-defer stop()
-```
+- an agent: its resume command with the saved id (else its continue flag);
+  when `[resume] trust_folders` is on, its "trust this folder?" prompt is
+  answered (§12);
+- an editor from `relaunch_editors`: the saved command line;
+- anything else: the "not restarted" note.
 
-`stateDir`: `$XDG_STATE_HOME/goatty` (default `~/.local/state/goatty`).
-
----
-
-## 10. Hyprland: workspaces and silent windows
-
-There's no Go package; GoaTTY runs `hyprctl` with `-j` (JSON) and decodes it.
-
-✅ The struct below decodes `hyprctl clients -j` on **Hyprland v0.57.2**:
-
-```go
-type HyprClient struct {
-    Address   string `json:"address"` // "0x560d…", for focuswindow
-    PID       int    `json:"pid"`
-    Title     string `json:"title"`
-    Class     string `json:"class"`
-    Workspace struct {
-        ID   int    `json:"id"`   // only on normal workspaces
-        Name string `json:"name"`
-        Type string `json:"type"` // "normal" or "special" (scratchpads)
-    } `json:"workspace"`
-}
-
-out, err := exec.Command("hyprctl", "clients", "-j").Output()
-var clients []HyprClient
-err = json.Unmarshal(out, &clients)
-```
-
-> Format note: on v0.57.2 a window's `workspace` is
-> `{address, id, type, name}`, and **special** workspaces have **no `id`**.
-> Skip `type == "special"`.
-
-**Find the orchestrator's workspace** (task 3.7): match by **title**
-(`goatty: <session>`, which the client sets through `tea.View.WindowTitle`), or
-by **PID**: GoaTTY is the terminal, so Hyprland reports the GoaTTY window
-process itself; compare with that window's `os.Getpid()`.
-
-**Open a window there, without stealing focus** ⚠️ *(not run here, since it
-opens a window; verify in task 3.7)*:
-
-```go
-rule := fmt.Sprintf("[workspace %d silent] goatty attach %s --sub %s", wsID, session, sub)
-exec.Command("hyprctl", "dispatch", "exec", rule).Run()
-```
-
-**Focus a window** (when a notification is clicked):
-
-```go
-exec.Command("hyprctl", "dispatch", "focuswindow", "address:"+client.Address).Run()
-```
-
-Other useful reads: `hyprctl activeworkspace -j` (`id`, `name`) and
-`hyprctl activewindow -j` (is the agent's window focused? then don't notify).
+Clear the saved agent and state when waking a session, so the relaunched
+agent isn't mistaken for one that exited.
 
 ---
 
-## 11. Notifications: `notify-send`
+## 11. Transcripts and redaction (`internal/transcript`, `internal/redact`)
 
-On Hyprland the notification daemon is swaync; `notify-send` (libnotify
-v0.8.9) talks to it.
+The writer appends `<entry>` blocks (VISION §3.7) and, when the file would
+pass `max_size`, rewrites it without the oldest entries. The reader parses
+entries for `--tail` and `--grep`.
 
-```go
-exec.Command("notify-send",
-    "-a", "GoaTTY",     // app name
-    "-u", "normal",     // never "critical": swaync never auto-hides critical ones
-    "-t", "10000",      // hide after 10 s
-    "api-work · claude", "is waiting for approval",
-).Start()
-```
+### gitleaks
 
-**Click to focus** (optional, task 6.7): `-A focus=Open` adds a button,
-**implies `--wait`**, and prints `focus` on stdout when clicked. Run it in a
-goroutine:
+| API                                       | What it does                                      |
+| ----------------------------------------- | ------------------------------------------------- |
+| `detect.NewDetectorDefaultConfig()`       | gitleaks' default rules; slow to build, build once |
+| `d.DetectString(s) []report.Finding`      | every secret in `s`: `RuleID`, `Secret`           |
+
+✅ This printed `export GITHUB_TOKEN=«redacted:github-pat»`:
 
 ```go
-go func() {
-    out, err := exec.Command("notify-send", "-a", "GoaTTY", "-u", "normal", "-t", "10000",
-        "-A", "focus=Open", title, body).Output()
-    if err == nil && strings.TrimSpace(string(out)) == "focus" {
-        exec.Command("hyprctl", "dispatch", "focuswindow", "address:"+addr).Run()
-    }
-}()
-```
-
----
-
-## 11a. gitleaks: redacting secrets (VISION §3.7)
-
-`import "github.com/zricethezav/gitleaks/v8/detect"`
-
-| API                                                           | What it does                                                                                     |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `detect.NewDetectorDefaultConfig() (*detect.Detector, error)` | a detector with gitleaks' default rules; build it once, it's slow to create                      |
-| `d.DetectString(s) []report.Finding`                          | every secret found in `s`                                                                        |
-| `report.Finding`                                              | `RuleID` (e.g. `github-pat`), `Secret` (the exact text), `StartLine`, `StartColumn`, `EndColumn` |
-
-✅ Verified (v8.30.1): this printed
-`export GITHUB_TOKEN=«redacted:github-pat» && curl -H "Authorization: Bearer x"`:
-
-```go
-d, err := detect.NewDetectorDefaultConfig()
-if err != nil {
-    return err
-}
 out := line
 for _, f := range d.DetectString(line) {
     out = strings.ReplaceAll(out, f.Secret, "«redacted:"+f.RuleID+"»")
 }
 ```
 
-- The short `Bearer x` was **not** caught: gitleaks wants real-looking
-  tokens. GoaTTY's own rules (auth headers, `--password=`, `user:pass@`,
-  secret-named `NAME=value`) and the literal values of secret env vars run
-  alongside it.
-- Redact the text **before** it's written; never write and clean up later.
-- Read a session's starting env from `/proc/<pid>/environ` (NUL-separated).
-  It only shows the environment at start; values exported later come from
-  the commands themselves (OSC 133 `C` marks).
+gitleaks wants real-looking tokens (`Bearer x` passes), so GoaTTY's own rules
+run alongside it: known values of secret-named variables (from
+`/proc/<pid>/environ` at start and from `export` commands), auth headers,
+`--password=`, `user:pass@`, and `[transcripts.redact] patterns`. Redact
+**before** writing, never after.
+
+In tests, build fake tokens from pieces (`"ghp_" + strings.Repeat("a", 36)`)
+so the repository itself never holds a string a secret scanner flags.
 
 ---
 
-## 12. Gotchas cheat sheet
+## 12. Agent states and prompts (`internal/agents`, `scribe.go`)
 
-| Symptom                                    | Cause                                         | Fix                                                                   |
-| ------------------------------------------ | --------------------------------------------- | --------------------------------------------------------------------- |
-| Waiting for `"$ "` never matches           | `term.String()` trims trailing spaces         | match `"$"`, or read `CellAt`                                         |
-| Programs hang on start (vim, some prompts) | emulator replies never reach the PTY          | `go io.Copy(ptmx, term)` or `TakeResponses()` after `Write`           |
-| Arrow keys broken in vim/less              | ignored application cursor mode               | check `term.ApplicationCursorKeys()` (`ESC O A`)                      |
-| Keys do nothing in Claude Code/Codex       | the app enabled the kitty keyboard protocol   | `vt.EncodePaneKey` first, legacy second                               |
-| `tput cols` wrong after resize             | resized the emulator or the PTY, not both     | `pty.Setsize` + `term.Resize` with the inner size                     |
-| `yes` freezes the UI                       | redraw per write                              | mark dirty, redraw on a ~60 fps tick                                  |
-| Scrollback missing for vim/htop output     | full-screen apps draw on the alternate screen | expected: alt-screen rows never enter scrollback                      |
-| MCP tool "crashes" the agent's call        | returned a protocol error                     | return a Go `error` from the handler: it becomes `IsError: true`      |
-| Data race in MCP handlers                  | touched sessions from an HTTP goroutine       | go through the event loop (§4.2)                                      |
-| `listen unix …: address already in use`    | stale socket after a crash                    | `os.Remove(path)` before `Listen` (and check no server answers first) |
-| Server dies when the window closes         | inherited the window's session                | `SysProcAttr{Setsid: true}`                                           |
-| Skill edits not picked up                  | fsnotify isn't recursive                      | add every skill folder, and new ones on `Create`                      |
-| A config typo silently ignored             | struct decoding ignores unknown keys          | `md.Undecoded()` (TOML), `KnownFields(true)` (YAML)                   |
-| Notification stuck on screen               | `-u critical`                                 | `-u normal -t 10000`                                                  |
-| No workspace id for a window               | it's on a special workspace (scratchpad)      | skip `workspace.type == "special"`                                    |
+**Hooks.** `goatty report-state <state> --agent claude` reads the hook's JSON
+on stdin (`session_id`, the notification text, …), finds its session through
+`$GOATTY_SOCKET` and `$GOATTY_PANE_ID`, and sends `report_state`. Outside
+GoaTTY it does nothing, so hooks are safe in every terminal. A pane that has
+reported through a hook is **hooked**: from then on the hook wins over the
+screen. A Notification whose text means "waiting for your input"
+(`IdleNotice`) is idle, not blocked.
+
+**The screen** (for agents without hooks), read once a second from the
+**bottom 14 rows** only:
+
+- `blocked` only with a real choice: a numbered menu (`❯ 1.`), a cursor line
+  plus a hint like "Enter to confirm", or `[y/n]`;
+- `working` from the agent's own busy line ("esc to interrupt");
+- otherwise idle. Never `done` from the screen.
+
+`done` becomes `idle` when a person types in that session.
+
+**Startup prompts.** `StartupPrompt(lines)` recognises a folder-trust dialog
+("Accessing workspace", "Do you trust the files in this folder?", "one you
+trust"). `TrustAnswer(lines)` returns the keys that choose *yes*: arrows from
+the cursor's row to the *Yes* row, then Enter. Claude Code's dialog starts on
+*No*, so a bare Enter would refuse.
+
+**Sending the first prompt** to a new specialist: wait until the agent has
+drawn below its launch line and is idle (and answer the trust prompt on the
+way), then paste the prompt and press Enter. Typing earlier loses keys.
+
+**Agent answers** for transcripts: Claude Code writes one JSONL file per
+conversation under `~/.claude/projects/`; the last user and assistant entries
+are the turn (`ClaudeLastTurn`).
+
+---
+
+## 13. Hyprland (`internal/hypr`, tasks 3.8, 8.9)
+
+GoaTTY runs `hyprctl` and decodes `-j` output. ✅ On Hyprland v0.57.2:
+
+```go
+type Client struct {
+    Address   string `json:"address"`
+    PID       int    `json:"pid"`
+    Title     string `json:"title"`
+    Class     string `json:"class"`
+    Workspace struct {
+        ID   int    `json:"id"`
+        Name string `json:"name"`
+    } `json:"workspace"`
+}
+out, err := exec.Command("hyprctl", "clients", "-j").Output()
+```
+
+Special workspaces (scratchpads) have no `id`; skip them. Without
+`$HYPRLAND_INSTANCE_SIGNATURE`, return `ErrNoHyprland` and carry on without
+workspaces.
+
+**A window on another workspace, without focus:**
+
+```go
+line := fmt.Sprintf("exec [workspace %d silent] goatty attach %s --sub %s", ws, quote(session), quote(sub))
+dispatch(line)
+```
+
+**Lua configs.** A Hyprland config written in Lua rejects classic dispatch
+lines (`hyprctl dispatch exec …` exits with status 7, saying dispatch is a
+shorthand for `hl.dispatch`). Retry once as
+`hyprctl dispatch 'hl.dsp.exec_raw("<the same line>")'`, quoting the line as
+a Lua string, and remember the mode for later calls.
+
+**Focus a window:** `dispatch("focuswindow address:" + addr)`.
+**Is it focused?** `hyprctl activewindow -j`.
+
+---
+
+## 14. Notifications (`internal/notify`, task 6.7)
+
+```go
+exec.Command("notify-send",
+    "-a", "GoaTTY",
+    "-u", "normal", // never critical: swaync never hides those
+    "-t", "10000",
+    "api-work · claude", "is waiting for approval",
+).Start()
+```
+
+`-A focus=Open` adds a button, implies `--wait`, and prints `focus` when
+clicked: run it in a goroutine and `focuswindow` on that answer.
+
+**Never notify from tests.** `server.New` swaps in a silent notifier (and no
+Hyprland windows) when `testing.Testing()` is true, so `go test` can't flood
+the desktop.
+
+---
+
+## 15. Gotchas
+
+| Symptom                                    | Cause                                           | Fix                                                                 |
+| ------------------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------- |
+| Programs hang on start                     | emulator replies never reach the PTY            | `io.Copy(ptmx, term)`                                               |
+| Arrows broken in vim or less               | application cursor mode ignored                 | `ApplicationCursorKeys()`                                           |
+| Keys dead in Claude Code or Codex          | the app enabled the kitty keyboard protocol     | `vt.EncodePaneKey` first, legacy second                             |
+| `tput cols` wrong after resize             | resized only the PTY or only the emulator       | both, with the terminal's size                                      |
+| `yes` freezes windows                      | a frame per write                               | dirty flag, at most 60 frames a second                              |
+| A state change never reaches a window      | "dirty" cleared after a concurrent change       | version counter; clear only when unchanged                          |
+| Pictures missing                           | image ids above `vt.SixelMaxID`                 | map ids to small ones                                               |
+| An agent shows `blocked` while it writes   | patterns matched the whole conversation         | bottom rows, and a real choice UI                                   |
+| A specialist never starts                  | Enter on a trust dialog whose cursor is on *No* | `TrustAnswer`: arrows, then Enter                                   |
+| The first prompt loses characters          | typed before the agent drew                     | wait until drawn and idle                                           |
+| `hyprctl dispatch` exits with 7            | a Lua Hyprland config                           | `hl.dsp.exec_raw("…")`                                              |
+| Data race in MCP handlers                  | touched sessions from an HTTP goroutine         | `s.Call(ctx, fn)`                                                   |
+| `address already in use`                   | stale socket after a crash                      | remove it when no server answers                                    |
+| Server dies with the window                | inherited the window's session                  | `Setsid: true`                                                      |
+| A config typo silently ignored             | unknown keys aren't errors by default           | `md.Undecoded()`; `KnownFields(true)` for GoaTTY's YAML             |
+| Notifications flood the desktop in tests   | the real notifier in a test server              | `testing.Testing()` guard                                           |
+| A secret scanner flags the repo            | literal fake tokens in tests                    | build them from pieces                                              |
