@@ -84,7 +84,11 @@ make install   # the OpenGL build, into ~/.local/bin
 | `make uninstall`                                   | removes the binary and the man page                         |
 | `make vulkan` / `make opengl`                      | only build, into `bin/vulkan/` or `bin/opengl/`             |
 
-`~/.local/bin` must be on your `PATH`. For a system-wide install, run
+The build needs Go 1.27+ with cgo and the development files that
+`pkg-config` knows as `wayland-client`, `wayland-cursor`, `wayland-egl`,
+`egl` and `xkbcommon` (the Vulkan build: `vulkan-headers`, and no EGL). It
+needs no X11 files and no root, so it works on a machine where you can't
+install packages. `~/.local/bin` must be on your `PATH`. For a system-wide install, run
 `sudo make install PREFIX=/usr/local` (and uninstall with the same `PREFIX`).
 From v1.0 there is an AUR package: `yay -S goatty-bin`.
 

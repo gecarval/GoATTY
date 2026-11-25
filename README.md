@@ -65,7 +65,10 @@ background server, so a window is just a view.
 ## Install
 
 You need Go 1.27+ with cgo and the Wayland, EGL and xkbcommon development
-files (all present on Arch). The Vulkan build also needs `vulkan-headers`.
+files (`pkg-config` names: `wayland-client`, `wayland-cursor`, `wayland-egl`,
+`egl`, `xkbcommon`; all present on Arch). The Vulkan build also needs
+`vulkan-headers`. No root is needed: builds leave X11 out, and `make install`
+goes to `~/.local`.
 
 ```sh
 git clone git@github.com:gecarval/GoaTTY.git
