@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gecarval/GoaTTY/internal/agents"
 	"github.com/gecarval/GoaTTY/internal/pane"
 	"github.com/gecarval/GoaTTY/internal/session"
 )
@@ -86,7 +85,7 @@ func (s *Server) ListSubsessions(ctx context.Context, callerKey string) ([]SubIn
 		}
 		for _, sub := range orch.subs {
 			out = append(out, SubInfo{Sub: sub.meta.Name, Specialist: sub.meta.Specialist, Agent: sub.agent,
-				State: sub.state, Skills: sub.skills, LastReport: sub.report, Transcript: s.transcriptPath(sub)})
+				State: sub.track.State(), Skills: sub.skills, LastReport: sub.report, Transcript: s.transcriptPath(sub)})
 		}
 	})
 	if err != nil {
@@ -137,7 +136,7 @@ func (s *Server) ReportResult(ctx context.Context, callerKey, summary, status st
 			return
 		}
 		se.report = &report{Summary: summary, Status: status, At: time.Now()}
-		s.setState(se, agents.Done)
+		s.applyState(se, se.track.Report())
 		msg = fmt.Sprintf("[GoaTTY] Specialist %s (%s) reported %s: %s", se.meta.Name, se.meta.Specialist, status,
 			strings.ReplaceAll(summary, "\n", " "))
 		se.parent.lastInputBy = "agent"

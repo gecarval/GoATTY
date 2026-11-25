@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/gecarval/GoaTTY/internal/agents"
 	"github.com/gecarval/GoaTTY/internal/emu"
 	"github.com/gecarval/GoaTTY/internal/grid"
 	"github.com/gecarval/GoaTTY/internal/input"
@@ -47,9 +48,9 @@ type sess struct {
 	// tell windows to redraw without going through the loop.
 	watchers atomic.Pointer[[]*client]
 
-	state        string // agent state: working, idle, blocked, done, unknown
-	agent        string // agent name when one runs
-	agentSession string // the agent's own session id, for resume
+	track        agents.Tracker // the agent's state machine: working, idle, blocked, done
+	agent        string         // agent name when one runs
+	agentSession string         // the agent's own session id, for resume
 	ended        bool
 
 	// Transcript (scribe.go).
@@ -61,7 +62,6 @@ type sess struct {
 	lastInputBy string      // "user", "agent" or "orchestrator"
 	hookAt      time.Time   // the last state report from an integration
 	agentLog    string      // the agent's conversation log, from its hook
-	hooked      bool        // its integration reports states: the screen is not read
 
 	// Orchestration (orch.go).
 	startedByGoatty bool              // GoaTTY started its agent: never ask about it
@@ -237,7 +237,6 @@ func (s *Server) createSession(name, cwd string, command []string) (*sess, error
 			CreatedAt: now, LastTouched: now, Cwd: cwd,
 		},
 		clients: map[*client]struct{}{},
-		state:   "",
 	}
 	s.openTranscript(se)
 	p, id, err := s.startPane(se, command, cwd, 80, 24, true, func(id string, code int) { s.paneExited(se, id, code) })
@@ -321,7 +320,7 @@ func (s *Server) info(se *sess) protocol.SessionInfo {
 	in := protocol.SessionInfo{
 		ID: se.meta.ID, Letter: se.meta.Letter, Name: se.meta.Name, Kind: string(se.meta.Kind),
 		Specialist: se.meta.Specialist, CreatedAt: se.meta.CreatedAt, LastTouched: se.meta.LastTouched,
-		Clients: len(se.clients), Agent: se.agent, State: se.state, Cwd: se.meta.Cwd,
+		Clients: len(se.clients), Agent: se.agent, State: se.track.State(), Cwd: se.meta.Cwd,
 		Workspace: se.meta.Workspace, Sleeping: se.sleeping != nil,
 	}
 	if se.parent != nil {

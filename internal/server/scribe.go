@@ -164,8 +164,8 @@ func (s *Server) recordHelper(se *sess, h *helper, code int) {
 // the agent has no integration). Loop only.
 func (s *Server) noteInput(se *sess, by string, k *input.Key, paste *string) {
 	se.lastInputBy = by
-	if by == "user" && se.state == agents.Done {
-		s.setState(se, agents.Idle) // you've seen it: done becomes idle, as in herdr
+	if by == "user" {
+		s.applyState(se, se.track.Input()) // you've seen it: done becomes idle
 	}
 	if by == "user" {
 		se.inputAt.Store(time.Now().UnixNano())
@@ -234,7 +234,8 @@ func (s *Server) poll() {
 		}
 		if agent == "" {
 			if se.agent != "" {
-				se.agent, se.state, se.turn, se.hooked = "", "", nil, false
+				se.agent, se.turn = "", nil
+				se.track.Reset()
 				s.onAgentExited(se)
 				s.refresh(se)
 			}
@@ -248,18 +249,14 @@ func (s *Server) poll() {
 				s.onAgentStarted(se)
 			}
 		}
-		if se.hooked {
+		if se.track.Hooked() {
 			continue // its integration reports the state: the screen is only a fallback
 		}
-		st := agents.ScreenState(agent, se.main.Bottom(bottomRows))
-		switch {
-		case st == agents.Idle && (se.state == agents.Working || se.state == agents.Done):
-			st = agents.Done // a turn just finished
-		}
-		if st == agents.Done && se.state != agents.Done {
+		tr := se.track.Screen(agents.ScreenState(agent, se.main.Bottom(bottomRows)))
+		if tr.Finished() {
 			s.finishTurn(se, "")
 		}
-		s.setState(se, st)
+		s.applyState(se, tr)
 	}
 }
 
@@ -285,12 +282,14 @@ func (s *Server) pollHelpers(se *sess, cmds map[string]string) {
 	}
 }
 
-// setState changes an agent's state and notifies. Loop only.
-func (s *Server) setState(se *sess, st string) {
-	if st == se.state {
+// applyState carries out a state change of the agent's state machine
+// (agents.Tracker): a hidden specialist that needs the person shows itself,
+// windows redraw, and the person is notified. Loop only.
+func (s *Server) applyState(se *sess, tr agents.Transition) {
+	if !tr.Changed() {
 		return
 	}
-	se.state = st
+	st := tr.To
 	if st == agents.Blocked && se.parent != nil {
 		s.showSpecialist(se) // a hidden specialist shows itself when it needs you
 	}
@@ -381,12 +380,7 @@ func (s *Server) reportState(r protocol.ReportState) error {
 			continue
 		}
 		se.hookAt = time.Now()
-		se.hooked = true
-		if r.State == agents.Blocked && agents.IdleNotice(r.Message) {
-			// Claude Code's Notification hook also fires when it only waits
-			// for the next prompt: that is idle, not a question.
-			r.State = agents.Idle
-		}
+		tr := se.track.Hook(r.State, r.Message)
 		if r.Agent != "" {
 			se.agent = r.Agent
 		}
@@ -396,7 +390,7 @@ func (s *Server) reportState(r protocol.ReportState) error {
 		if r.Transcript != "" {
 			se.agentLog = r.Transcript
 		}
-		if r.State == agents.Working && r.Prompt != "" {
+		if tr.To == agents.Working && r.Prompt != "" {
 			by := se.lastInputBy
 			if by == "" {
 				by = "user"
@@ -404,10 +398,10 @@ func (s *Server) reportState(r protocol.ReportState) error {
 			se.turn = &agentTurn{prompt: r.Prompt, by: by, at: time.Now()}
 			se.typed = se.typed[:0]
 		}
-		if r.State == agents.Done && se.state != agents.Done {
+		if tr.Finished() {
 			s.finishTurn(se, se.agentLog)
 		}
-		s.setState(se, r.State)
+		s.applyState(se, tr)
 		s.refresh(se)
 		return nil
 	}
