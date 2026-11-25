@@ -111,23 +111,29 @@ func run() error {
 function calls `Invalidate`, throttled to 60 frames a second; a cursor blink
 ticker (530 ms) invalidates while focused. Nothing redraws in a loop.
 
-**Talk to the loop through atomics.** Other goroutines (the socket reader, the
-controller) never touch window state. They store a value in an
-`atomic.Pointer` and call `Invalidate`; the loop swaps it out at the next
-`FrameEvent`:
+**Talk to the loop through tasks.** Other goroutines (the socket reader, the
+controller) never touch window state. They post a function, and the loop
+runs it before its next frame, the same event-loop pattern as the server's:
 
 ```go
-// from any goroutine
-func (w *Window) ShowMenu(m *Menu) { w.ww.menuMsg.Store(m); w.ww.gw().Invalidate() }
-
-// in the loop, on FrameEvent
-if m := ww.menuMsg.Swap(nil); m != nil {
-    ww.openMenu(m)
+// post runs fn on the loop before its next frame. Any goroutine.
+func (ww *win) post(fn func(*win)) {
+    ww.tasksMu.Lock()
+    ww.tasks = append(ww.tasks, fn)
+    ww.tasksMu.Unlock()
+    ww.gw().Invalidate()
 }
+
+// the public API is a one-liner per action
+func (w *Window) ShowMenu(m *Menu) { w.ww.post(func(ww *win) { ww.openMenu(m) }) }
+
+// in the loop, on FrameEvent: ww.runTasks(), then draw
 ```
 
-The same pattern carries a new terminal (`SetTerminal`, when switching
-sessions), status messages, dialogs and prompts. **Order matters when
+Status messages, dialogs, menus and prompts all arrive this way. A new
+terminal (`SetTerminal`, when switching sessions) is the one exception: it is
+an `atomic.Pointer`, because the goroutine watching the old terminal must see
+that a replacement is on its way. **Order matters when
 switching:** install the new terminal first, then release the old one, so the
 window never sees "terminal ended" in between.
 
@@ -358,6 +364,25 @@ timeout) for `[clipboard] target = "primary"` or `"both"`.
 ---
 
 ## 8. Overlays: menus, dialogs, prompts, tabs
+
+**Overlays are the window's input states** (the State pattern). Each kind
+implements one interface, and the window keeps open overlays in a stack: the
+top one gets every key, text and pointer event, and the terminal gets input
+only when the stack is empty.
+
+```go
+type overlay interface {
+    draw(ww *win, ops *op.Ops, size image.Point)
+    onKey(ww *win, e key.Event)
+    onText(ww *win, text string)
+    onPointer(ww *win, e pointer.Event)
+    closed() // it left the stack: stop its timers
+}
+```
+
+`dialogState`, `menuState` and `promptState` implement it, and each closes
+itself with `ww.dismiss(o)` when answered or cancelled. Adding a kind of
+overlay touches no input code.
 
 Every overlay is drawn the same way: build a small `grid.Screen` with the box
 (rounded corners, the title set into the top border, an optional hint in the
