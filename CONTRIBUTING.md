@@ -117,6 +117,10 @@ a screenshot or an asciinema recording.
 Run all of these from a clean tree. Every one must pass before you open a PR.
 `make check` runs them all, vetting both the Vulkan and the OpenGL build.
 
+`make` builds with the `nox11` tag, so no X11 development files are needed.
+For the plain `go` commands below on a machine without them, set the tag
+once: `go env -w GOFLAGS=-tags=nox11`.
+
 - [ ] **It builds, with no vet warnings.**
   ```sh
   go build ./...

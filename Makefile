@@ -1,9 +1,15 @@
 # GoaTTY builds. Gio draws with OpenGL (EGL) or Vulkan: each build compiles
 # in exactly one of them. With both compiled in, Gio on Wayland tries OpenGL
 # first, so a Vulkan build has to leave OpenGL out.
+#
+# Every build also leaves Gio's X11 backend out (nox11): GoaTTY is
+# Wayland-only, and without it the build needs no X11 development files
+# (xkbcommon-x11, x11-xcb), so it works on machines where you can't install
+# packages.
 
 GO   ?= go
 CMDS := ./cmd/goatty
+TAGS := nox11
 
 # make install: RENDERER picks the build (opengl or vulkan). PREFIX defaults
 # to ~/.local, which needs no root; use PREFIX=/usr/local with sudo for a
@@ -19,19 +25,19 @@ all: vulkan opengl
 
 # Vulkan only. Needs the vulkan-headers package.
 vulkan:
-	$(GO) build -tags noopengl -o bin/vulkan/ $(CMDS)
+	$(GO) build -tags noopengl,$(TAGS) -o bin/vulkan/ $(CMDS)
 
 # OpenGL (EGL) only. Needs no Vulkan files.
 opengl:
-	$(GO) build -tags novulkan -o bin/opengl/ $(CMDS)
+	$(GO) build -tags novulkan,$(TAGS) -o bin/opengl/ $(CMDS)
 
 # The pre-PR gates from CONTRIBUTING.md, for both builds.
 check:
-	$(GO) build ./...
-	$(GO) vet -tags noopengl ./...
-	$(GO) vet -tags novulkan ./...
+	$(GO) build -tags $(TAGS) ./...
+	$(GO) vet -tags noopengl,$(TAGS) ./...
+	$(GO) vet -tags novulkan,$(TAGS) ./...
 	test -z "$$(gofmt -l .)"
-	$(GO) test -race -count=1 ./...
+	$(GO) test -tags $(TAGS) -race -count=1 ./...
 	$(GO) mod tidy && git diff --exit-code go.mod go.sum
 
 clean:

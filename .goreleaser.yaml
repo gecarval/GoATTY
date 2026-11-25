@@ -12,7 +12,7 @@ builds:
       - CGO_ENABLED=1
     goos: [linux]
     goarch: [amd64]
-    tags: [noopengl] # the Vulkan build; OpenGL users build with `make opengl`
+    tags: [noopengl, nox11] # the Vulkan build, Wayland only; OpenGL users build with `make opengl`
     ldflags:
       - -s -w -X github.com/gecarval/GoaTTY/internal/server.Version={{ .Version }}
 
