@@ -76,13 +76,13 @@ cd GoaTTY
 make install   # the OpenGL build, into ~/.local/bin
 ```
 
-| Command                                            | What it does                                                |
-| -------------------------------------------------- | ----------------------------------------------------------- |
-| `make install`                                     | builds the OpenGL build and installs it with the man page   |
-| `make install RENDERER=vulkan` (or `install-vulkan`) | the same with the Vulkan build (needs `vulkan-headers`)   |
-| `make install-opengl`                              | the OpenGL build, by name                                   |
-| `make uninstall`                                   | removes the binary and the man page                         |
-| `make vulkan` / `make opengl`                      | only build, into `bin/vulkan/` or `bin/opengl/`             |
+| Command                                              | What it does                                                                      |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `make install`                                       | builds the OpenGL build and installs it with the man page, desktop entry and icon |
+| `make install RENDERER=vulkan` (or `install-vulkan`) | the same with the Vulkan build (needs `vulkan-headers`)                           |
+| `make install-opengl`                                | the OpenGL build, by name                                                         |
+| `make uninstall`                                     | removes what `make install` put there                                             |
+| `make vulkan` / `make opengl`                        | only build, into `bin/vulkan/` or `bin/opengl/`                                   |
 
 The build needs Go 1.27+ with cgo and the development files that
 `pkg-config` knows as `wayland-client`, `wayland-cursor`, `wayland-egl`,
