@@ -7,7 +7,7 @@ pkgdesc='A terminal emulator for running and managing coding agents'
 arch=('x86_64')
 url='https://github.com/gecarval/GoaTTY'
 license=('custom')
-depends=('wayland' 'libxkbcommon' 'vulkan-icd-loader' 'libglvnd')
+depends=('wayland' 'libxkbcommon' 'vulkan-icd-loader' 'libglvnd' 'ttf-firacode-nerd')
 optdepends=('wl-clipboard: primary selection'
             'libnotify: notifications'
             'hyprland: workspaces and silent windows'

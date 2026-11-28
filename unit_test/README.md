@@ -5,6 +5,7 @@ package they test:
 
 | Folder        | Tests                                                                  |
 | ------------- | ---------------------------------------------------------------------- |
+| `packaging/`  | the install scripts behind `make install`, against fake tools          |
 | `server/`     | a real server on a temporary socket: windows, sessions, helpers, orchestration, transcripts, resume |
 | `shellinteg/` | zsh and bash really printing GoaTTY's OSC 133 marks                    |
 | `window/`     | the desktop entry and icon matching the windows' app id                |
