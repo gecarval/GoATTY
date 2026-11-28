@@ -18,11 +18,39 @@ func resolveFamily(pattern string) string {
 	if pattern == "" {
 		pattern = "monospace"
 	}
-	out, err := exec.Command("fc-match", "-f", "%{family[0]}", pattern).Output()
-	if err != nil || strings.TrimSpace(string(out)) == "" {
+	out, err := exec.Command("fc-match", "-f", "%{family}", pattern).Output()
+	if err != nil {
 		return "Go Mono"
 	}
-	return strings.TrimSpace(string(out))
+	if names := familyNames(string(out)); names != "" {
+		return names
+	}
+	return "Go Mono"
+}
+
+// familyNames turns fontconfig's family list ("JetBrainsMono Nerd Font
+// Mono,JetBrainsMono NFM") into a Gio typeface list with every name.
+//
+// All of them are needed: fontconfig and Gio's font scanner (go-text) can
+// know one font by different names. Nerd Fonts v3, for one, carry two
+// typographic family records, "JetBrainsMono Nerd Font Mono" (en-US) and
+// "JetBrainsMono NFM" (en-GB); fontconfig lists the first name, go-text
+// indexes the second. Asking Gio for the first name only made it fall back
+// to a proportional font, drawn spaced out in cells measured for another.
+func familyNames(list string) string {
+	var names []string
+	seen := map[string]bool{}
+	// fontconfig escapes a comma inside a name as "\,".
+	list = strings.ReplaceAll(strings.TrimSpace(list), `\,`, "\x00")
+	for _, n := range strings.Split(list, ",") {
+		n = strings.TrimSpace(strings.ReplaceAll(n, "\x00", ","))
+		if n == "" || seen[strings.ToLower(n)] || strings.Contains(n, ",") {
+			continue // a Gio typeface list can't hold a name with a comma
+		}
+		seen[strings.ToLower(n)] = true
+		names = append(names, n)
+	}
+	return strings.Join(names, ", ")
 }
 
 // newShaper returns a shaper with the system fonts (for the chosen family
