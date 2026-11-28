@@ -76,13 +76,14 @@ cd GoaTTY
 make install   # the OpenGL build, into ~/.local/bin
 ```
 
-| Command                                              | What it does                                                                      |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `make install`                                       | builds the OpenGL build and installs it with the man page, desktop entry and icon |
-| `make install RENDERER=vulkan` (or `install-vulkan`) | the same with the Vulkan build (needs `vulkan-headers`)                           |
-| `make install-opengl`                                | the OpenGL build, by name                                                         |
-| `make uninstall`                                     | removes what `make install` put there                                             |
-| `make vulkan` / `make opengl`                        | only build, into `bin/vulkan/` or `bin/opengl/`                                   |
+| Command                                              | What it does                                                                                     |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `make install`                                       | builds the OpenGL build and installs it with the man page, desktop entry, icon and missing fonts |
+| `make install RENDERER=vulkan` (or `install-vulkan`) | the same with the Vulkan build (needs `vulkan-headers`)                                          |
+| `make install-opengl`                                | the OpenGL build, by name                                                                        |
+| `make fonts`                                         | only installs the default fonts that are missing                                                 |
+| `make uninstall`                                     | removes what `make install` put there                                                            |
+| `make vulkan` / `make opengl`                        | only build, into `bin/vulkan/` or `bin/opengl/`                                                  |
 
 The build needs Go 1.27+ with cgo and the development files that
 `pkg-config` knows as `wayland-client`, `wayland-cursor`, `wayland-egl`,
@@ -91,6 +92,15 @@ needs no X11 files and no root, so it works on a machine where you can't
 install packages. `~/.local/bin` must be on your `PATH`. For a system-wide install, run
 `sudo make install PREFIX=/usr/local` (and uninstall with the same `PREFIX`).
 From v1.0 there is an AUR package: `yay -S goatty-bin`.
+
+`make install` also installs the fonts the default config uses when
+fontconfig can't find them: **FiraCode Nerd Font Mono** (the terminal font)
+and **Noto Color Emoji**. They are downloaded into
+`~/.local/share/fonts/goatty` (`$(PREFIX)/share/fonts/goatty`); fonts you
+already have, from your distribution or elsewhere, are left alone. Without a
+network the install still succeeds and GoaTTY uses another monospace font.
+Skip this step with `make install NOFONTS=1`; `make uninstall` removes only
+that `goatty` font folder.
 
 ### Your first session
 

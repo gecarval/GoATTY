@@ -20,8 +20,13 @@ BINDIR   ?= $(PREFIX)/bin
 MANDIR   ?= $(PREFIX)/share/man/man1
 APPDIR   ?= $(PREFIX)/share/applications
 ICONDIR  ?= $(PREFIX)/share/icons/hicolor/scalable/apps
+FONTDIR  ?= $(PREFIX)/share/fonts/goatty
 
-.PHONY: all vulkan opengl check clean install install-vulkan install-opengl uninstall
+# NOFONTS=1 skips downloading the default fonts. A package build (DESTDIR
+# set) skips it too: packages depend on the distribution's font packages.
+NOFONTS  ?=
+
+.PHONY: all vulkan opengl check clean install fonts install-vulkan install-opengl uninstall
 
 all: vulkan opengl
 
@@ -45,9 +50,10 @@ check:
 clean:
 	rm -rf bin
 
-# Install one build: the binary, the man page, and the desktop entry with
-# its icon (the entry runs the installed binary by its full path, so it
-# works when BINDIR isn't on the launcher's PATH).
+# Install one build: the binary, the man page, the desktop entry with its
+# icon (the entry runs the installed binary by its full path, so it works
+# when BINDIR isn't on the launcher's PATH), and the default fonts that
+# fontconfig can't find yet.
 install:
 	@case "$(RENDERER)" in opengl|vulkan) ;; \
 	*) echo "RENDERER must be opengl or vulkan, not '$(RENDERER)'" >&2; exit 1 ;; esac
@@ -57,7 +63,12 @@ install:
 	install -Dm644 packaging/goatty.svg $(DESTDIR)$(ICONDIR)/goatty.svg
 	sed 's|^Exec=goatty|Exec=$(BINDIR)/goatty|' packaging/goatty.desktop \
 		| install -Dm644 /dev/stdin $(DESTDIR)$(APPDIR)/goatty.desktop
+	@if [ -z "$(DESTDIR)" ] && [ -z "$(NOFONTS)" ]; then sh packaging/install-fonts.sh $(FONTDIR); fi
 	@echo "installed the $(RENDERER) build in $(DESTDIR)$(BINDIR)/goatty"
+
+# Only the fonts, for an existing install.
+fonts:
+	sh packaging/install-fonts.sh $(FONTDIR)
 
 install-vulkan:
 	$(MAKE) install RENDERER=vulkan
@@ -69,3 +80,4 @@ install-opengl:
 uninstall:
 	rm -f $(DESTDIR)$(BINDIR)/goatty $(DESTDIR)$(MANDIR)/goatty.1 \
 		$(DESTDIR)$(APPDIR)/goatty.desktop $(DESTDIR)$(ICONDIR)/goatty.svg
+	rm -rf $(DESTDIR)$(FONTDIR)
