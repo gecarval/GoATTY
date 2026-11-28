@@ -73,17 +73,18 @@ goes to `~/.local`.
 ```sh
 git clone git@github.com:gecarval/GoaTTY.git
 cd GoaTTY
-make install            # the OpenGL build, into ~/.local/bin, with the man page, desktop entry, icon and fonts
+make install            # the OpenGL build, into ~/.local/bin, with the man page, desktop entry, icon, fonts and MCP
 ```
 
-| Command                                              | What it does                                                         |
-| ---------------------------------------------------- | -------------------------------------------------------------------- |
-| `make install`                                       | build and install the OpenGL build, and the default fonts if missing |
-| `make install RENDERER=vulkan` (or `install-vulkan`) | the Vulkan build instead                                             |
-| `make install NOFONTS=1`                             | without downloading the default fonts                                |
-| `sudo make install PREFIX=/usr/local`                | system-wide                                                          |
-| `make uninstall`                                     | remove it (with the same `PREFIX`)                                   |
-| `make vulkan` / `make opengl`                        | only build, into `bin/vulkan/` or `bin/opengl/`                      |
+| Command                                              | What it does                                                                                        |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `make install`                                       | build and install the OpenGL build, the default fonts if missing, and the MCP server in Claude Code |
+| `make install RENDERER=vulkan` (or `install-vulkan`) | the Vulkan build instead                                                                            |
+| `make install NOMCP=1`                               | without adding GoaTTY's MCP server to Claude Code                                                   |
+| `make install NOFONTS=1`                             | without downloading the default fonts                                                               |
+| `sudo make install PREFIX=/usr/local`                | system-wide                                                                                         |
+| `make uninstall`                                     | remove it (with the same `PREFIX`)                                                                  |
+| `make vulkan` / `make opengl`                        | only build, into `bin/vulkan/` or `bin/opengl/`                                                     |
 
 > [!TIP]
 > Not sure which build? Take OpenGL. Some Vulkan drivers lose the GPU while a

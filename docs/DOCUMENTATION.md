@@ -76,14 +76,15 @@ cd GoaTTY
 make install   # the OpenGL build, into ~/.local/bin
 ```
 
-| Command                                              | What it does                                                                                     |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `make install`                                       | builds the OpenGL build and installs it with the man page, desktop entry, icon and missing fonts |
-| `make install RENDERER=vulkan` (or `install-vulkan`) | the same with the Vulkan build (needs `vulkan-headers`)                                          |
-| `make install-opengl`                                | the OpenGL build, by name                                                                        |
-| `make fonts`                                         | only installs the default fonts that are missing                                                 |
-| `make uninstall`                                     | removes what `make install` put there                                                            |
-| `make vulkan` / `make opengl`                        | only build, into `bin/vulkan/` or `bin/opengl/`                                                  |
+| Command                                              | What it does                                                                                                                             |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `make install`                                       | builds the OpenGL build and installs it with the man page, desktop entry, icon and missing fonts, and adds the MCP server to Claude Code |
+| `make install RENDERER=vulkan` (or `install-vulkan`) | the same with the Vulkan build (needs `vulkan-headers`)                                                                                  |
+| `make install-opengl`                                | the OpenGL build, by name                                                                                                                |
+| `make mcp`                                           | only adds GoaTTY's MCP server to Claude Code ([§11](#11-mcp-tools-for-agents))                                                           |
+| `make fonts`                                         | only installs the default fonts that are missing                                                                                         |
+| `make uninstall`                                     | removes what `make install` put there                                                                                                    |
+| `make vulkan` / `make opengl`                        | only build, into `bin/vulkan/` or `bin/opengl/`                                                                                          |
 
 The build needs Go 1.27+ with cgo and the development files that
 `pkg-config` knows as `wayland-client`, `wayland-cursor`, `wayland-egl`,
@@ -831,11 +832,17 @@ screen, run a command somewhere, ask you for a password, start specialists.
 The server listens on `http://127.0.0.1:7777/mcp` (Streamable HTTP). Every
 terminal GoaTTY starts has that address in `$GOATTY_MCP_URL`.
 
-Add GoaTTY to Claude Code once, for every project:
+`make install` adds GoaTTY to Claude Code for you, for every project (a
+`goatty` server Claude Code already has is left as it is; `make install
+NOMCP=1` skips this, and `make uninstall` removes it). To do it on its own,
+run `make mcp`, or by hand:
 
 ```sh
 claude mcp add --scope user --transport http goatty http://127.0.0.1:7777/mcp
 ```
+
+When `[mcp]` requires a token, pass its file so the header is added too:
+`make install MCP_TOKEN_FILE=~/.config/goatty/mcp.key`.
 
 For other agents, add the same URL as a Streamable HTTP server in their MCP
 settings.
