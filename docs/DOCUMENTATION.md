@@ -84,6 +84,7 @@ make install   # the OpenGL build, into ~/.local/bin
 | `make mcp`                                           | only adds GoaTTY's MCP server to Claude Code ([§11](#11-mcp-tools-for-agents))                                                           |
 | `make fonts`                                         | only installs the default fonts that are missing                                                                                         |
 | `make deps`                                          | only installs the missing packages the build and GoaTTY need                                                                             |
+| `make config`                                        | only writes `~/.config/goatty/config.toml` if you have none, and the current defaults beside it                                          |
 | `make uninstall`                                     | removes what `make install` put there                                                                                                    |
 | `make` (or `make opengl`) / `make vulkan`            | only build, into `bin/opengl/` (the default) or `bin/vulkan/`                                                                            |
 
@@ -100,6 +101,13 @@ skips this, `make deps` runs only this step, and a package build
 (`DESTDIR`) skips it. The build itself needs no X11 files and no root. `~/.local/bin` must be on your `PATH`. For a system-wide install, run
 `sudo make install PREFIX=/usr/local` (and uninstall with the same `PREFIX`).
 From v1.0 there is an AUR package: `yay -S goatty-bin`.
+
+`make install` gives you a config to edit: when `~/.config/goatty/config.toml`
+(`$XDG_CONFIG_HOME/goatty`) doesn't exist, it writes the default one there
+(the example in [§12](#12-configuration)). A config you already have is never
+touched; instead, `config.example.toml` beside it is refreshed with the
+current defaults, so you can copy over options added since. `make uninstall`
+removes only that `config.example.toml`.
 
 `make install` also installs the fonts the default config uses when
 fontconfig can't find them: **FiraCode Nerd Font Mono** (the terminal font)

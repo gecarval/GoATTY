@@ -21,6 +21,7 @@ MANDIR   ?= $(PREFIX)/share/man/man1
 APPDIR   ?= $(PREFIX)/share/applications
 ICONDIR  ?= $(PREFIX)/share/icons/hicolor/scalable/apps
 FONTDIR  ?= $(PREFIX)/share/fonts/goatty
+CONFDIR  ?= $(or $(XDG_CONFIG_HOME),$(HOME)/.config)/goatty
 
 # NOFONTS=1 skips downloading the default fonts. A package build (DESTDIR
 # set) skips it too: packages depend on the distribution's font packages.
@@ -40,7 +41,7 @@ NOMCP          ?=
 NODEPS ?=
 DEPS    = if [ -z "$(DESTDIR)" ] && [ -z "$(NODEPS)" ]; then sh packaging/install-deps.sh $(1); fi
 
-.PHONY: all deps vulkan opengl check clean install fonts mcp install-vulkan install-opengl uninstall
+.PHONY: all deps vulkan opengl check clean install config fonts mcp install-vulkan install-opengl uninstall
 
 # `make` alone builds OpenGL, like `make install`: it runs on the widest range
 # of machines and needs no Vulkan files. `make vulkan` builds the other one.
@@ -74,9 +75,9 @@ clean:
 
 # Install one build: the binary, the man page, the desktop entry with its
 # icon (the entry runs the installed binary by its full path, so it works
-# when BINDIR isn't on the launcher's PATH), and the default fonts that
-# fontconfig can't find yet; then register GoaTTY's MCP server with Claude
-# Code.
+# when BINDIR isn't on the launcher's PATH), the default config when you
+# have none, and the default fonts that fontconfig can't find yet; then
+# register GoaTTY's MCP server with Claude Code.
 install:
 	@case "$(RENDERER)" in opengl|vulkan) ;; \
 	*) echo "RENDERER must be opengl or vulkan, not '$(RENDERER)'" >&2; exit 1 ;; esac
@@ -86,9 +87,15 @@ install:
 	install -Dm644 packaging/goatty.svg $(DESTDIR)$(ICONDIR)/goatty.svg
 	sed 's|^Exec=goatty|Exec=$(BINDIR)/goatty|' packaging/goatty.desktop \
 		| install -Dm644 /dev/stdin $(DESTDIR)$(APPDIR)/goatty.desktop
+	@if [ -z "$(DESTDIR)" ]; then sh packaging/install-config.sh docs/config.example.toml $(CONFDIR); fi
 	@if [ -z "$(DESTDIR)" ] && [ -z "$(NOFONTS)" ]; then sh packaging/install-fonts.sh $(FONTDIR); fi
 	@if [ -z "$(DESTDIR)" ] && [ -z "$(NOMCP)" ]; then sh packaging/register-mcp.sh add $(MCP_URL) $(MCP_TOKEN_FILE); fi
 	@echo "installed the $(RENDERER) build in $(DESTDIR)$(BINDIR)/goatty"
+
+# Only the config: ~/.config/goatty/config.toml when there is none, and
+# config.example.toml with the current defaults beside it.
+config:
+	sh packaging/install-config.sh docs/config.example.toml $(CONFDIR)
 
 # Only the fonts, for an existing install.
 fonts:
@@ -110,3 +117,5 @@ uninstall:
 	rm -f $(DESTDIR)$(BINDIR)/goatty $(DESTDIR)$(MANDIR)/goatty.1 \
 		$(DESTDIR)$(APPDIR)/goatty.desktop $(DESTDIR)$(ICONDIR)/goatty.svg
 	rm -rf $(DESTDIR)$(FONTDIR)
+	@# Your config.toml stays; only the reference copy install wrote goes.
+	@if [ -z "$(DESTDIR)" ]; then rm -f $(CONFDIR)/config.example.toml; fi
