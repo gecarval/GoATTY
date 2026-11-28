@@ -50,7 +50,19 @@ func init() {
 		}
 		// We're in charge of the frame callbacks, don't let eglSwapBuffers
 		// wait for callbacks that may never arrive.
+		//
+		// GoaTTY patch: eglSwapInterval acts on the surface of the context
+		// current on this thread. Upstream calls it before any context is
+		// current, so it fails with EGL_BAD_CONTEXT and the interval stays
+		// at 1. Mesa then blocks eglSwapBuffers on a frame callback, which
+		// Hyprland never sends to a window on a hidden workspace: the
+		// event loop stops answering pings and the compositor reports the
+		// window as not responding. Make the context current first.
+		if err := ctx.MakeCurrent(); err != nil {
+			return nil, err
+		}
 		ctx.EnableVSync(false)
+		ctx.ReleaseCurrent()
 
 		return &wlContext{Context: ctx, win: w, eglWin: eglWin}, nil
 	}
