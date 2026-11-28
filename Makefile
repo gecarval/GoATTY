@@ -21,7 +21,14 @@ MANDIR   ?= $(PREFIX)/share/man/man1
 APPDIR   ?= $(PREFIX)/share/applications
 ICONDIR  ?= $(PREFIX)/share/icons/hicolor/scalable/apps
 
-.PHONY: all vulkan opengl check clean install install-vulkan install-opengl uninstall
+# The MCP server make install registers with Claude Code. Set
+# MCP_TOKEN_FILE when [mcp] requires a token; NOMCP=1 skips registering.
+# A package build (DESTDIR set) never registers: that is per user.
+MCP_URL        ?= http://127.0.0.1:7777/mcp
+MCP_TOKEN_FILE ?=
+NOMCP          ?=
+
+.PHONY: all vulkan opengl check clean install mcp install-vulkan install-opengl uninstall
 
 all: vulkan opengl
 
@@ -47,7 +54,8 @@ clean:
 
 # Install one build: the binary, the man page, and the desktop entry with
 # its icon (the entry runs the installed binary by its full path, so it
-# works when BINDIR isn't on the launcher's PATH).
+# works when BINDIR isn't on the launcher's PATH); then register GoaTTY's
+# MCP server with Claude Code.
 install:
 	@case "$(RENDERER)" in opengl|vulkan) ;; \
 	*) echo "RENDERER must be opengl or vulkan, not '$(RENDERER)'" >&2; exit 1 ;; esac
@@ -57,7 +65,12 @@ install:
 	install -Dm644 packaging/goatty.svg $(DESTDIR)$(ICONDIR)/goatty.svg
 	sed 's|^Exec=goatty|Exec=$(BINDIR)/goatty|' packaging/goatty.desktop \
 		| install -Dm644 /dev/stdin $(DESTDIR)$(APPDIR)/goatty.desktop
+	@if [ -z "$(DESTDIR)" ] && [ -z "$(NOMCP)" ]; then sh packaging/register-mcp.sh add $(MCP_URL) $(MCP_TOKEN_FILE); fi
 	@echo "installed the $(RENDERER) build in $(DESTDIR)$(BINDIR)/goatty"
+
+# Only register the MCP server with your agent, for an existing install.
+mcp:
+	sh packaging/register-mcp.sh add $(MCP_URL) $(MCP_TOKEN_FILE)
 
 install-vulkan:
 	$(MAKE) install RENDERER=vulkan
@@ -67,5 +80,6 @@ install-opengl:
 
 # Remove what install put there (with the same PREFIX).
 uninstall:
+	@if [ -z "$(DESTDIR)" ] && [ -z "$(NOMCP)" ]; then sh packaging/register-mcp.sh remove $(MCP_URL); fi
 	rm -f $(DESTDIR)$(BINDIR)/goatty $(DESTDIR)$(MANDIR)/goatty.1 \
 		$(DESTDIR)$(APPDIR)/goatty.desktop $(DESTDIR)$(ICONDIR)/goatty.svg

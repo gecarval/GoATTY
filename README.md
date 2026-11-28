@@ -80,6 +80,7 @@ make install            # the OpenGL build, into ~/.local/bin, with the man page
 | ---------------------------------------------------- | --------------------------------------------------------- |
 | `make install`                                       | build and install the OpenGL build                        |
 | `make install RENDERER=vulkan` (or `install-vulkan`) | the Vulkan build instead                                  |
+| `make install NOMCP=1`                               | without adding GoaTTY's MCP server to Claude Code         |
 | `sudo make install PREFIX=/usr/local`                | system-wide                                               |
 | `make uninstall`                                     | remove it (with the same `PREFIX`)                        |
 | `make vulkan` / `make opengl`                        | only build, into `bin/vulkan/` or `bin/opengl/`           |
