@@ -33,7 +33,14 @@ MCP_URL        ?= http://127.0.0.1:7777/mcp
 MCP_TOKEN_FILE ?=
 NOMCP          ?=
 
-.PHONY: all vulkan opengl check clean install fonts mcp install-vulkan install-opengl uninstall
+# Before building, packaging/install-deps.sh installs what the build and
+# GoaTTY need and the system lacks, with its package manager (asking for
+# sudo only when something is missing). NODEPS=1 skips it, and so does a
+# package build (DESTDIR set), whose package lists its own dependencies.
+NODEPS ?=
+DEPS    = if [ -z "$(DESTDIR)" ] && [ -z "$(NODEPS)" ]; then sh packaging/install-deps.sh $(1); fi
+
+.PHONY: all deps vulkan opengl check clean install fonts mcp install-vulkan install-opengl uninstall
 
 # `make` alone builds OpenGL, like `make install`: it runs on the widest range
 # of machines and needs no Vulkan files. `make vulkan` builds the other one.
@@ -41,11 +48,17 @@ all: opengl
 
 # Vulkan only. Needs the vulkan-headers package.
 vulkan:
+	@$(call DEPS,vulkan)
 	$(GO) build -tags noopengl,$(TAGS) -o bin/vulkan/ $(CMDS)
 
 # OpenGL (EGL) only. Needs no Vulkan files.
 opengl:
+	@$(call DEPS,opengl)
 	$(GO) build -tags novulkan,$(TAGS) -o bin/opengl/ $(CMDS)
+
+# Only install the dependencies (RENDERER picks which build's).
+deps:
+	sh packaging/install-deps.sh $(RENDERER)
 
 # The pre-PR gates from CONTRIBUTING.md, for both builds.
 check:

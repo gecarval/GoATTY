@@ -83,14 +83,21 @@ make install   # the OpenGL build, into ~/.local/bin
 | `make install-opengl`                                | the OpenGL build, by name                                                                                                                |
 | `make mcp`                                           | only adds GoaTTY's MCP server to Claude Code ([§11](#11-mcp-tools-for-agents))                                                           |
 | `make fonts`                                         | only installs the default fonts that are missing                                                                                         |
+| `make deps`                                          | only installs the missing packages the build and GoaTTY need                                                                             |
 | `make uninstall`                                     | removes what `make install` put there                                                                                                    |
 | `make` (or `make opengl`) / `make vulkan`            | only build, into `bin/opengl/` (the default) or `bin/vulkan/`                                                                            |
 
 The build needs Go 1.27+ with cgo and the development files that
 `pkg-config` knows as `wayland-client`, `wayland-cursor`, `wayland-egl`,
-`egl` and `xkbcommon` (the Vulkan build: `vulkan-headers`, and no EGL). It
-needs no X11 files and no root, so it works on a machine where you can't
-install packages. `~/.local/bin` must be on your `PATH`. For a system-wide install, run
+`egl` and `xkbcommon` (the Vulkan build: `vulkan-headers`, and no EGL).
+GoaTTY also uses `wl-copy`/`wl-paste` (wl-clipboard), `notify-send`
+(libnotify), `fc-match` (fontconfig), and `curl`, `tar` and `xz` to fetch
+fonts. `make` and `make install` check all of these first and install the
+missing packages with pacman, apt, dnf or zypper, through `sudo` (the
+package manager asks before changing anything). When nothing is missing
+they install nothing and never ask for a password. `make install NODEPS=1`
+skips this, `make deps` runs only this step, and a package build
+(`DESTDIR`) skips it. The build itself needs no X11 files and no root. `~/.local/bin` must be on your `PATH`. For a system-wide install, run
 `sudo make install PREFIX=/usr/local` (and uninstall with the same `PREFIX`).
 From v1.0 there is an AUR package: `yay -S goatty-bin`.
 
