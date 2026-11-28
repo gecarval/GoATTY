@@ -84,7 +84,7 @@ make install            # the OpenGL build, into ~/.local/bin, with the man page
 | `make install NOFONTS=1`                             | without downloading the default fonts                                                               |
 | `sudo make install PREFIX=/usr/local`                | system-wide                                                                                         |
 | `make uninstall`                                     | remove it (with the same `PREFIX`)                                                                  |
-| `make vulkan` / `make opengl`                        | only build, into `bin/vulkan/` or `bin/opengl/`                                                     |
+| `make` (or `make opengl`) / `make vulkan`            | only build, into `bin/opengl/` (the default) or `bin/vulkan/`                                       |
 
 > [!TIP]
 > Not sure which build? Take OpenGL. Some Vulkan drivers lose the GPU while a

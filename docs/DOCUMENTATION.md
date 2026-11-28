@@ -84,7 +84,7 @@ make install   # the OpenGL build, into ~/.local/bin
 | `make mcp`                                           | only adds GoaTTY's MCP server to Claude Code ([§11](#11-mcp-tools-for-agents))                                                           |
 | `make fonts`                                         | only installs the default fonts that are missing                                                                                         |
 | `make uninstall`                                     | removes what `make install` put there                                                                                                    |
-| `make vulkan` / `make opengl`                        | only build, into `bin/vulkan/` or `bin/opengl/`                                                                                          |
+| `make` (or `make opengl`) / `make vulkan`            | only build, into `bin/opengl/` (the default) or `bin/vulkan/`                                                                            |
 
 The build needs Go 1.27+ with cgo and the development files that
 `pkg-config` knows as `wayland-client`, `wayland-cursor`, `wayland-egl`,

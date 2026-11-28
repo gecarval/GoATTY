@@ -35,7 +35,9 @@ NOMCP          ?=
 
 .PHONY: all vulkan opengl check clean install fonts mcp install-vulkan install-opengl uninstall
 
-all: vulkan opengl
+# `make` alone builds OpenGL, like `make install`: it runs on the widest range
+# of machines and needs no Vulkan files. `make vulkan` builds the other one.
+all: opengl
 
 # Vulkan only. Needs the vulkan-headers package.
 vulkan:
