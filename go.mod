@@ -109,3 +109,5 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 	tuios.dev/progstatus v0.1.0 // indirect
 )
+
+replace gioui.org => ./third_party/gioui.org
