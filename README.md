@@ -64,11 +64,13 @@ background server, so a window is just a view.
 
 ## Install
 
-You need Go 1.27+ with cgo and the Wayland, EGL and xkbcommon development
-files (`pkg-config` names: `wayland-client`, `wayland-cursor`, `wayland-egl`,
-`egl`, `xkbcommon`; all present on Arch). The Vulkan build also needs
-`vulkan-headers`. No root is needed: builds leave X11 out, and `make install`
-goes to `~/.local`.
+`make` and `make install` install what they need first: Go with cgo, the
+Wayland, EGL and xkbcommon development files (the Vulkan build:
+`vulkan-headers`), and the clipboard, notification and font tools GoaTTY
+uses. They check before installing, so on a machine that has everything
+they ask for nothing; otherwise they install the missing packages with
+pacman, apt, dnf or zypper, through `sudo`. Builds leave X11 out, and
+`make install` goes to `~/.local`.
 
 ```sh
 git clone git@github.com:gecarval/GoaTTY.git
@@ -82,6 +84,7 @@ make install            # the OpenGL build, into ~/.local/bin, with the man page
 | `make install RENDERER=vulkan` (or `install-vulkan`) | the Vulkan build instead                                                                            |
 | `make install NOMCP=1`                               | without adding GoaTTY's MCP server to Claude Code                                                   |
 | `make install NOFONTS=1`                             | without downloading the default fonts                                                               |
+| `make install NODEPS=1`                              | without installing missing packages                                                                 |
 | `sudo make install PREFIX=/usr/local`                | system-wide                                                                                         |
 | `make uninstall`                                     | remove it (with the same `PREFIX`)                                                                  |
 | `make` (or `make opengl`) / `make vulkan`            | only build, into `bin/opengl/` (the default) or `bin/vulkan/`                                       |
