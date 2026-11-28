@@ -73,7 +73,7 @@ goes to `~/.local`.
 ```sh
 git clone git@github.com:gecarval/GoaTTY.git
 cd GoaTTY
-make install            # the OpenGL build, into ~/.local/bin, with the man page
+make install            # the OpenGL build, into ~/.local/bin, with the man page, desktop entry and icon
 ```
 
 | Command                                              | What it does                                              |

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>GoaTTY</title>
+  <!-- Horns: two curved goat horns rising behind the tile. -->
+  <path d="M28 40 C20 24 14 12 6 4 C26 8 42 20 52 38 Z" fill="#e8d9b5" stroke="#b89f6a" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M100 40 C108 24 114 12 122 4 C102 8 86 20 76 38 Z" fill="#e8d9b5" stroke="#b89f6a" stroke-width="2" stroke-linejoin="round"/>
+  <!-- The terminal tile. -->
+  <rect x="10" y="32" width="108" height="88" rx="18" fill="#0b1120" stroke="#2a3a5c" stroke-width="3"/>
+  <!-- Prompt chevron and cursor. -->
+  <path d="M32 58 L52 74 L32 90" fill="none" stroke="#7ee0b0" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="60" y="84" width="34" height="9" rx="3" fill="#e6edf7"/>
+</svg>

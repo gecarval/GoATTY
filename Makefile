@@ -18,6 +18,8 @@ RENDERER ?= opengl
 PREFIX   ?= $(HOME)/.local
 BINDIR   ?= $(PREFIX)/bin
 MANDIR   ?= $(PREFIX)/share/man/man1
+APPDIR   ?= $(PREFIX)/share/applications
+ICONDIR  ?= $(PREFIX)/share/icons/hicolor/scalable/apps
 
 .PHONY: all vulkan opengl check clean install install-vulkan install-opengl uninstall
 
@@ -43,13 +45,18 @@ check:
 clean:
 	rm -rf bin
 
-# Install one build: the binary and the man page.
+# Install one build: the binary, the man page, and the desktop entry with
+# its icon (the entry runs the installed binary by its full path, so it
+# works when BINDIR isn't on the launcher's PATH).
 install:
 	@case "$(RENDERER)" in opengl|vulkan) ;; \
 	*) echo "RENDERER must be opengl or vulkan, not '$(RENDERER)'" >&2; exit 1 ;; esac
 	$(MAKE) $(RENDERER)
 	install -Dm755 bin/$(RENDERER)/goatty $(DESTDIR)$(BINDIR)/goatty
 	install -Dm644 docs/goatty.1 $(DESTDIR)$(MANDIR)/goatty.1
+	install -Dm644 packaging/goatty.svg $(DESTDIR)$(ICONDIR)/goatty.svg
+	sed 's|^Exec=goatty|Exec=$(BINDIR)/goatty|' packaging/goatty.desktop \
+		| install -Dm644 /dev/stdin $(DESTDIR)$(APPDIR)/goatty.desktop
 	@echo "installed the $(RENDERER) build in $(DESTDIR)$(BINDIR)/goatty"
 
 install-vulkan:
@@ -60,4 +67,5 @@ install-opengl:
 
 # Remove what install put there (with the same PREFIX).
 uninstall:
-	rm -f $(DESTDIR)$(BINDIR)/goatty $(DESTDIR)$(MANDIR)/goatty.1
+	rm -f $(DESTDIR)$(BINDIR)/goatty $(DESTDIR)$(MANDIR)/goatty.1 \
+		$(DESTDIR)$(APPDIR)/goatty.desktop $(DESTDIR)$(ICONDIR)/goatty.svg

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=GoaTTY
+Comment=A terminal emulator for running and managing coding agents
+Exec=goatty --auto
+Icon=goatty
+Terminal=false
+Categories=System;TerminalEmulator;
+StartupWMClass=goatty
