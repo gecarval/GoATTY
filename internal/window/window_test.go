@@ -32,6 +32,10 @@ func TestKeyFor(t *testing.T) {
 		{"tab", key.Event{Name: key.NameTab}, input.Key{Code: uv.KeyTab}, true},
 		{"enter", key.Event{Name: key.NameReturn}, input.Key{Code: uv.KeyEnter}, true},
 		{"up", key.Event{Name: key.NameUpArrow}, input.Key{Code: uv.KeyUp}, true},
+		{"insert", key.Event{Name: key.NameInsert}, input.Key{Code: uv.KeyInsert}, true},
+		{"shift+insert", key.Event{Name: key.NameInsert, Modifiers: key.ModShift}, input.Key{Code: uv.KeyInsert, Mod: uv.ModShift}, true},
+		{"delete", key.Event{Name: key.NameDeleteForward}, input.Key{Code: uv.KeyDelete}, true},
+		{"page down", key.Event{Name: key.NamePageDown}, input.Key{Code: uv.KeyPgDown}, true},
 		{"space is text", key.Event{Name: key.NameSpace}, input.Key{}, false},
 		{"ctrl+space", key.Event{Name: key.NameSpace, Modifiers: key.ModCtrl}, input.Key{Code: uv.KeySpace, Mod: uv.ModCtrl}, true},
 		{"shift alone", key.Event{Name: key.NameShift, Modifiers: key.ModShift}, input.Key{}, false},
@@ -60,6 +64,10 @@ func TestShortcutOf(t *testing.T) {
 		if got := shortcutOf(e); got != b[name] {
 			t.Errorf("%s: %+v, want %+v", name, got, b[name])
 		}
+	}
+	ins := config.Binding{Key: "insert", Mods: config.Shift}
+	if got := shortcutOf(key.Event{Name: key.NameInsert, Modifiers: key.ModShift}); got != ins {
+		t.Errorf("shift+insert: %+v, want %+v", got, ins)
 	}
 	if got := shortcutOf(key.Event{Name: "V", Modifiers: key.ModCtrl}); got == b["paste"] {
 		t.Error("ctrl+v matched paste: it belongs to the program")
