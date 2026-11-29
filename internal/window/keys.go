@@ -19,7 +19,7 @@ var specialKeys = map[key.Name]rune{
 	key.NameReturn: uv.KeyEnter, key.NameEnter: uv.KeyKpEnter,
 	key.NameEscape: uv.KeyEscape, key.NameHome: uv.KeyHome, key.NameEnd: uv.KeyEnd,
 	key.NameDeleteBackward: uv.KeyBackspace, key.NameDeleteForward: uv.KeyDelete,
-	key.NamePageUp: uv.KeyPgUp, key.NamePageDown: uv.KeyPgDown,
+	key.NamePageUp: uv.KeyPgUp, key.NamePageDown: uv.KeyPgDown, key.NameInsert: uv.KeyInsert,
 	key.NameTab: uv.KeyTab, key.NameSpace: uv.KeySpace,
 	key.NameF1: uv.KeyF1, key.NameF2: uv.KeyF2, key.NameF3: uv.KeyF3, key.NameF4: uv.KeyF4,
 	key.NameF5: uv.KeyF5, key.NameF6: uv.KeyF6, key.NameF7: uv.KeyF7, key.NameF8: uv.KeyF8,
@@ -33,7 +33,7 @@ var shortcutNames = map[key.Name]string{
 	key.NameReturn: "enter", key.NameEnter: "enter", key.NameEscape: "escape",
 	key.NameHome: "home", key.NameEnd: "end",
 	key.NameDeleteBackward: "backspace", key.NameDeleteForward: "delete",
-	key.NamePageUp: "page_up", key.NamePageDown: "page_down",
+	key.NamePageUp: "page_up", key.NamePageDown: "page_down", key.NameInsert: "insert",
 	key.NameTab: "tab", key.NameSpace: "space",
 }
 

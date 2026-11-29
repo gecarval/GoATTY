@@ -119,6 +119,8 @@ func TestEncodeKey(t *testing.T) {
 		{"up", input.Key{Code: uv.KeyUp}, "\x1b[A"},
 		{"ctrl+left", input.Key{Code: uv.KeyLeft, Mod: uv.ModCtrl}, "\x1b[1;5D"},
 		{"delete", input.Key{Code: uv.KeyDelete}, "\x1b[3~"},
+		{"insert", input.Key{Code: uv.KeyInsert}, "\x1b[2~"},
+		{"shift+insert", input.Key{Code: uv.KeyInsert, Mod: uv.ModShift}, "\x1b[2;2~"},
 		{"f1", input.Key{Code: uv.KeyF1}, "\x1bOP"},
 		{"f5", input.Key{Code: uv.KeyF5}, "\x1b[15~"},
 		{"backspace", input.Key{Code: uv.KeyBackspace}, "\x7f"},

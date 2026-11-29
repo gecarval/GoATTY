@@ -199,6 +199,7 @@ const (
 	NameDeleteForward  Name = "⌦"
 	NamePageUp         Name = "⇞"
 	NamePageDown       Name = "⇟"
+	NameInsert         Name = "Insert" // GoaTTY addition, not in upstream Gio.
 	NameTab            Name = "Tab"
 	NameSpace          Name = "Space"
 	NameCtrl           Name = "Ctrl"
