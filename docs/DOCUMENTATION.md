@@ -255,6 +255,12 @@ shortcut can also be changed or turned off one by one in `[keys]` (§12).
     bracketed paste (`confirm_multiline_paste = true`).
 - **Middle-click paste:** set `target = "primary"` or `"both"` to also copy
   to the primary selection.
+- **Right-click menu:** a right click opens a small menu at the pointer, as
+  in Ghostty: Copy, Paste, switch session, open a helper pane, make this
+  agent an orchestrator, and help, each with its shortcut. Click a row, or
+  hold the right button, move onto a row and let go; the arrows and Enter
+  work too, and Esc or a click outside closes it. In programs that use the
+  mouse (vim, htop) the right click is theirs; hold Shift to get the menu.
 
 ### Several windows on one session
 

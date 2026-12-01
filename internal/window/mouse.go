@@ -13,7 +13,8 @@ import (
 
 // The mouse belongs to the program when it asked for mouse reporting and
 // Shift isn't held (vim, htop). Otherwise it selects text, scrolls the
-// scrollback and pastes the primary selection on a middle click.
+// scrollback, pastes the primary selection on a middle click and opens
+// the context menu on a right click (context.go).
 
 const (
 	// doubleClick is the longest gap between the clicks of a double click.
@@ -72,8 +73,9 @@ func (ww *Win) toProgram(e pointer.Event, at pointerAt) {
 }
 
 // onSelect selects with the left button (one, two or three clicks: by
-// character, word or line), scrolls while dragging past the grid, and
-// pastes the primary selection on a middle click.
+// character, word or line), scrolls while dragging past the grid, pastes
+// the primary selection on a middle click and opens the context menu on a
+// right click.
 func (ww *Win) onSelect(gtx contextLike, e pointer.Event, at pointerAt) {
 	switch e.Kind {
 	case pointer.Press:
@@ -82,6 +84,9 @@ func (ww *Win) onSelect(gtx contextLike, e pointer.Event, at pointerAt) {
 		switch btn {
 		case input.ButtonLeft:
 			ww.startSelection(gtx, at)
+		case input.ButtonRight:
+			ww.mouse.pressed = input.ButtonNone
+			ww.openContextMenu(image.Pt(int(e.Position.X), int(e.Position.Y)))
 		case input.ButtonMiddle:
 			go func() {
 				if text, err := readPrimary(); err == nil && text != "" {

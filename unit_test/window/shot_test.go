@@ -75,6 +75,10 @@ func TestScreenshot(t *testing.T) {
 	if os.Getenv("GOATTY_SHOT_MENU") != "" {
 		sessionMenuForShot().Draw(ww, &ops, image.Pt(w, h))
 	}
+	if os.Getenv("GOATTY_SHOT_CONTEXT") != "" {
+		cs := window.ContextScreen(window.ContextItems(true, true, cfg.Bindings()), 1)
+		pt.Draw(&ops, cs, image.Pt(w/3, 2*pt.M.CellH), window.SelRange{}, false, true)
+	}
 	if os.Getenv("GOATTY_SHOT_PROMPT") != "" {
 		ps := &window.PromptState{P: &window.Prompt{Title: "New session", Label: "Name this session:", Default: "C1"}}
 		ps.Draw(ww, &ops, image.Pt(w, h))
