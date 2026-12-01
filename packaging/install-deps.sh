@@ -1,5 +1,5 @@
 #!/bin/sh
-# install-deps.sh opengl|vulkan: install what building and running GoaTTY
+# install-deps.sh opengl|vulkan: install what building and running GoATTY
 # needs and this machine lacks, with the system's package manager (pacman,
 # apt, dnf or zypper). Run by `make` and `make install` before building.
 #
@@ -61,7 +61,7 @@ pkg() {
 }
 
 need_build= # dependencies the build can't do without
-need_run=   # helpers GoaTTY uses while running
+need_run=   # helpers GoATTY uses while running
 add_build() { case " $need_build " in *" $1 "*) ;; *) need_build="$need_build $1" ;; esac; }
 add_run() { case " $need_run " in *" $1 "*) ;; *) need_run="$need_run $1" ;; esac; }
 has() { command -v "$1" >/dev/null 2>&1; }
@@ -92,7 +92,7 @@ for c in curl tar xz; do
 done
 
 if [ -z "$need_build$need_run" ]; then
-	echo "deps: everything GoaTTY needs is installed"
+	echo "deps: everything GoATTY needs is installed"
 	exit 0
 fi
 
@@ -108,7 +108,7 @@ fail() {
 		echo "deps: the build needs:$need_build" >&2
 		exit 1
 	fi
-	echo "deps: GoaTTY works without them, minus the features they give" >&2
+	echo "deps: GoATTY works without them, minus the features they give" >&2
 	exit 0
 }
 

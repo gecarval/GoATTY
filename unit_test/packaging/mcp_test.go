@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// packaging/register-mcp.sh adds GoaTTY's MCP server to Claude Code on
+// packaging/register-mcp.sh adds GoATTY's MCP server to Claude Code on
 // make install. These tests run it against a fake `claude` that keeps its
 // registrations in a file and logs every call.
 
@@ -79,7 +79,7 @@ func TestRegisterMCP(t *testing.T) {
 			name: "adds it for every project",
 			args: []string{"add", url},
 			want: []string{"mcp add --scope user --transport http goatty " + url},
-			say:  "added GoaTTY's MCP server",
+			say:  "added GoATTY's MCP server",
 		},
 		{
 			name:       "keeps an existing registration",

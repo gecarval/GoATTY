@@ -1,5 +1,5 @@
 #!/bin/sh
-# install-fonts.sh DIR: install the fonts GoaTTY's default config asks for
+# install-fonts.sh DIR: install the fonts GoATTY's default config asks for
 # into DIR, for the ones fontconfig can't find yet. Run by `make install`.
 #
 #   FiraCode Nerd Font Mono  the terminal font ([font] family)
@@ -7,7 +7,7 @@
 #
 # A font that is already installed (by the system's packages or a previous
 # run) is left alone. A failed download is reported but doesn't fail the
-# install: GoaTTY falls back to another monospace font. The download URLs can
+# install: GoATTY falls back to another monospace font. The download URLs can
 # be overridden with GOATTY_FIRACODE_URL and GOATTY_EMOJI_URL.
 set -u
 
@@ -27,11 +27,11 @@ elif curl -fsSL -o "$tmp/firacode.tar.xz" "$firacode_url" &&
 	mkdir -p "$tmp/firacode" &&
 	tar -xJf "$tmp/firacode.tar.xz" -C "$tmp/firacode" &&
 	ls "$tmp"/firacode/FiraCodeNerdFontMono-*.ttf >/dev/null 2>&1; then
-	# The archive holds three families; GoaTTY uses the Mono one.
+	# The archive holds three families; GoATTY uses the Mono one.
 	mkdir -p "$dir" && cp "$tmp"/firacode/FiraCodeNerdFontMono-*.ttf "$dir"/ &&
 		added=1 && echo "fonts: installed FiraCode Nerd Font Mono in $dir"
 else
-	echo "fonts: could not download FiraCode Nerd Font Mono; GoaTTY will use another monospace font" >&2
+	echo "fonts: could not download FiraCode Nerd Font Mono; GoATTY will use another monospace font" >&2
 fi
 
 if have "Noto Color Emoji"; then

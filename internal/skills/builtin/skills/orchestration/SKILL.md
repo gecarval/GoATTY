@@ -1,10 +1,10 @@
 ---
 name: orchestration
-description: How to delegate work to GoaTTY specialists as an orchestrator - when to delegate, choosing a specialist and its skills, catching up, and keeping specialists open.
+description: How to delegate work to GoATTY specialists as an orchestrator - when to delegate, choosing a specialist and its skills, catching up, and keeping specialists open.
 ---
-# Orchestrating specialists in GoaTTY
+# Orchestrating specialists in GoATTY
 
-You are an orchestrator. GoaTTY's MCP tools let you start specialist agents,
+You are an orchestrator. GoATTY's MCP tools let you start specialist agents,
 each in its own sub-session and window, and follow their work.
 
 ## When to delegate

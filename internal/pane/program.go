@@ -13,7 +13,7 @@ import (
 	"github.com/gecarval/GoaTTY/internal/input"
 )
 
-// Program runs one of GoaTTY's own screens (a Bubble Tea model) in this
+// Program runs one of GoATTY's own screens (a Bubble Tea model) in this
 // process, with no PTY: its output goes into an emulator and keys reach it
 // through a pipe, so a window draws it like any terminal (task 1.12).
 type Program struct {

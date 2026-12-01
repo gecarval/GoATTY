@@ -147,12 +147,12 @@ func init() {
 
 		m.mcp.AddResourceTemplate(&mcp.ResourceTemplate{
 			URITemplate: "skill://{name}", Name: "skill", MIMEType: "text/markdown",
-			Description: "A skill's SKILL.md, scoped to the caller (X-GoaTTY-Session header).",
+			Description: "A skill's SKILL.md, scoped to the caller (X-GoATTY-Session header).",
 		}, func(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
 			name := req.Params.URI[len("skill://"):]
 			caller := ""
 			if req.Extra != nil && req.Extra.Header != nil {
-				caller = req.Extra.Header.Get("X-GoaTTY-Session")
+				caller = req.Extra.Header.Get("X-GoATTY-Session")
 			}
 			text, err := m.srv.ReadSkill(ctx, caller, name)
 			if err != nil {

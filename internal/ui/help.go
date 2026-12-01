@@ -8,7 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-// Help lists GoaTTY's shortcuts; any key closes it (Ctrl+Shift+F1, task 3.5).
+// Help lists GoATTY's shortcuts; any key closes it (Ctrl+Shift+F1, task 3.5).
 type Help struct {
 	keys map[string]string // action → shortcut as written in config
 }
@@ -59,7 +59,7 @@ func (h *Help) View() tea.View {
 	}
 	sort.Slice(names, func(i, j int) bool { return order(names[i]) < order(names[j]) })
 	var b strings.Builder
-	b.WriteString(titleStyle.Render("GoaTTY keys") + "\n\n")
+	b.WriteString(titleStyle.Render("GoATTY keys") + "\n\n")
 	for _, n := range names {
 		k := h.keys[n]
 		if k == "" {

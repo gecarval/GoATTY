@@ -1,8 +1,8 @@
-# GoaTTY builds. Gio draws with OpenGL (EGL) or Vulkan: each build compiles
+# GoATTY builds. Gio draws with OpenGL (EGL) or Vulkan: each build compiles
 # in exactly one of them. With both compiled in, Gio on Wayland tries OpenGL
 # first, so a Vulkan build has to leave OpenGL out.
 #
-# Every build also leaves Gio's X11 backend out (nox11): GoaTTY is
+# Every build also leaves Gio's X11 backend out (nox11): GoATTY is
 # Wayland-only, and without it the build needs no X11 development files
 # (xkbcommon-x11, x11-xcb), so it works on machines where you can't install
 # packages.
@@ -35,7 +35,7 @@ MCP_TOKEN_FILE ?=
 NOMCP          ?=
 
 # Before building, packaging/install-deps.sh installs what the build and
-# GoaTTY need and the system lacks, with its package manager (asking for
+# GoATTY need and the system lacks, with its package manager (asking for
 # sudo only when something is missing). NODEPS=1 skips it, and so does a
 # package build (DESTDIR set), whose package lists its own dependencies.
 NODEPS ?=
@@ -77,7 +77,7 @@ clean:
 # icon (the entry runs the installed binary by its full path, so it works
 # when BINDIR isn't on the launcher's PATH), the default config when you
 # have none, and the default fonts that fontconfig can't find yet; then
-# register GoaTTY's MCP server with Claude Code.
+# register GoATTY's MCP server with Claude Code.
 install:
 	@case "$(RENDERER)" in opengl|vulkan) ;; \
 	*) echo "RENDERER must be opengl or vulkan, not '$(RENDERER)'" >&2; exit 1 ;; esac

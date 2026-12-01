@@ -25,7 +25,7 @@ import (
 //	tabs.go        the tab bar of an orchestrator's specialists
 
 // controller decides what the window shows: sessions from the server, with
-// GoaTTY's menus (switcher, help, name prompt, skill checklist) over them.
+// GoATTY's menus (switcher, help, name prompt, skill checklist) over them.
 type controller struct {
 	cfg  *config.Config
 	conn *protocol.Client

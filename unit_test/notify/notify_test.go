@@ -9,7 +9,7 @@ import (
 
 func TestArgsNeverCritical(t *testing.T) {
 	a := notify.Args("api-work · claude", "is waiting", true)
-	want := []string{"-a", "GoaTTY", "-u", "normal", "-t", "10000", "-A", "focus=Open", "api-work · claude", "is waiting"}
+	want := []string{"-a", "GoATTY", "-u", "normal", "-t", "10000", "-A", "focus=Open", "api-work · claude", "is waiting"}
 	if !slices.Equal(a, want) {
 		t.Fatalf("args %q", a)
 	}

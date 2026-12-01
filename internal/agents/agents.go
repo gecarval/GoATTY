@@ -1,4 +1,4 @@
-// Package agents knows the coding agents GoaTTY supports (VISION §3.8):
+// Package agents knows the coding agents GoATTY supports (VISION §3.8):
 // recognising one in a terminal, reading its state from the screen when its
 // integration is missing, and reading its answers from its own log.
 package agents
@@ -75,7 +75,7 @@ func Detect(comm string, args []string, commands map[string]string) string {
 //     folder trust dialog: "❯ No, exit" ... "Enter to confirm · Esc to cancel";
 //   - "[y/n]" at the end of a line.
 //
-// Like herdr, GoaTTY only calls an agent blocked when such a UI shows at the
+// Like herdr, GoATTY only calls an agent blocked when such a UI shows at the
 // bottom of the screen; words such as "allow" in an answer don't count, and
 // Claude Code's input box ("❯ " and what you type) has no key hint.
 var (

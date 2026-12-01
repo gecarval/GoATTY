@@ -31,7 +31,7 @@ type mode struct {
 	sub     string // --sub
 }
 
-// openWindow runs the window side of GoaTTY: connect, choose a session,
+// openWindow runs the window side of GoATTY: connect, choose a session,
 // show it. It returns when the window closes.
 func openWindow(cfg *config.Config, m mode) error {
 	conn, err := client.Connect("window")

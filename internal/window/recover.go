@@ -16,7 +16,7 @@ import (
 // A window must never take its session down, and must not vanish. Two
 // things can go wrong while drawing:
 //
-//   - GoaTTY's own drawing code panics on an odd screen: safeFrame drops
+//   - GoATTY's own drawing code panics on an odd screen: safeFrame drops
 //     that frame and draws again;
 //   - Gio panics in its GPU code, or the window is destroyed with an error,
 //     when the GPU device is lost (Vulkan's VK_ERROR_DEVICE_LOST, seen while
@@ -49,7 +49,7 @@ func Present(e app.FrameEvent, ops *op.Ops) (err error) {
 }
 
 // failed handles a broken Gio window: it reports whether the window was
-// reopened on the same terminal. A window GoaTTY closed itself, or one that
+// reopened on the same terminal. A window GoATTY closed itself, or one that
 // broke too often this minute, is left to close.
 func (ww *Win) failed(err error) bool {
 	if err == nil || ww.closing.Load() {

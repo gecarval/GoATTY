@@ -1,4 +1,4 @@
-// Package shellinteg makes the zsh and bash that GoaTTY starts print shell
+// Package shellinteg makes the zsh and bash that GoATTY starts print shell
 // integration marks (OSC 133 "semantic prompt": A prompt, B input, C command
 // runs, D;<exit> finished) and their folder (OSC 7), so transcripts know
 // where each command and its output start and end (task 6.2).
@@ -35,7 +35,7 @@ func DecodeCommand(data []byte) (string, bool) {
 }
 
 const zshHooks = `
-# GoaTTY shell integration: OSC 133 marks and the command line.
+# GoATTY shell integration: OSC 133 marks and the command line.
 __goatty_precmd() {
   local ret=$?
   if [[ -n $__goatty_ran ]]; then printf '\e]133;D;%s\a' $ret; fi
@@ -49,7 +49,7 @@ __goatty_preexec() {
   printf '\e]6767;cmd=%s\a' "$(printf '%s' "$1" | base64 | tr -d '\n')"
   printf '\e]133;C\a'
 }
-# A history file per GoaTTY session, so up-arrow in a resumed session shows
+# A history file per GoATTY session, so up-arrow in a resumed session shows
 # its own commands.
 if [[ -n $GOATTY_HISTFILE ]]; then
   HISTFILE=$GOATTY_HISTFILE
@@ -73,10 +73,10 @@ precmd_functions=(__goatty_precmd ${precmd_functions:#__goatty_precmd})
 preexec_functions+=(__goatty_preexec)
 `
 
-// zshFile is one of GoaTTY's zsh startup files: it runs the user's own file
+// zshFile is one of GoATTY's zsh startup files: it runs the user's own file
 // of the same name from the user's ZDOTDIR, then comes back.
 func zshFile(name string, last bool) string {
-	s := `# GoaTTY: run your own ` + name + `, then GoaTTY's part.
+	s := `# GoATTY: run your own ` + name + `, then GoATTY's part.
 __goatty_dir=$ZDOTDIR
 ZDOTDIR=${__goatty_user_zdotdir:-${GOATTY_ORIG_ZDOTDIR:-$HOME}}
 [[ -r $ZDOTDIR/` + name + ` ]] && source $ZDOTDIR/` + name + `
@@ -93,7 +93,7 @@ unset __goatty_dir __goatty_user_zdotdir GOATTY_ORIG_ZDOTDIR
 	return s
 }
 
-const bashRC = `# GoaTTY shell integration: OSC 133 marks for bash.
+const bashRC = `# GoATTY shell integration: OSC 133 marks for bash.
 [ -r ~/.bashrc ] && . ~/.bashrc
 if [ -n "$GOATTY_HISTFILE" ]; then HISTFILE=$GOATTY_HISTFILE; fi
 # Commands that look like they carry a secret stay out of the history file.

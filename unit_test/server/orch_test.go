@@ -296,7 +296,7 @@ func mustLook(t *testing.T, name string) string {
 	return p
 }
 
-// TestSpecialistTrustAuto: with [specialists] trust = "auto" GoaTTY accepts
+// TestSpecialistTrustAuto: with [specialists] trust = "auto" GoATTY accepts
 // the folder trust question itself and the task goes in.
 func TestSpecialistTrustAuto(t *testing.T) {
 	e := newOrchEnv(t, 0)

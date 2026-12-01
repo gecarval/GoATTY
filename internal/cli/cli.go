@@ -93,7 +93,7 @@ func cmdServer(cfg *config.Config) error {
 	m := mcpserver.New(srv, mcpserver.Options{Listen: cfg.MCP.Listen, Token: token})
 	go func() {
 		if err := m.Serve(ctx); err != nil {
-			logger.Printf("MCP server on %s: %v (agents can't reach GoaTTY's tools)", cfg.MCP.Listen, err)
+			logger.Printf("MCP server on %s: %v (agents can't reach GoATTY's tools)", cfg.MCP.Listen, err)
 		} else {
 			logger.Printf("MCP server stopped")
 		}
@@ -128,7 +128,7 @@ func cmdReportState(args []string) error {
 		}
 	}
 	if r.PaneID == "" {
-		return nil // not inside GoaTTY: hooks stay quiet
+		return nil // not inside GoATTY: hooks stay quiet
 	}
 	if !term.IsTerminal(os.Stdin.Fd()) {
 		readHookJSON(os.Stdin, &r)
