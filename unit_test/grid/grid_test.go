@@ -2,7 +2,7 @@ package grid_test
 
 import (
 	"encoding/json"
-	"github.com/gecarval/GoaTTY/internal/grid"
+	"github.com/gecarval/GoATTY/internal/grid"
 	"reflect"
 	"testing"
 )

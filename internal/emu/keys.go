@@ -6,7 +6,7 @@ import (
 	uv "github.com/charmbracelet/ultraviolet"
 	"tuios.dev/vt"
 
-	"github.com/gecarval/GoaTTY/internal/input"
+	"github.com/gecarval/GoATTY/internal/input"
 )
 
 // keyModes are the terminal modes that change how keys are encoded.

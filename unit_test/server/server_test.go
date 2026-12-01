@@ -14,12 +14,12 @@ import (
 
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/gecarval/GoaTTY/internal/client"
-	"github.com/gecarval/GoaTTY/internal/config"
-	"github.com/gecarval/GoaTTY/internal/grid"
-	"github.com/gecarval/GoaTTY/internal/input"
-	"github.com/gecarval/GoaTTY/internal/protocol"
-	"github.com/gecarval/GoaTTY/internal/server"
+	"github.com/gecarval/GoATTY/internal/client"
+	"github.com/gecarval/GoATTY/internal/config"
+	"github.com/gecarval/GoATTY/internal/grid"
+	"github.com/gecarval/GoATTY/internal/input"
+	"github.com/gecarval/GoATTY/internal/protocol"
+	"github.com/gecarval/GoATTY/internal/server"
 )
 
 // startServer runs a server on a temporary socket for one test.

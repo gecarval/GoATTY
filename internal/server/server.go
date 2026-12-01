@@ -19,12 +19,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gecarval/GoaTTY/internal/config"
-	"github.com/gecarval/GoaTTY/internal/hypr"
-	"github.com/gecarval/GoaTTY/internal/notify"
-	"github.com/gecarval/GoaTTY/internal/protocol"
-	"github.com/gecarval/GoaTTY/internal/redact"
-	"github.com/gecarval/GoaTTY/internal/skills"
+	"github.com/gecarval/GoATTY/internal/config"
+	"github.com/gecarval/GoATTY/internal/hypr"
+	"github.com/gecarval/GoATTY/internal/notify"
+	"github.com/gecarval/GoATTY/internal/protocol"
+	"github.com/gecarval/GoATTY/internal/redact"
+	"github.com/gecarval/GoATTY/internal/skills"
 )
 
 // Server is the daemon.

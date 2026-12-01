@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gecarval/GoaTTY/internal/emu"
-	"github.com/gecarval/GoaTTY/internal/pane"
-	"github.com/gecarval/GoaTTY/internal/session"
-	"github.com/gecarval/GoaTTY/internal/transcript"
+	"github.com/gecarval/GoATTY/internal/emu"
+	"github.com/gecarval/GoATTY/internal/pane"
+	"github.com/gecarval/GoATTY/internal/session"
+	"github.com/gecarval/GoATTY/internal/transcript"
 )
 
 // This file is v0.8: the session tree on disk and cold resume after a

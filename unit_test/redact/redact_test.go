@@ -1,7 +1,7 @@
 package redact_test
 
 import (
-	"github.com/gecarval/GoaTTY/internal/redact"
+	"github.com/gecarval/GoATTY/internal/redact"
 	"strings"
 	"testing"
 )

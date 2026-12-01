@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gecarval/GoaTTY/internal/emu"
-	"github.com/gecarval/GoaTTY/internal/pane"
-	"github.com/gecarval/GoaTTY/internal/shellinteg"
+	"github.com/gecarval/GoATTY/internal/emu"
+	"github.com/gecarval/GoATTY/internal/pane"
+	"github.com/gecarval/GoATTY/internal/shellinteg"
 )
 
 type mark struct {

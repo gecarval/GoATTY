@@ -10,12 +10,12 @@ import (
 
 	"gioui.org/app"
 
-	"github.com/gecarval/GoaTTY/internal/client"
-	"github.com/gecarval/GoaTTY/internal/config"
-	"github.com/gecarval/GoaTTY/internal/pane"
-	"github.com/gecarval/GoaTTY/internal/protocol"
-	"github.com/gecarval/GoaTTY/internal/ui"
-	"github.com/gecarval/GoaTTY/internal/window"
+	"github.com/gecarval/GoATTY/internal/client"
+	"github.com/gecarval/GoATTY/internal/config"
+	"github.com/gecarval/GoATTY/internal/pane"
+	"github.com/gecarval/GoATTY/internal/protocol"
+	"github.com/gecarval/GoATTY/internal/ui"
+	"github.com/gecarval/GoATTY/internal/window"
 )
 
 // openWindow is what `goatty`, `goatty new` and `goatty attach` run: a

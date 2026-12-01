@@ -3,7 +3,7 @@ package server
 import (
 	"os"
 
-	"github.com/gecarval/GoaTTY/internal/redact"
+	"github.com/gecarval/GoATTY/internal/redact"
 )
 
 // newRedactor builds the redactor from [transcripts.redact], knowing the

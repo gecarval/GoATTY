@@ -8,8 +8,8 @@ import (
 	"gioui.org/io/key"
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/gecarval/GoaTTY/internal/config"
-	"github.com/gecarval/GoaTTY/internal/input"
+	"github.com/gecarval/GoATTY/internal/config"
+	"github.com/gecarval/GoATTY/internal/input"
 )
 
 // specialKeys maps Gio's names of non-printing keys to key codes.

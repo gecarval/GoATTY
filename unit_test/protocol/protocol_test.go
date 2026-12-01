@@ -9,9 +9,9 @@ import (
 
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/gecarval/GoaTTY/internal/grid"
-	"github.com/gecarval/GoaTTY/internal/input"
-	"github.com/gecarval/GoaTTY/internal/protocol"
+	"github.com/gecarval/GoATTY/internal/grid"
+	"github.com/gecarval/GoATTY/internal/input"
+	"github.com/gecarval/GoATTY/internal/protocol"
 )
 
 // roundTrip encodes p as a message, sends it through a pipe and decodes it.

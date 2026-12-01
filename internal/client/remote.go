@@ -6,9 +6,9 @@ import (
 	"image/png"
 	"sync"
 
-	"github.com/gecarval/GoaTTY/internal/grid"
-	"github.com/gecarval/GoaTTY/internal/input"
-	"github.com/gecarval/GoaTTY/internal/protocol"
+	"github.com/gecarval/GoATTY/internal/grid"
+	"github.com/gecarval/GoATTY/internal/input"
+	"github.com/gecarval/GoATTY/internal/protocol"
 )
 
 // Remote is a session shown from the server: it applies the frames the

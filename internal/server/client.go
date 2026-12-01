@@ -4,8 +4,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gecarval/GoaTTY/internal/grid"
-	"github.com/gecarval/GoaTTY/internal/protocol"
+	"github.com/gecarval/GoATTY/internal/grid"
+	"github.com/gecarval/GoATTY/internal/protocol"
 )
 
 // frameInterval is the shortest time between two frames to one window.

@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gecarval/GoaTTY/internal/pane"
-	"github.com/gecarval/GoaTTY/internal/server"
+	"github.com/gecarval/GoATTY/internal/pane"
+	"github.com/gecarval/GoATTY/internal/server"
 )
 
 func shellPane(t *testing.T, text string) *pane.Pane {

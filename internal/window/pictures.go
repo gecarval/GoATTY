@@ -8,7 +8,7 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 
-	"github.com/gecarval/GoaTTY/internal/grid"
+	"github.com/gecarval/GoATTY/internal/grid"
 )
 
 // picOp caches a picture's GPU image op.

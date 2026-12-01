@@ -4,8 +4,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/gecarval/GoaTTY/internal/grid"
-	"github.com/gecarval/GoaTTY/internal/input"
+	"github.com/gecarval/GoATTY/internal/grid"
+	"github.com/gecarval/GoATTY/internal/input"
 )
 
 // selMode is what a click selects: characters, words (double click) or

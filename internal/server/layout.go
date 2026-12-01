@@ -4,10 +4,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/gecarval/GoaTTY/internal/emu"
-	"github.com/gecarval/GoaTTY/internal/grid"
-	"github.com/gecarval/GoaTTY/internal/input"
-	"github.com/gecarval/GoaTTY/internal/pane"
+	"github.com/gecarval/GoATTY/internal/emu"
+	"github.com/gecarval/GoATTY/internal/grid"
+	"github.com/gecarval/GoATTY/internal/input"
+	"github.com/gecarval/GoATTY/internal/pane"
 )
 
 // Helper is a helper pane: a terminal for typing input (passwords, prompts)

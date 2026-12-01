@@ -7,7 +7,7 @@ import (
 
 	"gioui.org/font"
 	"gioui.org/text"
-	"github.com/gecarval/GoaTTY/internal/window"
+	"github.com/gecarval/GoATTY/internal/window"
 	"golang.org/x/image/math/fixed"
 )
 

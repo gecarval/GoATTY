@@ -14,9 +14,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/gecarval/GoaTTY/internal/config"
-	"github.com/gecarval/GoaTTY/internal/mcpserver"
-	"github.com/gecarval/GoaTTY/internal/server"
+	"github.com/gecarval/GoATTY/internal/config"
+	"github.com/gecarval/GoATTY/internal/mcpserver"
+	"github.com/gecarval/GoATTY/internal/server"
 )
 
 // env runs a GoATTY server and its MCP server for one test and returns the

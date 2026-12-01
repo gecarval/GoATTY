@@ -2,7 +2,7 @@ package config_test
 
 import (
 	"github.com/BurntSushi/toml"
-	"github.com/gecarval/GoaTTY/internal/config"
+	"github.com/gecarval/GoATTY/internal/config"
 
 	"os"
 	"path/filepath"

@@ -7,9 +7,9 @@ import (
 
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/gecarval/GoaTTY/internal/agents"
-	"github.com/gecarval/GoaTTY/internal/input"
-	"github.com/gecarval/GoaTTY/internal/pane"
+	"github.com/gecarval/GoATTY/internal/agents"
+	"github.com/gecarval/GoATTY/internal/input"
+	"github.com/gecarval/GoATTY/internal/pane"
 )
 
 // A specialist's start-up is a small state machine. GoATTY types the

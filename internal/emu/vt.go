@@ -9,8 +9,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"tuios.dev/vt"
 
-	"github.com/gecarval/GoaTTY/internal/grid"
-	"github.com/gecarval/GoaTTY/internal/input"
+	"github.com/gecarval/GoATTY/internal/grid"
+	"github.com/gecarval/GoATTY/internal/input"
 )
 
 // VT is the Emulator backed by tuios.dev/vt.

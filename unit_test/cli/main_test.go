@@ -15,12 +15,12 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/gecarval/GoaTTY/internal/cli"
-	"github.com/gecarval/GoaTTY/internal/client"
-	"github.com/gecarval/GoaTTY/internal/config"
-	"github.com/gecarval/GoaTTY/internal/protocol"
-	"github.com/gecarval/GoaTTY/internal/server"
-	"github.com/gecarval/GoaTTY/internal/transcript"
+	"github.com/gecarval/GoATTY/internal/cli"
+	"github.com/gecarval/GoATTY/internal/client"
+	"github.com/gecarval/GoATTY/internal/config"
+	"github.com/gecarval/GoATTY/internal/protocol"
+	"github.com/gecarval/GoATTY/internal/server"
+	"github.com/gecarval/GoATTY/internal/transcript"
 )
 
 // TestHelpMatchesDocs keeps `goatty --help` and DOCUMENTATION.md §4 equal.

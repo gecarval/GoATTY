@@ -2,7 +2,7 @@ package hypr_test
 
 import (
 	"errors"
-	"github.com/gecarval/GoaTTY/internal/hypr"
+	"github.com/gecarval/GoATTY/internal/hypr"
 	"strings"
 	"testing"
 )

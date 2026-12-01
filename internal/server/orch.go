@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gecarval/GoaTTY/internal/hypr"
-	"github.com/gecarval/GoaTTY/internal/input"
-	"github.com/gecarval/GoaTTY/internal/protocol"
-	"github.com/gecarval/GoaTTY/internal/session"
+	"github.com/gecarval/GoATTY/internal/hypr"
+	"github.com/gecarval/GoATTY/internal/input"
+	"github.com/gecarval/GoATTY/internal/protocol"
+	"github.com/gecarval/GoATTY/internal/session"
 )
 
 // Orchestrators and specialists (VISION §3.5): who may orchestrate, spawning

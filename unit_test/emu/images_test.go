@@ -8,8 +8,8 @@ import (
 	"image/png"
 	"testing"
 
-	"github.com/gecarval/GoaTTY/internal/emu"
-	"github.com/gecarval/GoaTTY/internal/input"
+	"github.com/gecarval/GoATTY/internal/emu"
+	"github.com/gecarval/GoATTY/internal/input"
 )
 
 func pngBytes(w, h int) []byte {

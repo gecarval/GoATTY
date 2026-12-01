@@ -6,7 +6,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/gecarval/GoaTTY/internal/server"
+	"github.com/gecarval/GoATTY/internal/server"
 )
 
 type listSpecialistsIn struct{ CallerArg }

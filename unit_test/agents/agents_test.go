@@ -1,7 +1,7 @@
 package agents_test
 
 import (
-	"github.com/gecarval/GoaTTY/internal/agents"
+	"github.com/gecarval/GoATTY/internal/agents"
 	"os"
 	"path/filepath"
 	"strings"

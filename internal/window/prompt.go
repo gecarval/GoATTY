@@ -9,7 +9,7 @@ import (
 	"gioui.org/io/pointer"
 	"gioui.org/op"
 
-	"github.com/gecarval/GoaTTY/internal/grid"
+	"github.com/gecarval/GoATTY/internal/grid"
 )
 
 // Prompt asks for a line of text.

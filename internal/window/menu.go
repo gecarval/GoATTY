@@ -11,7 +11,7 @@ import (
 	"gioui.org/io/pointer"
 	"gioui.org/op"
 
-	"github.com/gecarval/GoaTTY/internal/grid"
+	"github.com/gecarval/GoATTY/internal/grid"
 )
 
 // Menus and prompts are overlays (overlay.go), drawn as btop draws

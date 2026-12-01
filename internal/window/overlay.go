@@ -7,7 +7,7 @@ import (
 	"gioui.org/io/pointer"
 	"gioui.org/op"
 
-	"github.com/gecarval/GoaTTY/internal/grid"
+	"github.com/gecarval/GoATTY/internal/grid"
 )
 
 // An overlay is a box drawn over the terminal that takes the input while it

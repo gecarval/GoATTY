@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gecarval/GoaTTY/internal/window"
+	"github.com/gecarval/GoATTY/internal/window"
 )
 
 // The launcher shows GoATTY's icon on its windows only when the desktop

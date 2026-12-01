@@ -1,7 +1,7 @@
 package transcript_test
 
 import (
-	"github.com/gecarval/GoaTTY/internal/transcript"
+	"github.com/gecarval/GoATTY/internal/transcript"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,9 +15,9 @@ var ts = time.Date(2026, 11, 20, 21, 52, 3, 0, time.UTC)
 
 // TestGoldenEntry is the example from VISION §3.7.
 func TestGoldenEntry(t *testing.T) {
-	got := transcript.Format(transcript.Entry{N: 17, TS: ts, By: "user", Cwd: "~/Projects/GoaTTY", Exit: exit(0), Prompt: "ls -la",
+	got := transcript.Format(transcript.Entry{N: 17, TS: ts, By: "user", Cwd: "~/Projects/GoATTY", Exit: exit(0), Prompt: "ls -la",
 		Result: "drwxr-xr-x  4 kazekura kazekura    4096 Nov 20 21:52 .\ndrwxr-xr-x  9 kazekura kazekura    4096 Nov 18 17:28 ..\n"})
-	want := `<entry n="17" ts="2026-11-20T21:52:03Z" by="user" cwd="~/Projects/GoaTTY" exit="0">
+	want := `<entry n="17" ts="2026-11-20T21:52:03Z" by="user" cwd="~/Projects/GoATTY" exit="0">
 <prompt>ls -la</prompt>
 <result>
 drwxr-xr-x  4 kazekura kazekura    4096 Nov 20 21:52 .

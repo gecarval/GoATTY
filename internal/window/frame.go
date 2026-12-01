@@ -10,7 +10,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 
-	"github.com/gecarval/GoaTTY/internal/grid"
+	"github.com/gecarval/GoATTY/internal/grid"
 )
 
 // frameInterval is the shortest time between two frames (~60 fps, task 1.5).

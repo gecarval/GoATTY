@@ -4,8 +4,8 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/gecarval/GoaTTY/internal/client"
-	"github.com/gecarval/GoaTTY/internal/protocol"
+	"github.com/gecarval/GoATTY/internal/client"
+	"github.com/gecarval/GoATTY/internal/protocol"
 )
 
 // Shortcuts the window doesn't handle itself arrive here. The controller

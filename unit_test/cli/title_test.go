@@ -1,7 +1,7 @@
 package cli_test
 
 import (
-	"github.com/gecarval/GoaTTY/internal/cli"
+	"github.com/gecarval/GoATTY/internal/cli"
 	"sync/atomic"
 	"testing"
 	"time"
