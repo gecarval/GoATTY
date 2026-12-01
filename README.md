@@ -174,7 +174,7 @@ GoaTTY is built in versions, each ending with a real-world gate:
 | v0.6 Scribe     | transcripts, agent states, notifications                              |   ✅   |
 | v0.7 Shepherd   | orchestrators, specialists, skills                                    |   ✅   |
 | v0.8 Hibernate  | resume after a reboot                                                 |   ✅   |
-| v1.0 GOAT       | fonts and images ✅, full config ✅, CI and the AUR package            |   🚧   |
+| v1.0 GOAT       | fonts and images ✅, full config ✅, CI                                |   🚧   |
 
 Details, tasks and gates are in [VISION.md](docs/VISION.md#6-milestones-and-versions).
 
@@ -212,7 +212,7 @@ internal/notify/       desktop notifications
 internal/config/       config.toml
 internal/input/        key, mouse and paste events
 internal/ui/           in-process Bubble Tea screens
-packaging/             systemd user unit, AUR PKGBUILD
+packaging/             systemd user unit, install scripts
 unit_test/             tests that use only a package's exported API
 docs/                  the guides, the example config, the man page
 ```

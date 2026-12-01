@@ -725,7 +725,7 @@ internal/config        # config.toml
 internal/ui            # Bubble Tea screens and the shortcut descriptions
 docs/config.example.toml   # every option with its default
 unit_test/             # tests through packages' exported APIs (white-box tests stay beside their code)
-packaging/             # systemd unit, AUR
+packaging/             # systemd unit
 ```
 
 ---
@@ -745,7 +745,7 @@ that must pass before the next starts.
 | v0.6    | **Scribe**     | transcripts and agent states                 | `goatty log` is right and states follow a real Claude Code turn                                     |
 | v0.7    | **Shepherd**   | orchestrators, specialists, skills           | an orchestrator runs two specialists that report back                                               |
 | v0.8    | **Hibernate**  | cold resume across reboots                   | reboot: shells come back with scrollback, agents and editors relaunch, nothing else does            |
-| v1.0    | **GOAT**       | fonts, images, full config, packaging        | the AUR package installs and passes the full run-through twice                                      |
+| v1.0    | **GOAT**       | fonts, images, full config                   | a fresh `make install` passes the full run-through twice                                            |
 
 Milestones: **M1 Usable terminal** = v0.1 · **M2 Never lose a session** = v0.2
 + v0.3 · **M3 Agents drive** = v0.4 to v0.7 · **M4 Survives reboots** = v0.8 ·
@@ -937,7 +937,6 @@ is v1.0). 🚦 marks a gate.
 - [x] **R.2** Clean shutdown: SIGHUP every process group, close PTYs, stop
   HTTP; no orphans.
 - [ ] **R.3** CI: vet, gofmt, `go test -race`.
-- [ ] **R.4** GoReleaser and the AUR package `goatty-bin`.
 - [x] **R.5** Docs: README with the Hyprland setup, the user guide, a man page.
 - [x] **R.6** Fonts: FiraCode Nerd Font Mono by default, ligatures, colour emoji,
   fallback fonts. *Done when:* `->` joins and 🐐 draws in colour.
@@ -947,7 +946,7 @@ is v1.0). 🚦 marks a gate.
   window on the same session (at most five times a minute); `window.log` keeps
   the reason and crash traces. *Done when:* fast tile swapping in Hyprland
   never loses a window.
-- [ ] **R.9** 🚦 **Gate:** fresh Arch → `yay -S goatty-bin` → the full
+- [ ] **R.9** 🚦 **Gate:** fresh Arch → `make install` → the full
   run-through passes twice.
 
 ### Later
