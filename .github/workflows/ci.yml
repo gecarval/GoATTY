@@ -25,6 +25,13 @@ jobs:
             libgles2-mesa-dev libx11-dev libx11-xcb-dev libxcursor-dev libxfixes-dev \
             libvulkan-dev libffi-dev zsh
 
+      # Ubuntu's /etc/zsh/zshrc runs compinit, and the runner's completion
+      # folders are group-writable, so every zsh the tests start stops to ask
+      # "Ignore insecure directories and continue [y]?" and never shows a
+      # prompt. Make those folders safe, as compaudit suggests.
+      - name: Secure zsh completion folders
+        run: zsh -c 'autoload -U compaudit; compaudit' | xargs -r sudo chmod g-w,o-w
+
       - name: Build
         run: go build ./...
 
