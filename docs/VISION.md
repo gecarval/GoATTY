@@ -959,7 +959,7 @@ is v1.0). 🚦 marks a gate.
 
 ### v1.1
 
-- [ ] **U.1** A right-click menu like Ghostty's: Copy, Paste, and more.
+- [x] **U.1** A right-click menu like Ghostty's: Copy, Paste, and more.
   *Done when:* right-click outside mouse-reporting programs opens it, and
   Copy and Paste work from it.
 
