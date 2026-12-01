@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gecarval/GoaTTY/internal/pane"
-	"github.com/gecarval/GoaTTY/internal/session"
+	"github.com/gecarval/GoATTY/internal/pane"
+	"github.com/gecarval/GoATTY/internal/session"
 )
 
 // The tools an orchestrator uses on its own specialists, and the one a

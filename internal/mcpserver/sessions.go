@@ -6,7 +6,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/gecarval/GoaTTY/internal/protocol"
+	"github.com/gecarval/GoATTY/internal/protocol"
 )
 
 // CallerArg is in every tool's input: who is calling.

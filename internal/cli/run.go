@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/gecarval/GoaTTY/internal/config"
+	"github.com/gecarval/GoATTY/internal/config"
 )
 
 // Usage is `goatty --help`, word for word as in DOCUMENTATION.md §4.

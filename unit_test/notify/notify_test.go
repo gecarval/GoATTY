@@ -1,7 +1,7 @@
 package notify_test
 
 import (
-	"github.com/gecarval/GoaTTY/internal/notify"
+	"github.com/gecarval/GoATTY/internal/notify"
 	"slices"
 	"testing"
 	"time"

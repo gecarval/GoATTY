@@ -31,9 +31,9 @@ import (
 	"gioui.org/layout"
 	"gioui.org/unit"
 
-	"github.com/gecarval/GoaTTY/internal/config"
-	"github.com/gecarval/GoaTTY/internal/grid"
-	"github.com/gecarval/GoaTTY/internal/input"
+	"github.com/gecarval/GoATTY/internal/config"
+	"github.com/gecarval/GoATTY/internal/grid"
+	"github.com/gecarval/GoATTY/internal/input"
 )
 
 // AppID is the Wayland app id; Hyprland matches it as class:goatty.

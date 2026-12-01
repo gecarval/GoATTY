@@ -8,8 +8,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gecarval/GoaTTY/internal/protocol"
-	"github.com/gecarval/GoaTTY/internal/ui"
+	"github.com/gecarval/GoATTY/internal/protocol"
+	"github.com/gecarval/GoATTY/internal/ui"
 )
 
 // run drives a model with keys and returns the final model.

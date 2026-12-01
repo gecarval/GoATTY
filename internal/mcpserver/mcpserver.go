@@ -15,7 +15,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/gecarval/GoaTTY/internal/server"
+	"github.com/gecarval/GoATTY/internal/server"
 )
 
 // Instructions reach every agent when it connects.

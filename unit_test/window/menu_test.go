@@ -1,7 +1,7 @@
 package window_test
 
 import (
-	"github.com/gecarval/GoaTTY/internal/window"
+	"github.com/gecarval/GoATTY/internal/window"
 	"strings"
 	"testing"
 )

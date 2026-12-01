@@ -14,12 +14,12 @@ import (
 
 	"github.com/charmbracelet/x/term"
 
-	"github.com/gecarval/GoaTTY/internal/client"
-	"github.com/gecarval/GoaTTY/internal/config"
-	"github.com/gecarval/GoaTTY/internal/mcpserver"
-	"github.com/gecarval/GoaTTY/internal/protocol"
-	"github.com/gecarval/GoaTTY/internal/server"
-	"github.com/gecarval/GoaTTY/internal/session"
+	"github.com/gecarval/GoATTY/internal/client"
+	"github.com/gecarval/GoATTY/internal/config"
+	"github.com/gecarval/GoATTY/internal/mcpserver"
+	"github.com/gecarval/GoATTY/internal/protocol"
+	"github.com/gecarval/GoATTY/internal/server"
+	"github.com/gecarval/GoATTY/internal/session"
 )
 
 // cmdLs prints the session tree.

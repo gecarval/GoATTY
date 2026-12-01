@@ -2,7 +2,7 @@ package skills_test
 
 import (
 	"context"
-	"github.com/gecarval/GoaTTY/internal/skills"
+	"github.com/gecarval/GoATTY/internal/skills"
 	"os"
 	"path/filepath"
 	"strings"

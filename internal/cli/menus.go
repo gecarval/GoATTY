@@ -5,11 +5,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gecarval/GoaTTY/internal/client"
-	"github.com/gecarval/GoaTTY/internal/protocol"
-	"github.com/gecarval/GoaTTY/internal/session"
-	"github.com/gecarval/GoaTTY/internal/ui"
-	"github.com/gecarval/GoaTTY/internal/window"
+	"github.com/gecarval/GoATTY/internal/client"
+	"github.com/gecarval/GoATTY/internal/protocol"
+	"github.com/gecarval/GoATTY/internal/session"
+	"github.com/gecarval/GoATTY/internal/ui"
+	"github.com/gecarval/GoATTY/internal/window"
 )
 
 // GoATTY's menus, drawn by the window as overlays: the session switcher,

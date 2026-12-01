@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gecarval/GoaTTY/internal/session"
-	"github.com/gecarval/GoaTTY/internal/skills"
+	"github.com/gecarval/GoATTY/internal/session"
+	"github.com/gecarval/GoATTY/internal/skills"
 )
 
 // The skill tools: the library, hot reload, and what each caller may see

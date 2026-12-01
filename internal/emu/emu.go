@@ -11,8 +11,8 @@ package emu
 import (
 	"io"
 
-	"github.com/gecarval/GoaTTY/internal/grid"
-	"github.com/gecarval/GoaTTY/internal/input"
+	"github.com/gecarval/GoATTY/internal/grid"
+	"github.com/gecarval/GoATTY/internal/input"
 )
 
 // Callbacks are what the program tells the host while it prints. They run on

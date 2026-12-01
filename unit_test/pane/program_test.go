@@ -7,9 +7,9 @@ import (
 
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/gecarval/GoaTTY/internal/input"
-	"github.com/gecarval/GoaTTY/internal/pane"
-	"github.com/gecarval/GoaTTY/internal/ui"
+	"github.com/gecarval/GoATTY/internal/input"
+	"github.com/gecarval/GoATTY/internal/pane"
+	"github.com/gecarval/GoATTY/internal/ui"
 )
 
 func TestProgramShowsPageAndQuits(t *testing.T) {

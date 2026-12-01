@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gecarval/GoaTTY/internal/input"
-	"github.com/gecarval/GoaTTY/internal/protocol"
-	"github.com/gecarval/GoaTTY/internal/session"
-	"github.com/gecarval/GoaTTY/internal/transcript"
+	"github.com/gecarval/GoATTY/internal/input"
+	"github.com/gecarval/GoATTY/internal/protocol"
+	"github.com/gecarval/GoATTY/internal/session"
+	"github.com/gecarval/GoATTY/internal/transcript"
 )
 
 // This file is the server's API for the MCP tools (VISION §3.4, tasks

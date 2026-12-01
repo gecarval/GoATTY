@@ -71,7 +71,7 @@ session keeps its letter. After `Z` come `AA`, `AB`, and so on.
 ### Build and install
 
 ```sh
-git clone git@github.com:gecarval/GoaTTY.git
+git clone git@github.com:gecarval/GoATTY.git
 cd GoATTY
 make install   # the OpenGL build, into ~/.local/bin
 ```
@@ -712,7 +712,7 @@ Every session and sub-session writes a transcript: one entry per shell
 command or agent turn.
 
 ```
-<entry n="17" ts="2026-11-20T21:52:03Z" by="user" cwd="~/Projects/GoaTTY" exit="0">
+<entry n="17" ts="2026-11-20T21:52:03Z" by="user" cwd="~/Projects/GoATTY" exit="0">
 <prompt>ls -la</prompt>
 <result>
 drwxr-xr-x  4 kazekura kazekura    4096 Nov 20 21:52 .

@@ -6,7 +6,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gecarval/GoaTTY/internal/session"
+	"github.com/gecarval/GoATTY/internal/session"
 )
 
 // NamePrompt asks for a new session's name with the default filled in:

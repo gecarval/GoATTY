@@ -75,7 +75,7 @@ pacman, apt, dnf or zypper, through `sudo`. Builds leave X11 out, and
 `make install` goes to `~/.local`.
 
 ```sh
-git clone git@github.com:gecarval/GoaTTY.git
+git clone git@github.com:gecarval/GoATTY.git
 cd GoATTY
 make install            # the OpenGL build, into ~/.local/bin, with the man page, desktop entry, icon, default config, fonts and MCP
 ```

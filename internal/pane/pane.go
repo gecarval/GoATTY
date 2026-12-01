@@ -19,9 +19,9 @@ import (
 
 	"github.com/creack/pty"
 
-	"github.com/gecarval/GoaTTY/internal/emu"
-	"github.com/gecarval/GoaTTY/internal/grid"
-	"github.com/gecarval/GoaTTY/internal/input"
+	"github.com/gecarval/GoATTY/internal/emu"
+	"github.com/gecarval/GoATTY/internal/grid"
+	"github.com/gecarval/GoATTY/internal/input"
 )
 
 // Options describe the program a pane runs.

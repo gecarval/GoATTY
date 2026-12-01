@@ -8,15 +8,15 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gecarval/GoaTTY/internal/agents"
-	"github.com/gecarval/GoaTTY/internal/config"
-	"github.com/gecarval/GoaTTY/internal/emu"
-	"github.com/gecarval/GoaTTY/internal/hypr"
-	"github.com/gecarval/GoaTTY/internal/input"
-	"github.com/gecarval/GoaTTY/internal/pane"
-	"github.com/gecarval/GoaTTY/internal/protocol"
-	"github.com/gecarval/GoaTTY/internal/shellinteg"
-	"github.com/gecarval/GoaTTY/internal/transcript"
+	"github.com/gecarval/GoATTY/internal/agents"
+	"github.com/gecarval/GoATTY/internal/config"
+	"github.com/gecarval/GoATTY/internal/emu"
+	"github.com/gecarval/GoATTY/internal/hypr"
+	"github.com/gecarval/GoATTY/internal/input"
+	"github.com/gecarval/GoATTY/internal/pane"
+	"github.com/gecarval/GoATTY/internal/protocol"
+	"github.com/gecarval/GoATTY/internal/shellinteg"
+	"github.com/gecarval/GoATTY/internal/transcript"
 )
 
 // This file is v0.6: transcripts from shell marks and agent turns, agent

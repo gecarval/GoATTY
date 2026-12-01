@@ -1,7 +1,7 @@
 package session_test
 
 import (
-	"github.com/gecarval/GoaTTY/internal/session"
+	"github.com/gecarval/GoATTY/internal/session"
 	"testing"
 	"time"
 )

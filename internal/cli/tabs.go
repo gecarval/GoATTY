@@ -5,8 +5,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gecarval/GoaTTY/internal/protocol"
-	"github.com/gecarval/GoaTTY/internal/window"
+	"github.com/gecarval/GoATTY/internal/protocol"
+	"github.com/gecarval/GoATTY/internal/window"
 )
 
 // With [specialists] show = "tabs", an orchestrator's window shows a tab

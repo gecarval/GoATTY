@@ -2,7 +2,7 @@
 // session and sub-session, one tagged entry per shell command or agent turn
 // (VISION §3.7, tasks 6.1 and 6.4).
 //
-//	<entry n="17" ts="2026-11-20T21:52:03Z" by="user" cwd="~/Projects/GoaTTY" exit="0">
+//	<entry n="17" ts="2026-11-20T21:52:03Z" by="user" cwd="~/Projects/GoATTY" exit="0">
 //	<prompt>ls -la</prompt>
 //	<result>
 //	...

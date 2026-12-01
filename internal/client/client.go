@@ -12,8 +12,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gecarval/GoaTTY/internal/config"
-	"github.com/gecarval/GoaTTY/internal/protocol"
+	"github.com/gecarval/GoATTY/internal/config"
+	"github.com/gecarval/GoATTY/internal/protocol"
 )
 
 // Connect dials the server, starting it in the background when the socket

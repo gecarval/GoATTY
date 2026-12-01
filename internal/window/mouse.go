@@ -8,7 +8,7 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 
-	"github.com/gecarval/GoaTTY/internal/input"
+	"github.com/gecarval/GoATTY/internal/input"
 )
 
 // The mouse belongs to the program when it asked for mouse reporting and

@@ -2,6 +2,6 @@
 // coding agents. See `goatty --help` and docs/DOCUMENTATION.md.
 package main
 
-import "github.com/gecarval/GoaTTY/internal/cli"
+import "github.com/gecarval/GoATTY/internal/cli"
 
 func main() { cli.Main() }

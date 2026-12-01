@@ -1,7 +1,7 @@
 package pane_test
 
 import (
-	"github.com/gecarval/GoaTTY/internal/pane"
+	"github.com/gecarval/GoATTY/internal/pane"
 	"os"
 	"path/filepath"
 	"strings"
