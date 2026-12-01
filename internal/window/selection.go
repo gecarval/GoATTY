@@ -14,18 +14,18 @@ type selMode int
 
 const (
 	selChar selMode = iota
-	selWord
-	selLine
+	SelWord
+	SelLine
 )
 
-// selection is the mouse selection, in absolute lines so it stays on its
+// Selection is the mouse selection, in absolute lines so it stays on its
 // text while the view scrolls.
-type selection struct {
-	active   bool
+type Selection struct {
+	Active   bool
 	dragging bool
-	mode     selMode
-	anchor   input.Pos
-	head     input.Pos
+	Mode     selMode
+	Anchor   input.Pos
+	Head     input.Pos
 }
 
 // wordChars are the characters that belong to a word besides letters and
@@ -53,25 +53,25 @@ func screenRow(s *grid.Screen, line int) int {
 	return y
 }
 
-// rangeOn returns the selected range, expanded to words or lines using the
+// RangeOn returns the selected range, expanded to words or lines using the
 // visible screen.
-func (sel *selection) rangeOn(s *grid.Screen) selRange {
-	if !sel.active {
-		return selRange{}
+func (sel *Selection) RangeOn(s *grid.Screen) SelRange {
+	if !sel.Active {
+		return SelRange{}
 	}
-	a, b := sel.anchor, sel.head
+	a, b := sel.Anchor, sel.Head
 	if b.Before(a) {
 		a, b = b, a
 	}
-	switch sel.mode {
-	case selWord:
+	switch sel.Mode {
+	case SelWord:
 		a = wordEdge(s, a, -1)
 		b = wordEdge(s, b, +1)
-	case selLine:
+	case SelLine:
 		a = lineEdge(s, a, -1)
 		b = lineEdge(s, b, +1)
 	}
-	return selRange{a: a, b: b, ok: true}
+	return SelRange{A: a, B: b, OK: true}
 }
 
 // wordEdge moves p to the start (dir -1) or end (dir +1) of its word.

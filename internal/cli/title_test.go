@@ -11,7 +11,7 @@ import (
 // nameCache must answer at once and look names up in the background.
 
 func TestNameCacheNeverBlocks(t *testing.T) {
-	var n nameCache
+	var n NameCache
 	release := make(chan struct{})
 	var lookups atomic.Int32
 	changed := make(chan struct{}, 4)
@@ -22,7 +22,7 @@ func TestNameCacheNeverBlocks(t *testing.T) {
 	}
 	start := time.Now()
 	for range 100 { // a hundred frames while the server is stuck
-		if got := n.get("s-1", lookup, func() { changed <- struct{}{} }); got != "" {
+		if got := n.Get("s-1", lookup, func() { changed <- struct{}{} }); got != "" {
 			t.Fatalf("name before the lookup ended: %q", got)
 		}
 	}
@@ -39,7 +39,7 @@ func TestNameCacheNeverBlocks(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("no redraw asked after the name arrived")
 	}
-	if got := n.get("s-1", lookup, func() {}); got != "orch" {
+	if got := n.Get("s-1", lookup, func() {}); got != "orch" {
 		t.Fatalf("cached name = %q, want orch", got)
 	}
 }
@@ -57,27 +57,27 @@ func TestNameCacheTable(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var n nameCache
+			var n NameCache
 			done := make(chan struct{})
 			var redraws atomic.Int32
 			lookup := func(string) (string, bool) {
 				defer close(done)
 				return tt.want, tt.found
 			}
-			n.get("id", lookup, func() { redraws.Add(1) })
+			n.Get("id", lookup, func() { redraws.Add(1) })
 			<-done
 			// The lookup's goroutine stores the result after returning.
 			deadline := time.Now().Add(2 * time.Second)
 			for {
-				n.mu.Lock()
-				busy := n.asking["id"]
-				n.mu.Unlock()
+				n.Mu.Lock()
+				busy := n.Asking["id"]
+				n.Mu.Unlock()
 				if !busy || time.Now().After(deadline) {
 					break
 				}
 				time.Sleep(time.Millisecond)
 			}
-			if got := n.get("id", func(string) (string, bool) { return tt.want, tt.found }, func() {}); got != tt.want {
+			if got := n.Get("id", func(string) (string, bool) { return tt.want, tt.found }, func() {}); got != tt.want {
 				t.Fatalf("get = %q, want %q", got, tt.want)
 			}
 			for int(redraws.Load()) < tt.redraws && time.Now().Before(deadline) {

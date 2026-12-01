@@ -114,9 +114,9 @@ func (m *MCP) ServeListener(ctx context.Context, ln net.Listener) error {
 	}
 }
 
-// callerKey returns who is calling: the X-GoaTTY-Session header, else the
+// CallerKey returns who is calling: the X-GoaTTY-Session header, else the
 // caller argument (task 4.3).
-func callerKey(req *mcp.CallToolRequest, arg string) string {
+func CallerKey(req *mcp.CallToolRequest, arg string) string {
 	if req != nil && req.Extra != nil && req.Extra.Header != nil {
 		if h := strings.TrimSpace(req.Extra.Header.Get("X-GoaTTY-Session")); h != "" {
 			return h
@@ -128,7 +128,7 @@ func callerKey(req *mcp.CallToolRequest, arg string) string {
 // caller resolves the caller; required tells whether a call without one
 // fails.
 func (m *MCP) caller(ctx context.Context, req *mcp.CallToolRequest, arg string, required bool) (server.Caller, error) {
-	key := callerKey(req, arg)
+	key := CallerKey(req, arg)
 	if key == "" && !required {
 		return server.Caller{}, nil
 	}

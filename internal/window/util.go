@@ -17,7 +17,7 @@ type throttle struct {
 	fn        func()
 }
 
-func newThrottle(interval time.Duration, fn func()) *throttle {
+func NewThrottle(interval time.Duration, fn func()) *throttle {
 	return &throttle{interval: interval, fn: fn}
 }
 

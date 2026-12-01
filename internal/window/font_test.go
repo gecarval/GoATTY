@@ -26,7 +26,7 @@ func TestFamilyNames(t *testing.T) {
 		{"", ""},
 	}
 	for _, tt := range tests {
-		if got := familyNames(tt.in); got != tt.want {
+		if got := FamilyNames(tt.in); got != tt.want {
 			t.Errorf("familyNames(%q) = %q, want %q", tt.in, got, tt.want)
 		}
 	}
@@ -49,14 +49,14 @@ func TestResolveFamily(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
-			if got := resolveFamily("JetBrainsMono Nerd Font Mono"); got != tt.want {
+			if got := ResolveFamily("JetBrainsMono Nerd Font Mono"); got != tt.want {
 				t.Fatalf("resolveFamily = %q, want %q", got, tt.want)
 			}
 		})
 	}
 	t.Run("no fontconfig", func(t *testing.T) {
 		t.Setenv("PATH", t.TempDir())
-		if got := resolveFamily("monospace"); got != "Go Mono" {
+		if got := ResolveFamily("monospace"); got != "Go Mono" {
 			t.Fatalf("resolveFamily = %q, want Go Mono", got)
 		}
 	})
@@ -67,11 +67,11 @@ func TestResolveFamily(t *testing.T) {
 func TestInstalledNerdFontIsMonospace(t *testing.T) {
 	for _, family := range []string{"JetBrainsMono Nerd Font Mono", "FiraCode Nerd Font Mono"} {
 		t.Run(family, func(t *testing.T) {
-			names := resolveFamily(family)
+			names := ResolveFamily(family)
 			if names == "Go Mono" || !containsName(names, family) {
 				t.Skipf("%s isn't installed (fontconfig gives %q)", family, names)
 			}
-			sh := newShaper()
+			sh := NewShaper()
 			f := font.Font{Typeface: font.Typeface(names)}
 			if w, i := advance(sh, f, "W"), advance(sh, f, "i"); w != i || w == 0 {
 				t.Fatalf("%s (%q): W is %v wide, i is %v: not the monospace font", family, names, w, i)

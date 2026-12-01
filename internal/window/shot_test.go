@@ -33,10 +33,10 @@ func TestScreenshot(t *testing.T) {
 		cmd = "ls --color=always /usr; printf '\\e[1mbold\\e[0m \\e[3mitalic\\e[0m \\e[4munder\\e[0m \\e[9mstrike\\e[0m \\e[7mreverse\\e[0m \\e[38;2;255;128;0mrgb\\e[0m 名前 🐐 -> != \\n'"
 	}
 	cfg0 := config.Default()
-	pt0 := painter{shaper: newShaper(), faces: newFaces(resolveFamily(cmpOr(os.Getenv("GOATTY_SHOT_FONT"), cfg0.Font.Family)), cfg0.Font.Emoji)}
-	m0 := measure(pt0.shaper, pt0.faces.regular, float32(cfg0.Font.Size*96/72))
+	pt0 := Painter{Shaper: NewShaper(), Faces: NewFaces(ResolveFamily(cmpOr(os.Getenv("GOATTY_SHOT_FONT"), cfg0.Font.Family)), cfg0.Font.Emoji)}
+	m0 := Measure(pt0.Shaper, pt0.Faces.Regular, float32(cfg0.Font.Size*96/72))
 	p, err := pane.New(pane.Options{Command: []string{"bash", "--norc", "-i"}, Env: []string{"PS1=\\u@goatty:\\w\\$ "}, Cols: 90, Rows: 20,
-		CellW: m0.cellW, CellH: m0.cellH})
+		CellW: m0.CellW, CellH: m0.CellH})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,36 +50,36 @@ func TestScreenshot(t *testing.T) {
 	}
 
 	cfg := config.Default()
-	pt := painter{shaper: newShaper(), faces: newFaces(resolveFamily(cmpOr(os.Getenv("GOATTY_SHOT_FONT"), cfg.Font.Family)), cfg.Font.Emoji), theme: newTheme(cfg.Colors)}
-	pt.m = measure(pt.shaper, pt.faces.regular, float32(cfg.Font.Size*96/72))
-	w, h := s.Cols*pt.m.cellW+16, s.Rows*pt.m.cellH+16+3*pt.m.cellH
+	pt := Painter{Shaper: NewShaper(), Faces: NewFaces(ResolveFamily(cmpOr(os.Getenv("GOATTY_SHOT_FONT"), cfg.Font.Family)), cfg.Font.Emoji), Theme: NewTheme(cfg.Colors)}
+	pt.M = Measure(pt.Shaper, pt.Faces.Regular, float32(cfg.Font.Size*96/72))
+	w, h := s.Cols*pt.M.CellW+16, s.Rows*pt.M.CellH+16+3*pt.M.CellH
 	hw, err := headless.NewWindow(w, h)
 	if err != nil {
 		t.Skip("no headless GPU:", err)
 	}
 	defer hw.Release()
 	var ops op.Ops
-	fillRect(&ops, image.Rect(0, 0, w, h), pt.theme.bg)
-	sel := selRange{a: inputPos(s, 0, 0), b: inputPos(s, 0, 8), ok: true}
+	FillRect(&ops, image.Rect(0, 0, w, h), pt.Theme.Bg)
+	sel := SelRange{A: inputPos(s, 0, 0), B: inputPos(s, 0, 8), OK: true}
 	top := 8
 	if os.Getenv("GOATTY_SHOT_TABS") != "" {
-		ww := &win{painter: pt, pad: 8}
-		ww.drawTabs(&ops, image.Pt(w, h), []Tab{{Title: "★ B1", State: "working"}, {Title: "◆ B2 · ui-builder", Active: true, State: "done"}, {Title: "◆ B3 · go-tester", State: "blocked"}})
-		top = 8 + tabBarHeight(pt.m.cellH)
+		ww := &Win{Painter: pt, Pad: 8}
+		ww.DrawTabs(&ops, image.Pt(w, h), []Tab{{Title: "★ B1", State: "working"}, {Title: "◆ B2 · ui-builder", Active: true, State: "done"}, {Title: "◆ B3 · go-tester", State: "blocked"}})
+		top = 8 + TabBarHeight(pt.M.CellH)
 	}
-	pt.draw(&ops, s, image.Pt(8, top), sel, true, true)
-	pt.drawPictures(&ops, s, image.Pt(8, 8), NewLocal(p))
+	pt.Draw(&ops, s, image.Pt(8, top), sel, true, true)
+	pt.DrawPictures(&ops, s, image.Pt(8, 8), NewLocal(p))
 	// Overlays draw through a window with only a painter.
-	ww := &win{painter: pt}
+	ww := &Win{Painter: pt}
 	if os.Getenv("GOATTY_SHOT_MENU") != "" {
-		sessionMenuForShot().draw(ww, &ops, image.Pt(w, h))
+		sessionMenuForShot().Draw(ww, &ops, image.Pt(w, h))
 	}
 	if os.Getenv("GOATTY_SHOT_PROMPT") != "" {
-		ps := &promptState{p: &Prompt{Title: "New session", Label: "Name this session:", Default: "C1"}}
-		ps.draw(ww, &ops, image.Pt(w, h))
+		ps := &PromptState{P: &Prompt{Title: "New session", Label: "Name this session:", Default: "C1"}}
+		ps.Draw(ww, &ops, image.Pt(w, h))
 	}
 	if q := os.Getenv("GOATTY_SHOT_DIALOG"); q != "" {
-		(&dialogState{title: "Orchestrator", question: q, sel: 1}).draw(ww, &ops, image.Pt(w, h))
+		(&DialogState{Title: "Orchestrator", Question: q, Sel: 1}).Draw(ww, &ops, image.Pt(w, h))
 	}
 	if err := hw.Frame(&ops); err != nil {
 		t.Fatal(err)
@@ -91,7 +91,7 @@ func TestScreenshot(t *testing.T) {
 	f, _ := os.Create(out)
 	defer f.Close()
 	png.Encode(f, img)
-	t.Logf("cell %dx%d, saved %s", pt.m.cellW, pt.m.cellH, out)
+	t.Logf("cell %dx%d, saved %s", pt.M.CellW, pt.M.CellH, out)
 }
 
 func inputPos(s *grid.Screen, y, x int) input.Pos {
@@ -105,7 +105,7 @@ func cmpOr(a, b string) string {
 	return b
 }
 
-func sessionMenuForShot() *menuState {
+func sessionMenuForShot() *MenuState {
 	m := &Menu{Title: "Which session do you want to resume?", Hint: "enter open · ↑↓ move · ctrl+x kill · esc close", Filter: true, Items: []MenuItem{
 		{Mark: "★", Label: "B1", Detail: "claude idle  just now"},
 		{Mark: "◆", Label: "  B2 · ui-builder", Detail: "claude blocked", Disabled: true},
@@ -113,7 +113,7 @@ func sessionMenuForShot() *menuState {
 		{Mark: "●", Label: "A1", Detail: "nvim  14 min ago", Alert: true},
 		{Mark: "+", Label: "new session"},
 	}, Sel: 2}
-	ms := &menuState{m: m, sel: m.Sel}
-	ms.fix()
+	ms := &MenuState{M: m, Sel: m.Sel}
+	ms.Fix()
 	return ms
 }

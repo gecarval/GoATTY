@@ -15,9 +15,9 @@ func TestArgsNeverCritical(t *testing.T) {
 }
 
 func TestOpenRunsOnClick(t *testing.T) {
-	old := send
-	defer func() { send = old }()
-	send = func(args ...string) ([]byte, error) { return []byte("focus\n"), nil }
+	old := NotifySend
+	defer func() { NotifySend = old }()
+	NotifySend = func(args ...string) ([]byte, error) { return []byte("focus\n"), nil }
 	opened := make(chan bool, 1)
 	SendWithOpen("t", "b", func() { opened <- true })
 	select {

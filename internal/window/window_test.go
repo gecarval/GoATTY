@@ -41,7 +41,7 @@ func TestKeyFor(t *testing.T) {
 		{"shift alone", key.Event{Name: key.NameShift, Modifiers: key.ModShift}, input.Key{}, false},
 	}
 	for _, c := range cases {
-		got, ok := keyFor(c.e)
+		got, ok := KeyFor(c.e)
 		if ok != c.ok || got != c.want {
 			t.Errorf("%s: %+v %v, want %+v %v", c.name, got, ok, c.want, c.ok)
 		}
@@ -61,15 +61,15 @@ func TestShortcutOf(t *testing.T) {
 		"scroll_page_up": {Name: key.NamePageUp, Modifiers: cs},
 		"help":           {Name: key.NameF1, Modifiers: cs},
 	} {
-		if got := shortcutOf(e); got != b[name] {
+		if got := ShortcutOf(e); got != b[name] {
 			t.Errorf("%s: %+v, want %+v", name, got, b[name])
 		}
 	}
 	ins := config.Binding{Key: "insert", Mods: config.Shift}
-	if got := shortcutOf(key.Event{Name: key.NameInsert, Modifiers: key.ModShift}); got != ins {
+	if got := ShortcutOf(key.Event{Name: key.NameInsert, Modifiers: key.ModShift}); got != ins {
 		t.Errorf("shift+insert: %+v, want %+v", got, ins)
 	}
-	if got := shortcutOf(key.Event{Name: "V", Modifiers: key.ModCtrl}); got == b["paste"] {
+	if got := ShortcutOf(key.Event{Name: "V", Modifiers: key.ModCtrl}); got == b["paste"] {
 		t.Error("ctrl+v matched paste: it belongs to the program")
 	}
 }
@@ -91,21 +91,21 @@ func screenWith(lines ...string) *grid.Screen {
 func TestWordAndLineSelection(t *testing.T) {
 	s := screenWith("ls /usr/bin x", "abcdefghijkl", "mn          ")
 	s.Wrapped[1] = true
-	sel := selection{active: true, mode: selWord, anchor: input.Pos{Line: 0, Col: 6}, head: input.Pos{Line: 0, Col: 6}}
-	r := sel.rangeOn(s)
-	if r.a.Col != 3 || r.b.Col != 10 {
-		t.Fatalf("word = %d..%d, want 3..10 (/usr/bin)", r.a.Col, r.b.Col)
+	sel := Selection{Active: true, Mode: SelWord, Anchor: input.Pos{Line: 0, Col: 6}, Head: input.Pos{Line: 0, Col: 6}}
+	r := sel.RangeOn(s)
+	if r.A.Col != 3 || r.B.Col != 10 {
+		t.Fatalf("word = %d..%d, want 3..10 (/usr/bin)", r.A.Col, r.B.Col)
 	}
-	sel = selection{active: true, mode: selLine, anchor: input.Pos{Line: 2, Col: 1}, head: input.Pos{Line: 2, Col: 1}}
-	r = sel.rangeOn(s)
-	if r.a != (input.Pos{Line: 1, Col: 0}) || r.b.Line != 2 {
-		t.Fatalf("wrapped line = %+v..%+v, want rows 1-2", r.a, r.b)
+	sel = Selection{Active: true, Mode: SelLine, Anchor: input.Pos{Line: 2, Col: 1}, Head: input.Pos{Line: 2, Col: 1}}
+	r = sel.RangeOn(s)
+	if r.A != (input.Pos{Line: 1, Col: 0}) || r.B.Line != 2 {
+		t.Fatalf("wrapped line = %+v..%+v, want rows 1-2", r.A, r.B)
 	}
 }
 
 func TestThrottle(t *testing.T) {
 	var n atomic.Int32
-	th := newThrottle(50*time.Millisecond, func() { n.Add(1) })
+	th := NewThrottle(50*time.Millisecond, func() { n.Add(1) })
 	for range 100 {
 		th.Kick()
 	}
@@ -116,17 +116,17 @@ func TestThrottle(t *testing.T) {
 }
 
 func TestReopenLimit(t *testing.T) {
-	var r reopenLimit
+	var r ReopenLimit
 	now := time.Now()
 	for i := range 5 {
-		if !r.allow(now.Add(time.Duration(i) * time.Second)) {
+		if !r.Allow(now.Add(time.Duration(i) * time.Second)) {
 			t.Fatalf("reopen %d refused", i+1)
 		}
 	}
-	if r.allow(now.Add(10 * time.Second)) {
+	if r.Allow(now.Add(10 * time.Second)) {
 		t.Fatal("a sixth reopen within a minute was allowed")
 	}
-	if !r.allow(now.Add(2 * time.Minute)) {
+	if !r.Allow(now.Add(2 * time.Minute)) {
 		t.Fatal("a reopen a minute later was refused")
 	}
 }
@@ -137,12 +137,12 @@ func TestReopenLimit(t *testing.T) {
 func TestPresentSurvivesDeviceLost(t *testing.T) {
 	e := app.FrameEvent{Frame: func(*op.Ops) { panic("vulkan: vkQueueSubmit: error -4") }}
 	var ops op.Ops
-	err := present(e, &ops)
+	err := Present(e, &ops)
 	if err == nil || !strings.Contains(err.Error(), "error -4") {
 		t.Fatalf("err = %v", err)
 	}
 	ok := app.FrameEvent{Frame: func(*op.Ops) {}}
-	if err := present(ok, &ops); err != nil {
+	if err := Present(ok, &ops); err != nil {
 		t.Fatal(err)
 	}
 }

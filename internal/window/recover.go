@@ -25,7 +25,7 @@ import (
 
 // safeFrame draws a frame; a panic while drawing costs that frame, not the
 // window.
-func (ww *win) safeFrame(gtx layout.Context, size image.Point) {
+func (ww *Win) safeFrame(gtx layout.Context, size image.Point) {
 	defer func() {
 		if r := recover(); r != nil {
 			log.Printf("window: frame panicked: %v\n%s", r, debug.Stack())
@@ -36,9 +36,9 @@ func (ww *win) safeFrame(gtx layout.Context, size image.Point) {
 	ww.frame(gtx.Ops, contextLike{gtx}, size)
 }
 
-// present hands a frame to Gio, turning a panic in its GPU code into an
+// Present hands a frame to Gio, turning a panic in its GPU code into an
 // error.
-func present(e app.FrameEvent, ops *op.Ops) (err error) {
+func Present(e app.FrameEvent, ops *op.Ops) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("drawing failed: %v", r)
@@ -51,11 +51,11 @@ func present(e app.FrameEvent, ops *op.Ops) (err error) {
 // failed handles a broken Gio window: it reports whether the window was
 // reopened on the same terminal. A window GoaTTY closed itself, or one that
 // broke too often this minute, is left to close.
-func (ww *win) failed(err error) bool {
+func (ww *Win) failed(err error) bool {
 	if err == nil || ww.closing.Load() {
 		return false
 	}
-	if !ww.reopens.allow(time.Now()) {
+	if !ww.reopens.Allow(time.Now()) {
 		log.Printf("window: %v; too many failures in a minute, closing", err)
 		return false
 	}
@@ -67,7 +67,7 @@ func (ww *win) failed(err error) bool {
 }
 
 // reopen replaces the Gio window with a new one on the same terminal.
-func (ww *win) reopen() {
+func (ww *Win) reopen() {
 	nw := newGioWindow(ww.title)
 	ww.aw.Store(nw)
 	ww.focusAsked = false
@@ -98,14 +98,14 @@ func retire(old *app.Window) {
 	}()
 }
 
-// reopenLimit allows a few reopens a minute, so a window that can't draw
+// ReopenLimit allows a few reopens a minute, so a window that can't draw
 // at all closes instead of reopening forever.
-type reopenLimit struct{ times []time.Time }
+type ReopenLimit struct{ times []time.Time }
 
 // maxReopens is how many reopens a minute allows.
 const maxReopens = 5
 
-func (r *reopenLimit) allow(now time.Time) bool {
+func (r *ReopenLimit) Allow(now time.Time) bool {
 	kept := r.times[:0]
 	for _, t := range r.times {
 		if now.Sub(t) < time.Minute {

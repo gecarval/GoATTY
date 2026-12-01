@@ -5,42 +5,42 @@ import (
 	"testing"
 )
 
-func sessionMenu() *menuState {
+func sessionMenu() *MenuState {
 	m := &Menu{Title: "Sessions", Filter: true, Items: []MenuItem{
 		{Mark: "★", Label: "api-work", Detail: "claude working"},
 		{Mark: "◆", Label: "  A2 · ui-builder", Disabled: true},
 		{Mark: "●", Label: "notes", Detail: "nvim"},
 		{Mark: "+", Label: "new session"},
 	}}
-	ms := &menuState{m: m}
-	ms.fix()
+	ms := &MenuState{M: m}
+	ms.Fix()
 	return ms
 }
 
 func TestMenuSkipsDisabledRows(t *testing.T) {
 	ms := sessionMenu()
-	ms.move(+1)
-	if ms.sel != 2 {
-		t.Fatalf("down from api-work landed on %d, want notes (2)", ms.sel)
+	ms.Move(+1)
+	if ms.Sel != 2 {
+		t.Fatalf("down from api-work landed on %d, want notes (2)", ms.Sel)
 	}
-	ms.move(-1)
-	if ms.sel != 0 {
-		t.Fatalf("up landed on %d", ms.sel)
+	ms.Move(-1)
+	if ms.Sel != 0 {
+		t.Fatalf("up landed on %d", ms.Sel)
 	}
 }
 
 func TestMenuFilter(t *testing.T) {
 	ms := sessionMenu()
-	ms.filter = "not"
-	ms.fix()
-	if ms.sel != 2 || len(ms.visible()) != 1 {
-		t.Fatalf("filter: sel %d visible %v", ms.sel, ms.visible())
+	ms.Filter = "not"
+	ms.Fix()
+	if ms.Sel != 2 || len(ms.Visible()) != 1 {
+		t.Fatalf("filter: sel %d visible %v", ms.Sel, ms.Visible())
 	}
 }
 
 func TestMenuScreen(t *testing.T) {
 	ms := sessionMenu()
-	scr, y0 := menuScreen(ms, 100, 30)
+	scr, y0 := MenuScreen(ms, 100, 30)
 	row := func(y int) string {
 		var b strings.Builder
 		for _, c := range scr.Row(y) {
@@ -64,13 +64,13 @@ func TestLongMenuScrolls(t *testing.T) {
 	for range 50 {
 		m.Items = append(m.Items, MenuItem{Label: "x"})
 	}
-	ms := &menuState{m: m}
-	ms.fix()
+	ms := &MenuState{M: m}
+	ms.Fix()
 	for range 40 {
-		ms.move(+1)
+		ms.Move(+1)
 	}
-	scr, _ := menuScreen(ms, 80, 20)
-	if scr.Rows > 20 || ms.top == 0 {
-		t.Fatalf("rows %d top %d", scr.Rows, ms.top)
+	scr, _ := MenuScreen(ms, 80, 20)
+	if scr.Rows > 20 || ms.Top == 0 {
+		t.Fatalf("rows %d top %d", scr.Rows, ms.Top)
 	}
 }

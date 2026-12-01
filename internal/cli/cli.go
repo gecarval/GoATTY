@@ -33,12 +33,12 @@ func cmdLs() error {
 	if err := c.Call(protocol.TypeListSessions, nil, &l); err != nil {
 		return err
 	}
-	fmt.Print(formatTree(l.Sessions, time.Now()))
+	fmt.Print(FormatTree(l.Sessions, time.Now()))
 	return nil
 }
 
-// formatTree renders sessions like DOCUMENTATION.md §4.
-func formatTree(ss []protocol.SessionInfo, now time.Time) string {
+// FormatTree renders sessions like DOCUMENTATION.md §4.
+func FormatTree(ss []protocol.SessionInfo, now time.Time) string {
 	var b strings.Builder
 	for _, s := range ss {
 		mark := " "

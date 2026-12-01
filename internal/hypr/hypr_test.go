@@ -18,12 +18,12 @@ const sample = `[
 func fake(t *testing.T, out string) *[][]string {
 	t.Helper()
 	var calls [][]string
-	old := run
-	run = func(args ...string) ([]byte, error) {
+	old := Run
+	Run = func(args ...string) ([]byte, error) {
 		calls = append(calls, args)
 		return []byte(out), nil
 	}
-	t.Cleanup(func() { run = old })
+	t.Cleanup(func() { Run = old })
 	return &calls
 }
 
@@ -66,18 +66,18 @@ func TestNoHyprland(t *testing.T) {
 }
 
 func TestLuaConfigFallback(t *testing.T) {
-	luaMode.Store(false)
-	defer luaMode.Store(false)
+	LuaMode.Store(false)
+	defer LuaMode.Store(false)
 	var calls [][]string
-	old := run
-	run = func(args ...string) ([]byte, error) {
+	old := Run
+	Run = func(args ...string) ([]byte, error) {
 		calls = append(calls, args)
 		if len(calls) == 1 { // a Lua config refuses the classic line
 			return []byte("error: ... dispatch in lua is a shorthand for hl.dispatch(...)"), errors.New("exit status 7")
 		}
 		return []byte("ok"), nil
 	}
-	defer func() { run = old }()
+	defer func() { Run = old }()
 	if err := OpenSilently(1, []string{"goatty", "attach", "say \"hi\""}); err != nil {
 		t.Fatal(err)
 	}

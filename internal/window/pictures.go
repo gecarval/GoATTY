@@ -17,10 +17,10 @@ type picOp struct {
 	op  paint.ImageOp
 }
 
-// drawPictures draws every picture on the screen over the cells it covers
+// DrawPictures draws every picture on the screen over the cells it covers
 // (task R.7). A picture's cells carry their place in it, so one scrolled
 // half off the top still draws from the right origin.
-func (p *painter) drawPictures(ops *op.Ops, s *grid.Screen, origin image.Point, src PictureSource) {
+func (p *Painter) DrawPictures(ops *op.Ops, s *grid.Screen, origin image.Point, src PictureSource) {
 	type place struct{ x, y, cols, rows int }
 	places := map[uint32]*place{}
 	for y := range s.Rows {
@@ -44,7 +44,7 @@ func (p *painter) drawPictures(ops *op.Ops, s *grid.Screen, origin image.Point, 
 	if p.pics == nil {
 		p.pics = map[uint32]picOp{}
 	}
-	cw, ch := p.m.cellW, p.m.cellH
+	cw, ch := p.M.CellW, p.M.CellH
 	area := clip.Rect(image.Rect(origin.X, origin.Y, origin.X+s.Cols*cw, origin.Y+s.Rows*ch)).Push(ops)
 	defer area.Pop()
 	for id, pl := range places {

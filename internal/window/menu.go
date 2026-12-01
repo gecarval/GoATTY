@@ -54,27 +54,27 @@ type Menu struct {
 	Live func() []MenuItem
 }
 
-// menuState is an open menu.
-type menuState struct {
-	m      *Menu
+// MenuState is an open menu.
+type MenuState struct {
+	M      *Menu
 	fresh  atomic.Pointer[[]MenuItem] // rows from Live, applied on the next frame
 	stop   chan struct{}
-	sel    int // index into Items
-	filter string
-	top    int // first visible row, for scrolling
+	Sel    int // index into Items
+	Filter string
+	Top    int // first visible row, for scrolling
 	rows   []image.Rectangle
 	vis    []int // the visible items' indexes, in order
 }
 
 // ShowMenu opens a menu over the window. Any goroutine.
 func (w *Window) ShowMenu(m *Menu) {
-	w.ww.post(func(ww *win) { ww.openMenu(m) })
+	w.ww.post(func(ww *Win) { ww.openMenu(m) })
 }
 
-func (ms *menuState) visible() []int {
+func (ms *MenuState) Visible() []int {
 	var out []int
-	f := strings.ToLower(ms.filter)
-	for i, it := range ms.m.Items {
+	f := strings.ToLower(ms.Filter)
+	for i, it := range ms.M.Items {
 		if f == "" || strings.Contains(strings.ToLower(it.Label), f) || it.Label == "" {
 			out = append(out, i)
 		}
@@ -82,44 +82,44 @@ func (ms *menuState) visible() []int {
 	return out
 }
 
-// move picks the next selectable row in dir.
-func (ms *menuState) move(dir int) {
-	vis := ms.visible()
+// Move picks the next selectable row in dir.
+func (ms *MenuState) Move(dir int) {
+	vis := ms.Visible()
 	pos := -1
 	for i, v := range vis {
-		if v == ms.sel {
+		if v == ms.Sel {
 			pos = i
 		}
 	}
 	for i := pos + dir; i >= 0 && i < len(vis); i += dir {
-		if !ms.m.Items[vis[i]].Disabled {
-			ms.sel = vis[i]
+		if !ms.M.Items[vis[i]].Disabled {
+			ms.Sel = vis[i]
 			return
 		}
 	}
 }
 
-// fix keeps the selection on a visible, selectable row.
-func (ms *menuState) fix() {
-	vis := ms.visible()
+// Fix keeps the selection on a visible, selectable row.
+func (ms *MenuState) Fix() {
+	vis := ms.Visible()
 	for _, v := range vis {
-		if v == ms.sel && !ms.m.Items[v].Disabled {
+		if v == ms.Sel && !ms.M.Items[v].Disabled {
 			return
 		}
 	}
 	for _, v := range vis {
-		if !ms.m.Items[v].Disabled {
-			ms.sel = v
+		if !ms.M.Items[v].Disabled {
+			ms.Sel = v
 			return
 		}
 	}
-	ms.sel = -1
+	ms.Sel = -1
 }
 
-// menuScreen lays a menu out as cells.
-func menuScreen(ms *menuState, maxCols, maxRows int) (*grid.Screen, int) {
-	m := ms.m
-	vis := ms.visible()
+// MenuScreen lays a menu out as cells.
+func MenuScreen(ms *MenuState, maxCols, maxRows int) (*grid.Screen, int) {
+	m := ms.M
+	vis := ms.Visible()
 	ms.vis = vis
 	labelW, detailW := 0, 0
 	for _, it := range m.Items {
@@ -138,21 +138,21 @@ func menuScreen(ms *menuState, maxCols, maxRows int) (*grid.Screen, int) {
 	}
 	listRows := min(max(len(vis), 1), max(maxRows-5-header, 3))
 	h := listRows + 3 + header
-	if ms.sel >= 0 {
+	if ms.Sel >= 0 {
 		pos := 0
 		for i, v := range vis {
-			if v == ms.sel {
+			if v == ms.Sel {
 				pos = i
 			}
 		}
-		if pos < ms.top {
-			ms.top = pos
+		if pos < ms.Top {
+			ms.Top = pos
 		}
-		if pos >= ms.top+listRows {
-			ms.top = pos - listRows + 1
+		if pos >= ms.Top+listRows {
+			ms.Top = pos - listRows + 1
 		}
 	}
-	ms.top = min(ms.top, max(len(vis)-listRows, 0))
+	ms.Top = min(ms.Top, max(len(vis)-listRows, 0))
 
 	scr := boxScreen(w, h, m.Title, m.Hint)
 	bg := grid.Indexed(0)
@@ -160,16 +160,16 @@ func menuScreen(ms *menuState, maxCols, maxRows int) (*grid.Screen, int) {
 	dim := grid.Cell{FG: grid.Indexed(8), BG: bg}
 	accent := grid.Cell{FG: grid.Indexed(3), BG: bg}
 	if m.Filter {
-		if ms.filter == "" {
+		if ms.Filter == "" {
 			put(scr, 2, 1, "type to filter", dim)
 		} else {
 			x := put(scr, 2, 1, "filter: ", dim)
-			put(scr, x, 1, ms.filter, plain)
+			put(scr, x, 1, ms.Filter, plain)
 		}
 	}
 	y0 := 1 + header
 	for row := 0; row < listRows; row++ {
-		i := ms.top + row
+		i := ms.Top + row
 		if i >= len(vis) {
 			break
 		}
@@ -181,7 +181,7 @@ func menuScreen(ms *menuState, maxCols, maxRows int) (*grid.Screen, int) {
 		if it.Alert {
 			style = accent
 		}
-		chosen := vis[i] == ms.sel
+		chosen := vis[i] == ms.Sel
 		if chosen {
 			style = grid.Cell{FG: bg, BG: grid.Indexed(3), Attr: grid.Bold}
 			dstyle = style
@@ -250,29 +250,29 @@ func boxScreen(w, h int, title, hint string) *grid.Screen {
 	return scr
 }
 
-// draw draws the menu, after taking any fresh rows from Live, and
+// Draw draws the menu, after taking any fresh rows from Live, and
 // remembers where its rows are, for clicks.
-func (ms *menuState) draw(ww *win, ops *op.Ops, size image.Point) {
+func (ms *MenuState) Draw(ww *Win, ops *op.Ops, size image.Point) {
 	ms.applyFresh()
-	cw, ch := ww.painter.m.cellW, ww.painter.m.cellH
-	scr, y0 := menuScreen(ms, max(size.X/cw, 24), max(size.Y/ch, 10))
+	cw, ch := ww.Painter.M.CellW, ww.Painter.M.CellH
+	scr, y0 := MenuScreen(ms, max(size.X/cw, 24), max(size.Y/ch, 10))
 	origin := ww.drawOverlay(ops, size, scr, false)
 	ms.rows = ms.rows[:0]
-	for row := 0; ms.top+row < len(ms.vis) && y0+row < scr.Rows-1; row++ {
+	for row := 0; ms.Top+row < len(ms.vis) && y0+row < scr.Rows-1; row++ {
 		y := origin.Y + (y0+row)*ch
 		ms.rows = append(ms.rows, image.Rect(origin.X, y, origin.X+scr.Cols*cw, y+ch))
 	}
 }
 
 // onKey moves, filters, checks, kills and picks.
-func (ms *menuState) onKey(ww *win, e key.Event) {
-	m := ms.m
+func (ms *MenuState) onKey(ww *Win, e key.Event) {
+	m := ms.M
 	ctrl := e.Modifiers.Contain(key.ModCtrl)
 	switch {
 	case e.Name == key.NameEscape:
-		if ms.filter != "" {
-			ms.filter = ""
-			ms.fix()
+		if ms.Filter != "" {
+			ms.Filter = ""
+			ms.Fix()
 			break
 		}
 		ww.dismiss(ms)
@@ -280,43 +280,43 @@ func (ms *menuState) onKey(ww *win, e key.Event) {
 			go m.OnCancel()
 		}
 	case e.Name == key.NameUpArrow || ctrl && e.Name == "P" || e.Name == key.NameTab && e.Modifiers.Contain(key.ModShift):
-		ms.move(-1)
+		ms.Move(-1)
 	case e.Name == key.NameDownArrow || ctrl && e.Name == "N" || e.Name == key.NameTab:
-		ms.move(+1)
+		ms.Move(+1)
 	case e.Name == key.NamePageUp:
 		ms.moveBy(-10)
 	case e.Name == key.NamePageDown:
 		ms.moveBy(+10)
-	case ctrl && e.Name == "X" && m.OnKill != nil && ms.sel >= 0:
-		if items := m.OnKill(m.Items[ms.sel]); items != nil {
+	case ctrl && e.Name == "X" && m.OnKill != nil && ms.Sel >= 0:
+		if items := m.OnKill(m.Items[ms.Sel]); items != nil {
 			m.Items = items
-			ms.fix()
+			ms.Fix()
 		}
-	case e.Name == key.NameSpace && m.Multi && ms.sel >= 0:
-		m.Items[ms.sel].Checked = !m.Items[ms.sel].Checked
-	case e.Name == key.NameDeleteBackward && ms.filter != "":
-		rs := []rune(ms.filter)
-		ms.filter = string(rs[:len(rs)-1])
-		ms.fix()
+	case e.Name == key.NameSpace && m.Multi && ms.Sel >= 0:
+		m.Items[ms.Sel].Checked = !m.Items[ms.Sel].Checked
+	case e.Name == key.NameDeleteBackward && ms.Filter != "":
+		rs := []rune(ms.Filter)
+		ms.Filter = string(rs[:len(rs)-1])
+		ms.Fix()
 	case e.Name == key.NameReturn || e.Name == key.NameEnter:
-		ms.pick(ww, ms.sel)
+		ms.pick(ww, ms.Sel)
 	}
 	ww.redraw.Kick()
 }
 
 // onText adds typed text to the filter.
-func (ms *menuState) onText(ww *win, text string) {
-	if !ms.m.Filter || ms.m.Multi && text == " " {
+func (ms *MenuState) onText(ww *Win, text string) {
+	if !ms.M.Filter || ms.M.Multi && text == " " {
 		return
 	}
-	ms.filter += text
-	ms.fix()
+	ms.Filter += text
+	ms.Fix()
 	ww.redraw.Kick()
 }
 
 // onPointer picks (or checks) the row under a click and moves with the
 // wheel.
-func (ms *menuState) onPointer(ww *win, e pointer.Event) {
+func (ms *MenuState) onPointer(ww *Win, e pointer.Event) {
 	switch e.Kind {
 	case pointer.Press:
 		ms.click(ww, image.Pt(int(e.Position.X), int(e.Position.Y)))
@@ -329,7 +329,7 @@ func (ms *menuState) onPointer(ww *win, e pointer.Event) {
 }
 
 // closed stops the Live refresh.
-func (ms *menuState) closed() {
+func (ms *MenuState) closed() {
 	if ms.stop != nil {
 		close(ms.stop)
 		ms.stop = nil
@@ -337,26 +337,26 @@ func (ms *menuState) closed() {
 }
 
 // moveBy moves the selection n rows (negative: up).
-func (ms *menuState) moveBy(n int) {
+func (ms *MenuState) moveBy(n int) {
 	dir := 1
 	if n < 0 {
 		dir, n = -1, -n
 	}
 	for range n {
-		ms.move(dir)
+		ms.Move(dir)
 	}
 }
 
 // click picks the row at pt, or toggles it in a Multi menu.
-func (ms *menuState) click(ww *win, pt image.Point) {
+func (ms *MenuState) click(ww *Win, pt image.Point) {
 	for row, r := range ms.rows {
-		if !pt.In(r) || ms.top+row >= len(ms.vis) {
+		if !pt.In(r) || ms.Top+row >= len(ms.vis) {
 			continue
 		}
-		i := ms.vis[ms.top+row]
-		if ms.m.Multi {
-			ms.m.Items[i].Checked = !ms.m.Items[i].Checked
-			ms.sel = i
+		i := ms.vis[ms.Top+row]
+		if ms.M.Multi {
+			ms.M.Items[i].Checked = !ms.M.Items[i].Checked
+			ms.Sel = i
 			ww.redraw.Kick()
 			return
 		}
@@ -367,8 +367,8 @@ func (ms *menuState) click(ww *win, pt image.Point) {
 
 // pick closes the menu with row i, or with the checked rows of a Multi
 // menu. The callbacks run off the window's loop.
-func (ms *menuState) pick(ww *win, i int) {
-	m := ms.m
+func (ms *MenuState) pick(ww *Win, i int) {
+	m := ms.M
 	if m.Multi {
 		var checked []MenuItem
 		for _, it := range m.Items {
@@ -394,10 +394,10 @@ func (ms *menuState) pick(ww *win, i int) {
 
 // openMenu shows m in place of any open menu and, when it has a Live
 // source, refreshes its rows every second while it is open. Loop only.
-func (ww *win) openMenu(m *Menu) {
-	ww.dismissWhere(func(o overlay) bool { _, ok := o.(*menuState); return ok })
-	ms := &menuState{m: m, sel: m.Sel}
-	ms.fix()
+func (ww *Win) openMenu(m *Menu) {
+	ww.dismissWhere(func(o overlay) bool { _, ok := o.(*MenuState); return ok })
+	ms := &MenuState{M: m, Sel: m.Sel}
+	ms.Fix()
 	ww.push(ms)
 	if m.Live == nil {
 		return
@@ -407,7 +407,7 @@ func (ww *win) openMenu(m *Menu) {
 }
 
 // refresh asks Live for rows every second until stop closes.
-func (ms *menuState) refresh(ww *win, stop <-chan struct{}) {
+func (ms *MenuState) refresh(ww *Win, stop <-chan struct{}) {
 	t := time.NewTicker(time.Second)
 	defer t.Stop()
 	for {
@@ -415,7 +415,7 @@ func (ms *menuState) refresh(ww *win, stop <-chan struct{}) {
 		case <-stop:
 			return
 		case <-t.C:
-			items := ms.m.Live()
+			items := ms.M.Live()
 			ms.fresh.Store(&items)
 			ww.gw().Invalidate()
 		}
@@ -423,20 +423,20 @@ func (ms *menuState) refresh(ww *win, stop <-chan struct{}) {
 }
 
 // applyFresh takes rows from Live, keeping the chosen row by its key.
-func (ms *menuState) applyFresh() {
+func (ms *MenuState) applyFresh() {
 	p := ms.fresh.Swap(nil)
 	if p == nil || len(*p) == 0 {
 		return
 	}
 	key := ""
-	if ms.sel >= 0 && ms.sel < len(ms.m.Items) {
-		key = ms.m.Items[ms.sel].Key
+	if ms.Sel >= 0 && ms.Sel < len(ms.M.Items) {
+		key = ms.M.Items[ms.Sel].Key
 	}
-	ms.m.Items = *p
-	for i, it := range ms.m.Items {
+	ms.M.Items = *p
+	for i, it := range ms.M.Items {
 		if it.Key == key {
-			ms.sel = i
+			ms.Sel = i
 		}
 	}
-	ms.fix()
+	ms.Fix()
 }

@@ -87,8 +87,8 @@ func configMods(m key.Modifiers) config.Mods {
 	return c
 }
 
-// shortcutOf returns the config binding a key press would match.
-func shortcutOf(e key.Event) config.Binding {
+// ShortcutOf returns the config binding a key press would match.
+func ShortcutOf(e key.Event) config.Binding {
 	b := config.Binding{Mods: configMods(e.Modifiers)}
 	if s, ok := shortcutNames[e.Name]; ok {
 		b.Key = s
@@ -123,10 +123,10 @@ func inputMods(m key.Modifiers) input.Mod {
 	return mod
 }
 
-// keyFor converts a Gio key press to a key for the program. It returns false
+// KeyFor converts a Gio key press to a key for the program. It returns false
 // for presses the program gets as text instead (key.EditEvent): printable
 // keys without Ctrl, Alt or Super.
-func keyFor(e key.Event) (input.Key, bool) {
+func KeyFor(e key.Event) (input.Key, bool) {
 	if isModifierKey(e.Name) {
 		return input.Key{}, false
 	}

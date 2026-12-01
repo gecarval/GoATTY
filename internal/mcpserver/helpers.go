@@ -22,7 +22,7 @@ func init() {
 				"in a helper pane of your window. GoaTTY notifies the person, waits for the command to finish, closes the " +
 				"pane and returns the exit code and the last lines of output. You never see what they typed. Agents can't run there.",
 		}, func(ctx context.Context, req *mcp.CallToolRequest, in openInputPaneIn) (*mcp.CallToolResult, server.InputResult, error) {
-			r, err := m.srv.OpenInputPane(ctx, callerKey(req, in.Caller), in.Command, in.Reason)
+			r, err := m.srv.OpenInputPane(ctx, CallerKey(req, in.Caller), in.Command, in.Reason)
 			return nil, r, err
 		})
 	})

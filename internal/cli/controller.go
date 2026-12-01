@@ -36,7 +36,7 @@ type controller struct {
 
 	bar tabBar // the tab bar, when the session is an orchestrator's
 
-	parents nameCache // orchestrator names, for a specialist's title
+	parents NameCache // orchestrator names, for a specialist's title
 }
 
 // start returns the first terminal for mode m.
@@ -254,7 +254,7 @@ func (c *controller) title(string) string {
 // title is asked for on every frame, on the window's loop, so it never waits
 // on the server: the name comes from a cache filled off the loop.
 func (c *controller) parentName(id string) string {
-	return c.parents.get(id, c.lookupName, func() {
+	return c.parents.Get(id, c.lookupName, func() {
 		if c.win != nil {
 			c.win.Refresh()
 		}
@@ -277,11 +277,11 @@ func (c *controller) lookupName(id string) (string, bool) {
 // again (in the background), so a renamed orchestrator shows up.
 const nameCacheTTL = 2 * time.Second
 
-// nameCache holds session names by id for code that must not block.
-type nameCache struct {
-	mu     sync.Mutex
+// NameCache holds session names by id for code that must not block.
+type NameCache struct {
+	Mu     sync.Mutex
 	names  map[string]cachedName
-	asking map[string]bool
+	Asking map[string]bool
 }
 
 type cachedName struct {
@@ -289,28 +289,28 @@ type cachedName struct {
 	at   time.Time
 }
 
-// get returns the cached name for id ("" if none yet) without blocking.
+// Get returns the cached name for id ("" if none yet) without blocking.
 // When the entry is missing or older than nameCacheTTL, lookup runs on its
 // own goroutine, one at a time per id, and changed runs if the name
 // changed.
-func (n *nameCache) get(id string, lookup func(string) (string, bool), changed func()) string {
-	n.mu.Lock()
-	defer n.mu.Unlock()
+func (n *NameCache) Get(id string, lookup func(string) (string, bool), changed func()) string {
+	n.Mu.Lock()
+	defer n.Mu.Unlock()
 	e, ok := n.names[id]
-	if (!ok || time.Since(e.at) > nameCacheTTL) && !n.asking[id] {
-		if n.asking == nil {
-			n.asking, n.names = map[string]bool{}, map[string]cachedName{}
+	if (!ok || time.Since(e.at) > nameCacheTTL) && !n.Asking[id] {
+		if n.Asking == nil {
+			n.Asking, n.names = map[string]bool{}, map[string]cachedName{}
 		}
-		n.asking[id] = true
+		n.Asking[id] = true
 		go func() {
 			name, found := lookup(id)
-			n.mu.Lock()
+			n.Mu.Lock()
 			old := n.names[id].name
 			if found {
 				n.names[id] = cachedName{name: name, at: time.Now()}
 			}
-			delete(n.asking, id)
-			n.mu.Unlock()
+			delete(n.Asking, id)
+			n.Mu.Unlock()
 			if found && name != old {
 				changed()
 			}

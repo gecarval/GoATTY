@@ -10,8 +10,8 @@ import (
 	"github.com/gecarval/GoaTTY/internal/config"
 )
 
-// usage is `goatty --help`, word for word as in DOCUMENTATION.md §4.
-const usage = `GoaTTY: a terminal emulator for running and managing coding agents.
+// Usage is `goatty --help`, word for word as in DOCUMENTATION.md §4.
+const Usage = `GoaTTY: a terminal emulator for running and managing coding agents.
 
 Usage:
   goatty [options]
@@ -60,7 +60,7 @@ func (e errUsage) Error() string { return string(e) }
 // Main runs goatty with the process arguments and exits with its status:
 // 2 for a command-line mistake, 1 for any other error.
 func Main() {
-	err := run(os.Args[1:])
+	err := Run(os.Args[1:])
 	var ue errUsage
 	switch {
 	case err == nil:
@@ -74,11 +74,11 @@ func Main() {
 	}
 }
 
-func run(args []string) error {
+func Run(args []string) error {
 	if len(args) > 0 {
 		switch args[0] {
 		case "-h", "--help", "help":
-			fmt.Print(usage)
+			fmt.Print(Usage)
 			return nil
 		}
 	}
@@ -114,7 +114,7 @@ func run(args []string) error {
 		}
 		return openWindow(cfg, m)
 	case "attach":
-		name, sub, err := attachArgs(rest)
+		name, sub, err := AttachArgs(rest)
 		if err != nil {
 			return err
 		}
@@ -138,8 +138,8 @@ func run(args []string) error {
 	return errUsage(fmt.Sprintf("unknown command %q", cmd))
 }
 
-// attachArgs reads `attach <name> [--sub <name>]`.
-func attachArgs(args []string) (name, sub string, err error) {
+// AttachArgs reads `attach <name> [--sub <name>]`.
+func AttachArgs(args []string) (name, sub string, err error) {
 	for i := 0; i < len(args); i++ {
 		switch a := args[i]; {
 		case a == "--sub" && i+1 < len(args):

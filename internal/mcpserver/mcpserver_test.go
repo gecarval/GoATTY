@@ -173,10 +173,10 @@ func TestCallerFromHeader(t *testing.T) {
 		t.Fatalf("ResolveCaller: %+v %v", c, err)
 	}
 	req := &mcp.CallToolRequest{Extra: &mcp.RequestExtra{Header: http.Header{"X-Goatty-Session": {created.ID}}}}
-	if got := callerKey(req, "other"); got != created.ID {
+	if got := CallerKey(req, "other"); got != created.ID {
 		t.Fatalf("header caller = %q", got)
 	}
-	if got := callerKey(nil, "arg"); got != "arg" {
+	if got := CallerKey(nil, "arg"); got != "arg" {
 		t.Fatalf("argument caller = %q", got)
 	}
 }

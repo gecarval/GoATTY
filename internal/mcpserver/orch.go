@@ -83,7 +83,7 @@ func init() {
 			Description: "Orchestrators only: start a specialist in a new sub-session of your session, in its own window on your " +
 				"workspace, and send it the task. Returns the sub-session's name and transcript path."},
 			func(ctx context.Context, req *mcp.CallToolRequest, in spawnAgentIn) (*mcp.CallToolResult, server.SpawnResult, error) {
-				r, err := m.srv.SpawnAgent(ctx, callerKey(req, in.Caller), in.Specialist, in.Task, in.Skills)
+				r, err := m.srv.SpawnAgent(ctx, CallerKey(req, in.Caller), in.Specialist, in.Task, in.Skills)
 				return nil, r, err
 			})
 
@@ -93,14 +93,14 @@ func init() {
 				if in.Task == "" {
 					return nil, okOut{}, errors.New("task is empty")
 				}
-				err := m.srv.SendTask(ctx, callerKey(req, in.Caller), in.Sub, in.Task)
+				err := m.srv.SendTask(ctx, CallerKey(req, in.Caller), in.Sub, in.Task)
 				return nil, okOut{OK: err == nil}, err
 			})
 
 		mcp.AddTool(m.mcp, &mcp.Tool{Name: "list_subsessions",
 			Description: "List your specialists: state, skills, last report and transcript path."},
 			func(ctx context.Context, req *mcp.CallToolRequest, in listSubsIn) (*mcp.CallToolResult, listSubsOut, error) {
-				out, err := m.srv.ListSubsessions(ctx, callerKey(req, in.Caller))
+				out, err := m.srv.ListSubsessions(ctx, CallerKey(req, in.Caller))
 				if out == nil {
 					out = []server.SubInfo{}
 				}
@@ -110,7 +110,7 @@ func init() {
 		mcp.AddTool(m.mcp, &mcp.Tool{Name: "close_subsession",
 			Description: "Close one of your specialists. Allowed but discouraged: an open specialist keeps its context."},
 			func(ctx context.Context, req *mcp.CallToolRequest, in subIn) (*mcp.CallToolResult, okOut, error) {
-				err := m.srv.CloseSubsession(ctx, callerKey(req, in.Caller), in.Sub)
+				err := m.srv.CloseSubsession(ctx, CallerKey(req, in.Caller), in.Sub)
 				return nil, okOut{OK: err == nil}, err
 			})
 
@@ -120,28 +120,28 @@ func init() {
 				if in.Summary == "" {
 					return nil, okOut{}, errors.New("summary is empty")
 				}
-				err := m.srv.ReportResult(ctx, callerKey(req, in.Caller), in.Summary, in.Status)
+				err := m.srv.ReportResult(ctx, CallerKey(req, in.Caller), in.Summary, in.Status)
 				return nil, okOut{OK: err == nil}, err
 			})
 
 		mcp.AddTool(m.mcp, &mcp.Tool{Name: "list_skills",
 			Description: "A specialist gets the skills it loaded; an orchestrator gets the skills with a subtag."},
 			func(ctx context.Context, req *mcp.CallToolRequest, in listSkillsIn) (*mcp.CallToolResult, skillsOut, error) {
-				out, err := m.srv.ListSkills(ctx, callerKey(req, in.Caller), in.Subtag)
+				out, err := m.srv.ListSkills(ctx, CallerKey(req, in.Caller), in.Subtag)
 				return nil, skillsOut{Skills: out}, err
 			})
 
 		mcp.AddTool(m.mcp, &mcp.Tool{Name: "read_skill",
 			Description: "Return a skill's SKILL.md, if you may load it."},
 			func(ctx context.Context, req *mcp.CallToolRequest, in readSkillIn) (*mcp.CallToolResult, readSkillOut, error) {
-				text, err := m.srv.ReadSkill(ctx, callerKey(req, in.Caller), in.Name)
+				text, err := m.srv.ReadSkill(ctx, CallerKey(req, in.Caller), in.Name)
 				return nil, readSkillOut{Text: text}, err
 			})
 
 		mcp.AddTool(m.mcp, &mcp.Tool{Name: "search_skills",
 			Description: "For orchestrators: find skills by tag, subtag or text."},
 			func(ctx context.Context, req *mcp.CallToolRequest, in searchSkillsIn) (*mcp.CallToolResult, skillsOut, error) {
-				out, err := m.srv.SearchSkills(ctx, callerKey(req, in.Caller), in.Tag, in.Subtag, in.Text)
+				out, err := m.srv.SearchSkills(ctx, CallerKey(req, in.Caller), in.Tag, in.Subtag, in.Text)
 				return nil, skillsOut{Skills: out}, err
 			})
 

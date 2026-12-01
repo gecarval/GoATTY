@@ -18,7 +18,7 @@ func shellPane(t *testing.T, text string) *pane.Pane {
 	return p
 }
 
-func screenRows(l *layout) []string {
+func screenRows(l *Layout) []string {
 	s := l.Screen(0)
 	var out []string
 	for y := range s.Rows {
@@ -42,26 +42,26 @@ func TestHelperLayouts(t *testing.T) {
 		right      bool
 	}{{"down", 60, 20, false}, {"right", 120, 20, true}, {"auto", 150, 30, true}, {"auto", 80, 30, false}} {
 		main, help := shellPane(t, "MAIN"), shellPane(t, "HELP")
-		l := newLayout(main, tc.cols, tc.rows)
-		l.split = tc.split
-		l.addHelper(&helper{pane: help, command: "sudo true", reason: "test"})
+		l := NewLayout(main, tc.cols, tc.rows)
+		l.Split = tc.split
+		l.AddHelper(&Helper{Pane: help, Command: "sudo true", Reason: "test"})
 		time.Sleep(300 * time.Millisecond)
 		rows := screenRows(l)
 		t.Logf("%s %dx%d:\n%s", tc.split, tc.cols, tc.rows, strings.Join(rows, "\n"))
-		rs := l.regions()
-		if got := rs[1].x0 > 0; got != tc.right {
+		rs := l.Regions()
+		if got := rs[1].X0 > 0; got != tc.right {
 			t.Fatalf("%s: helper beside = %v", tc.split, got)
 		}
 		joined := strings.Join(rows, "\n")
 		if !strings.Contains(joined, "MAIN") || !strings.Contains(joined, "HELP") || !strings.Contains(joined, "sudo true · test") {
 			t.Fatalf("%s: missing parts", tc.split)
 		}
-		if !tc.right && rows[rs[0].h] != "" {
-			t.Fatalf("no blank margin under the terminal: %q", rows[rs[0].h])
+		if !tc.right && rows[rs[0].H] != "" {
+			t.Fatalf("no blank margin under the terminal: %q", rows[rs[0].H])
 		}
 		// The cursor sits in the focused helper.
 		s := l.Screen(0)
-		if s.Cursor.X < rs[1].x0 || s.Cursor.Y < rs[1].y0 {
+		if s.Cursor.X < rs[1].X0 || s.Cursor.Y < rs[1].Y0 {
 			t.Fatalf("%s: cursor %+v outside the helper %+v", tc.split, s.Cursor, rs[1])
 		}
 	}
@@ -70,10 +70,10 @@ func TestHelperLayouts(t *testing.T) {
 func TestTwoHelpersStack(t *testing.T) {
 	for _, split := range []string{"down", "right"} {
 		main := shellPane(t, "MAIN")
-		l := newLayout(main, 120, 40)
-		l.split = split
-		l.addHelper(&helper{pane: shellPane(t, "ONE"), command: "one"})
-		l.addHelper(&helper{pane: shellPane(t, "TWO"), command: "two"})
+		l := NewLayout(main, 120, 40)
+		l.Split = split
+		l.AddHelper(&Helper{Pane: shellPane(t, "ONE"), Command: "one"})
+		l.AddHelper(&Helper{Pane: shellPane(t, "TWO"), Command: "two"})
 		time.Sleep(300 * time.Millisecond)
 		joined := strings.Join(screenRows(l), "\n")
 		for _, want := range []string{"MAIN", "ONE", "TWO", "one", "two"} {

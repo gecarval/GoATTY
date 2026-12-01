@@ -6,7 +6,7 @@ import (
 )
 
 func TestWrap(t *testing.T) {
-	got := wrap("Make it an orchestrator? It may not know how to delegate.", 20)
+	got := Wrap("Make it an orchestrator? It may not know how to delegate.", 20)
 	for _, l := range got {
 		if len([]rune(l)) > 20 {
 			t.Fatalf("line too long: %q", l)
@@ -18,8 +18,8 @@ func TestWrap(t *testing.T) {
 }
 
 func TestDialogLayout(t *testing.T) {
-	q := &dialogState{title: "Orchestrator", question: "Make D1 an orchestrator?", sel: 1}
-	scr, yesX, noX, by := dialogScreen(q, 80)
+	q := &DialogState{Title: "Orchestrator", Question: "Make D1 an orchestrator?", Sel: 1}
+	scr, yesX, noX, by := DialogScreen(q, 80)
 	row := func(y int) string {
 		var b strings.Builder
 		for _, c := range scr.Row(y) {
@@ -41,12 +41,12 @@ func TestDialogLayout(t *testing.T) {
 
 func TestCellDrawn(t *testing.T) {
 	for _, r := range "─│╭╯┏━║═▐▛█▜▌░⣿" {
-		if !cellDrawn(r) {
+		if !CellDrawn(r) {
 			t.Errorf("%q should be drawn as a shape", r)
 		}
 	}
 	for _, r := range "aé名╱" {
-		if cellDrawn(r) {
+		if CellDrawn(r) {
 			t.Errorf("%q should come from the font", r)
 		}
 	}

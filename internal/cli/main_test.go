@@ -32,14 +32,14 @@ func TestHelpMatchesDocs(t *testing.T) {
 	if m == nil {
 		t.Fatal("no --help block in DOCUMENTATION.md")
 	}
-	if string(m[1]) != usage {
-		t.Fatalf("--help differs from DOCUMENTATION.md §4:\n--- docs\n%s--- code\n%s", m[1], usage)
+	if string(m[1]) != Usage {
+		t.Fatalf("--help differs from DOCUMENTATION.md §4:\n--- docs\n%s--- code\n%s", m[1], Usage)
 	}
 }
 
 func TestFormatTree(t *testing.T) {
 	now := time.Now()
-	got := formatTree([]protocol.SessionInfo{
+	got := FormatTree([]protocol.SessionInfo{
 		{Name: "api-work", Kind: "orchestrator", Agent: "claude", State: "working", LastTouched: now.Add(-2 * time.Minute),
 			Subs: []protocol.SessionInfo{{Name: "A2", Specialist: "ui-builder", Agent: "codex", State: "idle"}}},
 		{Name: "notes", Kind: "free", Command: "nvim", Clients: 1, LastTouched: now.Add(-time.Hour)},
@@ -53,10 +53,10 @@ func TestFormatTree(t *testing.T) {
 }
 
 func TestAttachArgs(t *testing.T) {
-	if n, s, err := attachArgs([]string{"A1", "--sub", "A2"}); err != nil || n != "A1" || s != "A2" {
+	if n, s, err := AttachArgs([]string{"A1", "--sub", "A2"}); err != nil || n != "A1" || s != "A2" {
 		t.Fatalf("%q %q %v", n, s, err)
 	}
-	if _, _, err := attachArgs(nil); err == nil {
+	if _, _, err := AttachArgs(nil); err == nil {
 		t.Fatal("attach without a name was accepted")
 	}
 }
@@ -87,20 +87,20 @@ func TestCLIAgainstServer(t *testing.T) {
 	c.Call(protocol.TypeCreateSession, protocol.CreateSession{Name: "work"}, nil)
 
 	out := captureStdout(t, func() {
-		if err := run([]string{"ls"}); err != nil {
+		if err := Run([]string{"ls"}); err != nil {
 			t.Fatal(err)
 		}
 	})
 	if !strings.Contains(out, "work") {
 		t.Fatalf("ls: %q", out)
 	}
-	if err := run([]string{"kill", "work"}); err != nil {
+	if err := Run([]string{"kill", "work"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := run([]string{"kill", "nope"}); err == nil {
+	if err := Run([]string{"kill", "nope"}); err == nil {
 		t.Fatal("killing a missing session succeeded")
 	}
-	if err := run([]string{"frobnicate"}); err == nil {
+	if err := Run([]string{"frobnicate"}); err == nil {
 		t.Fatal("unknown command accepted")
 	}
 }
@@ -167,14 +167,14 @@ func TestLogCommand(t *testing.T) {
 		w.Append(transcript.Entry{By: "user", Prompt: p})
 	}
 	out := captureStdout(t, func() {
-		if err := run([]string{"log", "api", "--grep", "^go", "--tail", "1"}); err != nil {
+		if err := Run([]string{"log", "api", "--grep", "^go", "--tail", "1"}); err != nil {
 			t.Fatal(err)
 		}
 	})
 	if strings.Count(out, "<entry") != 1 || !strings.Contains(out, "<prompt>go vet</prompt>") {
 		t.Fatalf("log output:\n%s", out)
 	}
-	if err := run([]string{"log", "nope"}); err == nil {
+	if err := Run([]string{"log", "nope"}); err == nil {
 		t.Fatal("missing transcript gave no error")
 	}
 }

@@ -146,8 +146,8 @@ var boxLines = map[rune]string{
 // isRounded reports the four rounded corners ╭╮╯╰.
 func isRounded(r rune) bool { return r >= 0x256D && r <= 0x2570 }
 
-// cellDrawn reports whether r is drawn as shapes instead of from the font.
-func cellDrawn(r rune) bool {
+// CellDrawn reports whether r is drawn as shapes instead of from the font.
+func CellDrawn(r rune) bool {
 	if _, ok := boxLines[r]; ok {
 		return true
 	}
@@ -204,7 +204,7 @@ func drawCellGlyph(ops *op.Ops, r rune, x, y, w, h int, c color.NRGBA) bool {
 			case 3: // left
 				rect = image.Rect(x, cy+o-t/2, cx+t-t/2, cy+o-t/2+t)
 			}
-			fillRect(ops, rect, c)
+			FillRect(ops, rect, c)
 		}
 	}
 	return true
@@ -237,7 +237,7 @@ func drawArc(ops *op.Ops, r rune, x, y, w, h, t int, c color.NRGBA) {
 func drawBlock(ops *op.Ops, r rune, x, y, w, h int, c color.NRGBA) {
 	eighthH := func(n int) int { return h * n / 8 }
 	eighthW := func(n int) int { return w * n / 8 }
-	fill := func(x0, y0, x1, y1 int) { fillRect(ops, image.Rect(x0, y0, x1, y1), c) }
+	fill := func(x0, y0, x1, y1 int) { FillRect(ops, image.Rect(x0, y0, x1, y1), c) }
 	switch {
 	case r == 0x2580: // ▀
 		fill(x, y, x+w, y+h/2)
@@ -252,7 +252,7 @@ func drawBlock(ops *op.Ops, r rune, x, y, w, h int, c color.NRGBA) {
 	case r >= 0x2591 && r <= 0x2593: // ░▒▓ shades
 		s := c
 		s.A = uint8(int(c.A) * int(r-0x2590) / 4)
-		fillRect(ops, image.Rect(x, y, x+w, y+h), s)
+		FillRect(ops, image.Rect(x, y, x+w, y+h), s)
 	case r == 0x2594: // ▔
 		fill(x, y, x+w, y+eighthH(1))
 	case r == 0x2595: // ▕
@@ -290,6 +290,6 @@ func drawBraille(ops *op.Ops, r rune, x, y, w, h int, c color.NRGBA) {
 		}
 		dx := x + d[0]*cw + (cw-dot)/2
 		dy := y + d[1]*ch + (ch-dot)/2
-		fillRect(ops, image.Rect(dx, dy, dx+dot, dy+dot), c)
+		FillRect(ops, image.Rect(dx, dy, dx+dot, dy+dot), c)
 	}
 }
