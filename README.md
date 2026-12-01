@@ -174,7 +174,7 @@ GoaTTY is built in versions, each ending with a real-world gate:
 | v0.6 Scribe     | transcripts, agent states, notifications                              |   ✅   |
 | v0.7 Shepherd   | orchestrators, specialists, skills                                    |   ✅   |
 | v0.8 Hibernate  | resume after a reboot                                                 |   ✅   |
-| v1.0 GOAT       | fonts and images ✅, full config ✅, CI                                |   🚧   |
+| v1.0 GOAT       | fonts and images, the full config, CI                                 |   ✅   |
 
 Details, tasks and gates are in [VISION.md](docs/VISION.md#6-milestones-and-versions).
 
