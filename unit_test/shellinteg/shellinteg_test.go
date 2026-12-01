@@ -71,7 +71,9 @@ func runShell(t *testing.T, shell string) (*pane.Pane, func() []mark, func() []s
 		}
 }
 
-func waitFor(t *testing.T, what string, cond func() bool) {
+// waitFor fails the test when cond stays false for 8 seconds, showing the
+// shell's screen so a stuck startup (a question, an error) is visible.
+func waitFor(t *testing.T, p *pane.Pane, what string, cond func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(8 * time.Second)
 	for time.Now().Before(deadline) {
@@ -80,7 +82,7 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	t.Fatalf("timed out waiting for %s", what)
+	t.Fatalf("timed out waiting for %s; the screen:\n%s", what, p.String())
 }
 
 func has(ms []mark, kind byte, pred func(mark) bool) bool {
@@ -94,9 +96,9 @@ func has(ms []mark, kind byte, pred func(mark) bool) bool {
 
 func TestZshMarks(t *testing.T) {
 	p, marks, cmds := runShell(t, "zsh")
-	waitFor(t, "first prompt", func() bool { return has(marks(), 'A', nil) })
+	waitFor(t, p, "first prompt", func() bool { return has(marks(), 'A', nil) })
 	p.Write([]byte("ls -la; false\n"))
-	waitFor(t, "D with exit 1", func() bool {
+	waitFor(t, p, "D with exit 1", func() bool {
 		return has(marks(), 'D', func(m mark) bool { return m.exit == 1 })
 	})
 	if c := cmds(); len(c) == 0 || c[0] != "ls -la; false" {
@@ -109,12 +111,12 @@ func TestZshMarks(t *testing.T) {
 
 func TestBashMarks(t *testing.T) {
 	p, marks, _ := runShell(t, "bash")
-	waitFor(t, "first prompt", func() bool { return has(marks(), 'A', nil) })
+	waitFor(t, p, "first prompt", func() bool { return has(marks(), 'A', nil) })
 	p.Write([]byte("ls -la\n"))
-	waitFor(t, "C with the command", func() bool {
+	waitFor(t, p, "C with the command", func() bool {
 		return has(marks(), 'C', func(m mark) bool { return strings.Contains(m.cmd, "ls -la") })
 	})
-	waitFor(t, "D with exit 0", func() bool {
+	waitFor(t, p, "D with exit 0", func() bool {
 		return has(marks(), 'D', func(m mark) bool { return m.exit == 0 })
 	})
 }
