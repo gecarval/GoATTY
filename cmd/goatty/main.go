@@ -1,20 +1,7 @@
+// Command goatty is GoaTTY: a terminal emulator for running and managing
+// coding agents. See `goatty --help` and docs/DOCUMENTATION.md.
 package main
 
-import (
-	"fmt"
-	"os"
+import "github.com/gecarval/GoaTTY/internal/cli"
 
-	tea "charm.land/bubbletea/v2"
-
-	"github.com/gecarval/GoaTTY/internal/ui"
-)
-
-func main() {
-	p := tea.NewProgram(
-		ui.NewSimplePage("This app is under construction"),
-	)
-	if _, err := p.Run(); err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
-		os.Exit(1)
-	}
-}
+func main() { cli.Main() }

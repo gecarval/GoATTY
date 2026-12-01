@@ -92,7 +92,11 @@ This is non-negotiable. **For every problem you find, add a test that covers it*
 and where you can, tests for the neighbouring cases too, so the same class of
 bug can't sneak back through a slightly different door.
 
-- Tests live next to the code as `*_test.go` files (standard `go test`).
+- Every test lives in `unit_test/<package>/`, as an external
+  `<package>_test` package that imports the code it tests. Don't put
+  `*_test.go` files next to the code. If a test needs something the package
+  doesn't export, export it: everything is under `internal/`, so nothing
+  outside the module can import it.
 - Bubble Tea models are plain values, so test them directly: feed a message to
   `Update`, then assert on the returned model, the returned `tea.Cmd`, and the
   content of `View()`.
@@ -116,6 +120,10 @@ a screenshot or an asciinema recording.
 
 Run all of these from a clean tree. Every one must pass before you open a PR.
 `make check` runs them all, vetting both the Vulkan and the OpenGL build.
+
+`make` builds with the `nox11` tag, so no X11 development files are needed.
+For the plain `go` commands below on a machine without them, set the tag
+once: `go env -w GOFLAGS=-tags=nox11`.
 
 - [ ] **It builds, with no vet warnings.**
   ```sh
