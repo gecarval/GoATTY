@@ -6,6 +6,10 @@ tree building, formatted, vetted and tested at every commit. The golden rule:
 > **A pull request must solve more than it breaks.** If you can't prove your
 > change is a net improvement, it isn't ready yet.
 
+Everyone taking part is expected to follow the
+[Code of Conduct](CODE_OF_CONDUCT.md). By contributing, you agree that your
+contributions are licensed under the [MIT License](LICENSE).
+
 ---
 
 ## The flow, start to finish
