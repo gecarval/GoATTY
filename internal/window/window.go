@@ -89,10 +89,11 @@ type Win struct {
 	tag      *int // the window's input target
 
 	// What is shown.
-	term     Terminal
-	scr      *grid.Screen
-	title    string
-	overlays []overlay // GoATTY's UI over the terminal; the last one takes input
+	term      Terminal
+	scr       *grid.Screen
+	title     string
+	overlays  []overlay // GoATTY's UI over the terminal; the last one takes input
+	ctxAction string    // an action picked from the context menu, run after the events
 
 	// Layout, in pixels and cells.
 	Painter   Painter

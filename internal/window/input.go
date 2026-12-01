@@ -35,6 +35,10 @@ func (ww *Win) handleEvents(gtx contextLike) {
 	for {
 		ev, ok := gtx.event(filters...)
 		if !ok {
+			if a := ww.ctxAction; a != "" {
+				ww.ctxAction = ""
+				ww.runAction(gtx, a)
+			}
 			return
 		}
 		switch e := ev.(type) {
