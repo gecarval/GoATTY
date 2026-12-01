@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -314,14 +315,55 @@ func (p *Pane) Do(fn func(e emu.Emulator)) {
 	fn(p.term)
 }
 
-// Close hangs up the program: SIGHUP to its process group, like a terminal
-// window closing. It returns at once; Done closes when the program is gone.
+// Close hangs up the program: SIGHUP to every process group in its session,
+// like a terminal window closing. Every group, not only the shell's: a shell
+// with job control puts background jobs in groups of their own, and some
+// shells (dash) don't pass the hangup on, so those jobs would outlive the
+// pane. It returns at once; Done closes when the program is gone.
 func (p *Pane) Close() {
 	p.closing.Do(func() {
 		if !p.Exited() {
-			_ = syscall.Kill(-p.Pid(), syscall.SIGHUP)
+			for _, g := range sessionGroups(p.Pid()) {
+				_ = syscall.Kill(-g, syscall.SIGHUP)
+			}
 		}
 	})
+}
+
+// sessionGroups returns the process groups in session sid, starting with
+// sid's own: the program runs as the leader of its session (pty.Start sets
+// Setsid). Processes that left with setsid aren't in it any more.
+func sessionGroups(sid int) []int {
+	groups := []int{sid}
+	seen := map[int]bool{sid: true}
+	dirs, _ := os.ReadDir("/proc")
+	for _, d := range dirs {
+		if _, err := strconv.Atoi(d.Name()); err != nil {
+			continue
+		}
+		b, err := os.ReadFile("/proc/" + d.Name() + "/stat")
+		if err != nil {
+			continue
+		}
+		// pid (comm) state ppid pgrp session ...; comm may hold spaces and ")".
+		s := string(b)
+		i := strings.LastIndexByte(s, ')')
+		if i < 0 {
+			continue
+		}
+		f := strings.Fields(s[i+1:])
+		if len(f) < 4 {
+			continue
+		}
+		pgrp, err1 := strconv.Atoi(f[2])
+		session, err2 := strconv.Atoi(f[3])
+		if err1 != nil || err2 != nil || session != sid || seen[pgrp] {
+			continue
+		}
+		seen[pgrp] = true
+		groups = append(groups, pgrp)
+	}
+	return groups
 }
 
 // Kill ends the program's process group with SIGKILL.

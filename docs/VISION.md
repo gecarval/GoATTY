@@ -937,7 +937,7 @@ is v1.0). 🚦 marks a gate.
   two differ.
 - [x] **R.2** Clean shutdown: SIGHUP every process group, close PTYs, stop
   HTTP; no orphans.
-- [ ] **R.3** CI: vet, gofmt, `go test -race`.
+- [x] **R.3** CI: vet, gofmt, `go test -race`.
 - [x] **R.5** Docs: README with the Hyprland setup, the user guide, a man page.
 - [x] **R.6** Fonts: FiraCode Nerd Font Mono by default, ligatures, colour emoji,
   fallback fonts. *Done when:* `->` joins and 🐐 draws in colour.
