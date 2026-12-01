@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"context"
@@ -125,7 +125,7 @@ func TestConnectStartsServer(t *testing.T) {
 	}
 	dir := t.TempDir()
 	exe := filepath.Join(dir, "bin", "goatty")
-	if out, err := exec.Command("go", "build", "-o", exe, ".").CombinedOutput(); err != nil {
+	if out, err := exec.Command("go", "build", "-o", exe, "../../cmd/goatty").CombinedOutput(); err != nil {
 		t.Fatalf("build: %v\n%s", err, out)
 	}
 	t.Setenv("GOATTY_SOCKET", filepath.Join(dir, "g.sock"))
