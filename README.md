@@ -23,6 +23,7 @@
   <img alt="Wayland" src="https://img.shields.io/badge/Wayland-native-FFBC00?logo=wayland&logoColor=black">
   <img alt="Hyprland" src="https://img.shields.io/badge/Hyprland-ready-58E1FF?logo=hyprland&logoColor=black">
   <img alt="MCP" src="https://img.shields.io/badge/MCP-server-8A2BE2">
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-green"></a>
 </p>
 
 <p align="center">
@@ -234,6 +235,11 @@ emulation, [creack/pty](https://github.com/creack/pty), the
 hat to [btop](https://github.com/aristocratic/btop), and its idea of a
 terminal owes much to [ghostty](https://ghostty.org) and
 [tmux](https://github.com/tmux/tmux).
+
+## License
+
+GoATTY is released under the [MIT License](LICENSE). Taking part in the project
+means following the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ---
 
