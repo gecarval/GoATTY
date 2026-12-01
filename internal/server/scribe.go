@@ -145,11 +145,11 @@ func (s *Server) onMark(se *sess, kind byte, line int, cmd string, exit int) {
 
 // recordHelper writes a helper pane's entry: the command, who asked and the
 // exit code, never what was typed (task 5.3). Loop only.
-func (s *Server) recordHelper(se *sess, h *helper, code int) {
+func (s *Server) recordHelper(se *sess, h *Helper, code int) {
 	if se.tw == nil {
 		return
 	}
-	cmd := h.command
+	cmd := h.Command
 	if cmd == "" {
 		cmd = "(helper shell)"
 	}
@@ -263,8 +263,8 @@ func (s *Server) poll() {
 // pollHelpers kills an agent started in a helper pane (task 6.8).
 func (s *Server) pollHelpers(se *sess, cmds map[string]string) {
 	for _, h := range se.lay.helperList() {
-		pr, err := h.pane.Foreground()
-		if err != nil || h.pane.IsShell(pr) && h.command == "" {
+		pr, err := h.Pane.Foreground()
+		if err != nil || h.Pane.IsShell(pr) && h.Command == "" {
 			continue
 		}
 		if agents.Detect(pr.Comm, pr.Args, cmds) == "" {
@@ -272,7 +272,7 @@ func (s *Server) pollHelpers(se *sess, cmds map[string]string) {
 		}
 		s.log.Printf("session %s: killing %s in helper pane %s", se.meta.Name, pr.Comm, h.id)
 		_ = syscall.Kill(-pr.PID, syscall.SIGTERM)
-		hp := h.pane
+		hp := h.Pane
 		hp.Do(func(e emu.Emulator) {
 			_, _ = e.Write([]byte("\r\n\x1b[1;31magents can't run in helper panes\x1b[0m\r\n"))
 		})

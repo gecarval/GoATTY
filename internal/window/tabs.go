@@ -19,30 +19,30 @@ type Tab struct {
 	State  string // its agent's state: done reads green, blocked or unknown red
 }
 
-// tabBarHeight is the bar's height in pixels for a cell height.
-func tabBarHeight(ch int) int { return ch + ch/2 }
+// TabBarHeight is the bar's height in pixels for a cell height.
+func TabBarHeight(ch int) int { return ch + ch/2 }
 
-// drawTabs draws Chrome-like tabs across the top: rounded top corners, the
+// DrawTabs draws Chrome-like tabs across the top: rounded top corners, the
 // active tab joined to the terminal below, titles coloured by their agent's
 // state. It records where each tab is, for clicks.
-func (ww *win) drawTabs(ops *op.Ops, size image.Point, tabs []Tab) {
-	p := &ww.painter
-	t := p.theme
-	cw, ch := p.m.cellW, p.m.cellH
-	h := tabBarHeight(ch)
-	bar := blend(t.bg, t.fg, 0.03)
-	fillRect(ops, image.Rect(0, 0, size.X, h+ww.pad), bar)
+func (ww *Win) DrawTabs(ops *op.Ops, size image.Point, tabs []Tab) {
+	p := &ww.Painter
+	t := p.Theme
+	cw, ch := p.M.CellW, p.M.CellH
+	h := TabBarHeight(ch)
+	bar := blend(t.Bg, t.fg, 0.03)
+	FillRect(ops, image.Rect(0, 0, size.X, h+ww.Pad), bar)
 	ww.tabRects = ww.tabRects[:0]
-	x := ww.pad
-	maxW := (size.X - 2*ww.pad) / max(len(tabs), 1)
+	x := ww.Pad
+	maxW := (size.X - 2*ww.Pad) / max(len(tabs), 1)
 	accent := t.palette[3]
 	for _, tab := range tabs {
 		w := min((utf8.RuneCountInString(tab.Title)+4)*cw, maxW, 28*cw)
-		r := image.Rect(x, ww.pad/2+ch/4, x+w-cw/3, h+ww.pad)
-		bg := blend(t.bg, t.fg, 0.10)
-		fg := blend(t.bg, t.fg, 0.65)
+		r := image.Rect(x, ww.Pad/2+ch/4, x+w-cw/3, h+ww.Pad)
+		bg := blend(t.Bg, t.fg, 0.10)
+		fg := blend(t.Bg, t.fg, 0.65)
 		if tab.Active {
-			bg, fg = t.bg, t.fg
+			bg, fg = t.Bg, t.fg
 		}
 		switch tab.State {
 		case "done":
@@ -52,7 +52,7 @@ func (ww *win) drawTabs(ops *op.Ops, size image.Point, tabs []Tab) {
 		}
 		roundTop(ops, r, ch/3, bg)
 		if tab.Active {
-			fillRect(ops, image.Rect(r.Min.X+ch/3, r.Min.Y, r.Max.X-ch/3, r.Min.Y+max(ch/10, 2)), accent)
+			FillRect(ops, image.Rect(r.Min.X+ch/3, r.Min.Y, r.Max.X-ch/3, r.Min.Y+max(ch/10, 2)), accent)
 		}
 		title := tab.Title
 		if room := (r.Dx() / cw) - 3; utf8.RuneCountInString(title) > room && room > 1 {
@@ -76,7 +76,7 @@ func roundTop(ops *op.Ops, r image.Rectangle, radius int, c color.NRGBA) {
 }
 
 // tabAt returns the tab under a click, or -1.
-func (ww *win) tabAt(pos f32.Point) int {
+func (ww *Win) tabAt(pos f32.Point) int {
 	pt := image.Pt(int(pos.X), int(pos.Y))
 	for i, r := range ww.tabRects {
 		if pt.In(r) {

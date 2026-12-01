@@ -23,32 +23,32 @@ type Prompt struct {
 	OnCancel func()
 }
 
-// promptState is an open prompt.
-type promptState struct {
-	p     *Prompt
+// PromptState is an open prompt.
+type PromptState struct {
+	P     *Prompt
 	value []rune
 	err   string
 }
 
 // ShowPrompt opens a prompt over the window. Any goroutine.
 func (w *Window) ShowPrompt(p *Prompt) {
-	w.ww.post(func(ww *win) { ww.push(&promptState{p: p}) })
+	w.ww.post(func(ww *Win) { ww.push(&PromptState{P: p}) })
 }
 
-// draw draws the prompt: the label, the field with the typed text (or the
+// Draw draws the prompt: the label, the field with the typed text (or the
 // default, greyed), and the last error.
-func (ps *promptState) draw(ww *win, ops *op.Ops, size image.Point) {
-	cw := ww.painter.m.cellW
-	w := min(max(utf8.RuneCountInString(ps.p.Label)+28, 50), max(size.X/cw-4, 24))
-	scr := boxScreen(w, 7, ps.p.Title, "enter ok · esc cancel")
+func (ps *PromptState) Draw(ww *Win, ops *op.Ops, size image.Point) {
+	cw := ww.Painter.M.CellW
+	w := min(max(utf8.RuneCountInString(ps.P.Label)+28, 50), max(size.X/cw-4, 24))
+	scr := boxScreen(w, 7, ps.P.Title, "enter ok · esc cancel")
 	bg := grid.Indexed(0)
-	x := put(scr, 2, 2, ps.p.Label+" ", grid.Cell{BG: bg})
+	x := put(scr, 2, 2, ps.P.Label+" ", grid.Cell{BG: bg})
 	field := grid.Cell{BG: grid.Indexed(8), FG: grid.Indexed(15)}
 	for fx := x; fx < w-2; fx++ {
 		scr.Set(fx, 2, field)
 	}
 	if len(ps.value) == 0 {
-		put(scr, x+1, 2, ps.p.Default, grid.Cell{BG: grid.Indexed(8), FG: grid.Indexed(7), Attr: grid.Italic})
+		put(scr, x+1, 2, ps.P.Default, grid.Cell{BG: grid.Indexed(8), FG: grid.Indexed(7), Attr: grid.Italic})
 	} else {
 		put(scr, x+1, 2, string(ps.value), field)
 	}
@@ -61,12 +61,12 @@ func (ps *promptState) draw(ww *win, ops *op.Ops, size image.Point) {
 
 // onKey: Backspace edits, Enter submits (the default when empty) once Check
 // accepts the value, Esc cancels.
-func (ps *promptState) onKey(ww *win, e key.Event) {
+func (ps *PromptState) onKey(ww *Win, e key.Event) {
 	switch e.Name {
 	case key.NameEscape:
 		ww.dismiss(ps)
-		if ps.p.OnCancel != nil {
-			go ps.p.OnCancel()
+		if ps.P.OnCancel != nil {
+			go ps.P.OnCancel()
 		}
 	case key.NameDeleteBackward:
 		if len(ps.value) > 0 {
@@ -80,31 +80,31 @@ func (ps *promptState) onKey(ww *win, e key.Event) {
 }
 
 // submit closes the prompt with its value, unless Check refuses it.
-func (ps *promptState) submit(ww *win) {
+func (ps *PromptState) submit(ww *Win) {
 	v := strings.TrimSpace(string(ps.value))
 	if v == "" {
-		v = ps.p.Default
+		v = ps.P.Default
 	}
-	if ps.p.Check != nil {
-		if msg := ps.p.Check(v); msg != "" {
+	if ps.P.Check != nil {
+		if msg := ps.P.Check(v); msg != "" {
 			ps.err = msg
 			return
 		}
 	}
 	ww.dismiss(ps)
-	if ps.p.OnDone != nil {
-		go ps.p.OnDone(v)
+	if ps.P.OnDone != nil {
+		go ps.P.OnDone(v)
 	}
 }
 
 // onText adds typed text to the field.
-func (ps *promptState) onText(ww *win, text string) {
+func (ps *PromptState) onText(ww *Win, text string) {
 	ps.value = append(ps.value, []rune(text)...)
 	ps.err = ""
 	ww.redraw.Kick()
 }
 
 // onPointer ignores the mouse: a prompt is typed into.
-func (ps *promptState) onPointer(*win, pointer.Event) {}
+func (ps *PromptState) onPointer(*Win, pointer.Event) {}
 
-func (ps *promptState) closed() {}
+func (ps *PromptState) closed() {}

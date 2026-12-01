@@ -701,7 +701,8 @@ Every shortcut has a name in `[keys]` and can be rebound or turned off.
 ### Layout
 
 ```
-cmd/goatty/            # CLI, and the controller that wires a window to the server
+cmd/goatty/            # main: calls internal/cli
+internal/cli           # CLI, and the controller that wires a window to the server
 internal/server        # the daemon: event loop, sessions, helpers, layout, orchestration,
                        # agent states, persistence, frames to windows
 internal/protocol      # client⇄server messages
@@ -724,7 +725,7 @@ internal/skills        # skills, profiles, tags; built-in skill and specialists
 internal/config        # config.toml
 internal/ui            # Bubble Tea screens and the shortcut descriptions
 docs/config.example.toml   # every option with its default
-unit_test/             # tests through packages' exported APIs (white-box tests stay beside their code)
+unit_test/             # every test, one external test package per package
 packaging/             # systemd unit
 ```
 

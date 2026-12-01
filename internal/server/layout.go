@@ -10,13 +10,13 @@ import (
 	"github.com/gecarval/GoaTTY/internal/pane"
 )
 
-// helper is a helper pane: a terminal for typing input (passwords, prompts)
+// Helper is a helper pane: a terminal for typing input (passwords, prompts)
 // under the session's own terminal (VISION §3.6).
-type helper struct {
-	pane    *pane.Pane
+type Helper struct {
+	Pane    *pane.Pane
 	id      string
-	command string // what runs; "" for a shell you opened yourself
-	reason  string
+	Command string // what runs; "" for a shell you opened yourself
+	Reason  string
 	by      string // who opened it: "you", or the agent's session
 	// done gets the exit code and last lines when the program ends, for an
 	// open_input_pane call waiting on it.
@@ -31,35 +31,35 @@ type helperResult struct {
 // region is where a pane sits in the window.
 type region struct {
 	p      *pane.Pane
-	x0, y0 int // the pane's top-left cell in the window
-	w, h   int // its size in cells
-	helper *helper
+	X0, Y0 int // the pane's top-left cell in the window
+	W, H   int // its size in cells
+	helper *Helper
 }
 
-// layout is what a session's windows show: its terminal, and at most one
+// Layout is what a session's windows show: its terminal, and at most one
 // helper pane beside or under it, like a tmux split. With no helper it is
 // exactly the main terminal. Writer goroutines read it, the loop changes
 // it: mu guards it.
-type layout struct {
+type Layout struct {
 	mu         sync.Mutex
 	main       *pane.Pane
-	helpers    []*helper // at most one
+	helpers    []*Helper // at most one
 	focus      int       // 0 the main pane, 1 the helper
 	cols, rows int
 	lastScroll int    // the focused pane's scroll in the last Screen, for Text
 	cellW      int    // a cell's size in pixels, from the windows
 	cellH      int    //
-	split      string // "auto", "down" or "right" ([window] helper_split)
+	Split      string // "auto", "down" or "right" ([window] helper_split)
 }
 
-func newLayout(main *pane.Pane, cols, rows int) *layout {
-	return &layout{main: main, cols: cols, rows: rows, split: "auto"}
+func NewLayout(main *pane.Pane, cols, rows int) *Layout {
+	return &Layout{main: main, cols: cols, rows: rows, Split: "auto"}
 }
 
 // right reports whether the helper goes beside the terminal: always with
 // "right", in a wide window with "auto".
-func (l *layout) right() bool {
-	switch l.split {
+func (l *Layout) right() bool {
+	switch l.Split {
 	case "right":
 		return l.cols >= 40
 	case "down":
@@ -79,15 +79,15 @@ const (
 // regionsLocked places the terminal and the helpers: beside it (one
 // column, helpers stacked in it) or under it (helpers one after another),
 // each helper under its own title and rule.
-func (l *layout) regionsLocked() []region {
+func (l *Layout) regionsLocked() []region {
 	n := len(l.helpers)
 	if n == 0 {
-		return []region{{p: l.main, w: l.cols, h: l.rows}}
+		return []region{{p: l.main, W: l.cols, H: l.rows}}
 	}
 	if l.right() {
 		hw := min(max(l.cols*2/5, 30), l.cols-20)
 		mw := l.cols - hw - rightChrome
-		rs := []region{{p: l.main, w: mw, h: l.rows}}
+		rs := []region{{p: l.main, W: mw, H: l.rows}}
 		each := max(l.rows/n, 3)
 		y := 0
 		for i, h := range l.helpers {
@@ -99,14 +99,14 @@ func (l *layout) regionsLocked() []region {
 			if i > 0 || helperTitle(h) != "" {
 				top = 1 // a rule between stacked helpers, or above an agent's
 			}
-			rs = append(rs, region{p: h.pane, x0: mw + rightChrome, y0: y + top, w: hw, h: max(hh-top, 1), helper: h})
+			rs = append(rs, region{p: h.Pane, X0: mw + rightChrome, Y0: y + top, W: hw, H: max(hh-top, 1), helper: h})
 			y += hh
 		}
 		return rs
 	}
 	area := min(max(l.rows*2/5, n*(downChrome+2)), l.rows-3)
 	mh := max(l.rows-area, 1)
-	rs := []region{{p: l.main, w: l.cols, h: mh}}
+	rs := []region{{p: l.main, W: l.cols, H: mh}}
 	each := max(area/n, downChrome+1)
 	y := mh
 	for i, h := range l.helpers {
@@ -114,27 +114,27 @@ func (l *layout) regionsLocked() []region {
 		if i == n-1 {
 			hh = l.rows - y
 		}
-		rs = append(rs, region{p: h.pane, y0: y + downChrome, w: l.cols, h: max(hh-downChrome, 1), helper: h})
+		rs = append(rs, region{p: h.Pane, Y0: y + downChrome, W: l.cols, H: max(hh-downChrome, 1), helper: h})
 		y += hh
 	}
 	return rs
 }
 
-func (l *layout) regions() []region {
+func (l *Layout) Regions() []region {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.regionsLocked()
 }
 
 // resizeAll sizes every pane to its region.
-func (l *layout) resizeAll() {
-	for _, r := range l.regions() {
-		_ = r.p.Resize(r.w, r.h)
+func (l *Layout) resizeAll() {
+	for _, r := range l.Regions() {
+		_ = r.p.Resize(r.W, r.H)
 	}
 }
 
 // Resize sets the window size.
-func (l *layout) Resize(cols, rows int) error {
+func (l *Layout) Resize(cols, rows int) error {
 	l.mu.Lock()
 	l.cols, l.rows = max(cols, 1), max(rows, 1)
 	l.mu.Unlock()
@@ -142,17 +142,17 @@ func (l *layout) Resize(cols, rows int) error {
 	return nil
 }
 
-func (l *layout) focused() (*pane.Pane, int) {
+func (l *Layout) focused() (*pane.Pane, int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.focus > 0 && l.focus <= len(l.helpers) {
-		return l.helpers[l.focus-1].pane, l.focus
+		return l.helpers[l.focus-1].Pane, l.focus
 	}
 	return l.main, 0
 }
 
 // Screen composes the panes.
-func (l *layout) Screen(scroll int) *grid.Screen {
+func (l *Layout) Screen(scroll int) *grid.Screen {
 	l.mu.Lock()
 	rs := l.regionsLocked()
 	cols, rows, focus, right := l.cols, l.rows, l.focus, l.right()
@@ -171,11 +171,11 @@ func (l *layout) Screen(scroll int) *grid.Screen {
 			sc = scroll
 		}
 		ps := r.p.Screen(sc)
-		for y := 0; y < r.h && y < ps.Rows; y++ {
-			row := s.Row(r.y0 + y)
-			copy(row[r.x0:min(r.x0+r.w, cols)], ps.Row(y))
-			if r.x0 == 0 && r.w == cols {
-				s.Wrapped[r.y0+y] = ps.Wrapped[y]
+		for y := 0; y < r.H && y < ps.Rows; y++ {
+			row := s.Row(r.Y0 + y)
+			copy(row[r.X0:min(r.X0+r.W, cols)], ps.Row(y))
+			if r.X0 == 0 && r.W == cols {
+				s.Wrapped[r.Y0+y] = ps.Wrapped[y]
 			}
 		}
 		if r.helper != nil {
@@ -186,8 +186,8 @@ func (l *layout) Screen(scroll int) *grid.Screen {
 		}
 		if i == focus {
 			s.Cursor = ps.Cursor
-			s.Cursor.X += r.x0
-			s.Cursor.Y += r.y0
+			s.Cursor.X += r.X0
+			s.Cursor.Y += r.Y0
 			s.Modes = ps.Modes
 			s.Scroll, s.History = ps.Scroll, ps.History
 			l.mu.Lock()
@@ -200,13 +200,13 @@ func (l *layout) Screen(scroll int) *grid.Screen {
 
 // helperTitle says what an agent's helper runs and why ("" for a shell
 // you opened yourself: the frame says enough).
-func helperTitle(h *helper) string {
-	t := h.command
-	if h.reason != "" {
+func helperTitle(h *Helper) string {
+	t := h.Command
+	if h.Reason != "" {
 		if t != "" {
 			t += " · "
 		}
-		t += h.reason
+		t += h.Reason
 	}
 	return t
 }
@@ -234,37 +234,37 @@ func drawHelperChrome(s *grid.Screen, r region, right, focused bool) {
 	title := helperTitle(r.helper)
 	if right {
 		for y := 0; y < s.Rows; y++ {
-			put(r.x0-2, y, "│", dim, s.Cols)
+			put(r.X0-2, y, "│", dim, s.Cols)
 		}
-		if r.y0 > 0 {
-			for x := r.x0; x < r.x0+r.w; x++ {
-				put(x, r.y0-1, "─", dim, s.Cols)
+		if r.Y0 > 0 {
+			for x := r.X0; x < r.X0+r.W; x++ {
+				put(x, r.Y0-1, "─", dim, s.Cols)
 			}
 		}
-		if title != "" && r.y0 > 0 {
-			put(r.x0+2, r.y0-1, " "+title+" ", text, r.x0+r.w-2)
+		if title != "" && r.Y0 > 0 {
+			put(r.X0+2, r.Y0-1, " "+title+" ", text, r.X0+r.W-2)
 		}
 		return
 	}
 	for x := 0; x < s.Cols; x++ {
-		put(x, r.y0-1, "─", dim, s.Cols)
+		put(x, r.Y0-1, "─", dim, s.Cols)
 	}
 	if title != "" {
-		put(2, r.y0-1, " "+title+" ", text, s.Cols-2)
+		put(2, r.Y0-1, " "+title+" ", text, s.Cols-2)
 	}
 }
 
 // HistoryLen is the focused pane's scrollback.
-func (l *layout) HistoryLen() int {
+func (l *Layout) HistoryLen() int {
 	p, _ := l.focused()
 	return p.HistoryLen()
 }
 
 // at maps a window cell to its pane and that pane's row.
-func (l *layout) at(x, y int) (region, int, bool) {
-	for _, r := range l.regions() {
-		if y >= r.y0 && y < r.y0+r.h && x >= r.x0 && x < r.x0+r.w {
-			return r, y - r.y0, true
+func (l *Layout) at(x, y int) (region, int, bool) {
+	for _, r := range l.Regions() {
+		if y >= r.Y0 && y < r.Y0+r.H && x >= r.X0 && x < r.X0+r.W {
+			return r, y - r.Y0, true
 		}
 	}
 	return region{}, 0, false
@@ -272,7 +272,7 @@ func (l *layout) at(x, y int) (region, int, bool) {
 
 // Text returns selected text. With helpers, positions are mapped to the pane
 // under them; a selection stays inside one pane.
-func (l *layout) Text(a, b input.Pos) string {
+func (l *Layout) Text(a, b input.Pos) string {
 	l.mu.Lock()
 	n := len(l.helpers)
 	l.mu.Unlock()
@@ -290,12 +290,12 @@ func (l *layout) Text(a, b input.Pos) string {
 	if !ok {
 		return ""
 	}
-	rb, yb, ok := l.at(min(max(b.Col, ra.x0), ra.x0+ra.w-1), b.Line-top)
+	rb, yb, ok := l.at(min(max(b.Col, ra.X0), ra.X0+ra.W-1), b.Line-top)
 	if !ok || rb.p != ra.p {
-		yb, b.Col = ra.h-1, ra.x0+ra.w-1
+		yb, b.Col = ra.H-1, ra.X0+ra.W-1
 	}
-	a.Col -= ra.x0
-	b.Col = min(b.Col-ra.x0, ra.w-1)
+	a.Col -= ra.X0
+	b.Col = min(b.Col-ra.X0, ra.W-1)
 	base := ra.p.HistoryLen()
 	if ra.p == fp {
 		l.mu.Lock()
@@ -306,31 +306,31 @@ func (l *layout) Text(a, b input.Pos) string {
 }
 
 // Key, Paste: to the focused pane.
-func (l *layout) Key(k input.Key) error {
+func (l *Layout) Key(k input.Key) error {
 	p, _ := l.focused()
 	return p.Key(k)
 }
 
-func (l *layout) Paste(text string) error {
+func (l *Layout) Paste(text string) error {
 	p, _ := l.focused()
 	return p.Paste(text)
 }
 
 // Mouse goes to the pane under the pointer.
-func (l *layout) Mouse(m input.Mouse) (bool, error) {
+func (l *Layout) Mouse(m input.Mouse) (bool, error) {
 	r, y, ok := l.at(m.X, m.Y)
 	if !ok {
 		return false, nil
 	}
-	m.X, m.Y = m.X-r.x0, y
+	m.X, m.Y = m.X-r.X0, y
 	return r.p.Mouse(m)
 }
 
-// addHelper adds a helper pane at the bottom and focuses it.
-func (l *layout) addHelper(h *helper) {
+// AddHelper adds a helper pane at the bottom and focuses it.
+func (l *Layout) AddHelper(h *Helper) {
 	l.mu.Lock()
 	if l.cellW > 0 {
-		_ = h.pane.SetCellSize(l.cellW, l.cellH)
+		_ = h.Pane.SetCellSize(l.cellW, l.cellH)
 	}
 	l.helpers = append(l.helpers, h)
 	l.focus = len(l.helpers)
@@ -339,9 +339,9 @@ func (l *layout) addHelper(h *helper) {
 }
 
 // removeHelper takes a helper away; focus returns to the main pane.
-func (l *layout) removeHelper(id string) *helper {
+func (l *Layout) removeHelper(id string) *Helper {
 	l.mu.Lock()
-	var gone *helper
+	var gone *Helper
 	for i, h := range l.helpers {
 		if h.id == id {
 			gone = h
@@ -361,7 +361,7 @@ func (l *layout) removeHelper(id string) *helper {
 }
 
 // cycle moves the focus by dir (+1 next, -1 previous).
-func (l *layout) cycle(dir int) {
+func (l *Layout) cycle(dir int) {
 	l.mu.Lock()
 	n := len(l.helpers) + 1
 	l.focus = ((l.focus+dir)%n + n) % n
@@ -369,7 +369,7 @@ func (l *layout) cycle(dir int) {
 }
 
 // focusedHelper returns the focused helper, or nil.
-func (l *layout) focusedHelper() *helper {
+func (l *Layout) focusedHelper() *Helper {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.focus > 0 && l.focus <= len(l.helpers) {
@@ -379,10 +379,10 @@ func (l *layout) focusedHelper() *helper {
 }
 
 // helperList returns the helpers.
-func (l *layout) helperList() []*helper {
+func (l *Layout) helperList() []*Helper {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return append([]*helper(nil), l.helpers...)
+	return append([]*Helper(nil), l.helpers...)
 }
 
 // tailOf returns a pane's last lines with text.
@@ -391,12 +391,12 @@ func tailOf(p *pane.Pane, n int) string {
 }
 
 // SetCellSize tells every pane a cell's size in pixels.
-func (l *layout) SetCellSize(w, h int) {
+func (l *Layout) SetCellSize(w, h int) {
 	l.mu.Lock()
 	l.cellW, l.cellH = w, h
 	ps := []*pane.Pane{l.main}
 	for _, hp := range l.helpers {
-		ps = append(ps, hp.pane)
+		ps = append(ps, hp.Pane)
 	}
 	l.mu.Unlock()
 	for _, p := range ps {
@@ -405,11 +405,11 @@ func (l *layout) SetCellSize(w, h int) {
 }
 
 // Picture finds a picture by id in the panes.
-func (l *layout) Picture(id uint32) *emu.Picture {
+func (l *Layout) Picture(id uint32) *emu.Picture {
 	l.mu.Lock()
 	ps := []*pane.Pane{l.main}
 	for _, hp := range l.helpers {
-		ps = append(ps, hp.pane)
+		ps = append(ps, hp.Pane)
 	}
 	l.mu.Unlock()
 	for _, p := range ps {
@@ -421,10 +421,10 @@ func (l *layout) Picture(id uint32) *emu.Picture {
 }
 
 // layoutFor makes a session's layout with the configured helper split.
-func (s *Server) layoutFor(main *pane.Pane, cols, rows int) *layout {
-	l := newLayout(main, cols, rows)
+func (s *Server) layoutFor(main *pane.Pane, cols, rows int) *Layout {
+	l := NewLayout(main, cols, rows)
 	if s.cfg.Window.HelperSplit != "" {
-		l.split = s.cfg.Window.HelperSplit
+		l.Split = s.cfg.Window.HelperSplit
 	}
 	return l
 }

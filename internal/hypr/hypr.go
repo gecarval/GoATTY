@@ -40,8 +40,8 @@ type Workspace struct {
 // Available reports whether Hyprland is running.
 func Available() bool { return os.Getenv("HYPRLAND_INSTANCE_SIGNATURE") != "" }
 
-// run runs hyprctl with a timeout.
-var run = func(args ...string) ([]byte, error) {
+// Run runs hyprctl with a timeout.
+var Run = func(args ...string) ([]byte, error) {
 	if !Available() {
 		return nil, ErrNoHyprland
 	}
@@ -56,7 +56,7 @@ var run = func(args ...string) ([]byte, error) {
 
 // Clients lists every window.
 func Clients() ([]Client, error) {
-	out, err := run("clients", "-j")
+	out, err := Run("clients", "-j")
 	if err != nil {
 		return nil, err
 	}
@@ -146,25 +146,25 @@ func MoveToWorkspace(pid, workspace int) error {
 	return dispatch(fmt.Sprintf("movetoworkspacesilent %d,pid:%d", workspace, pid))
 }
 
-// luaMode is set once Hyprland turned out to run a Lua config, whose
+// LuaMode is set once Hyprland turned out to run a Lua config, whose
 // `hyprctl dispatch` takes a Lua expression instead of a dispatcher line.
-var luaMode atomic.Bool
+var LuaMode atomic.Bool
 
 // dispatch runs a classic dispatcher line ("exec [workspace 2 silent] cmd",
 // "focuswindow address:0x..."). With a Lua config it goes through
 // hl.dsp.exec_raw, which takes the same line.
 func dispatch(line string) error {
-	if !luaMode.Load() {
-		out, err := run("dispatch", line)
+	if !LuaMode.Load() {
+		out, err := Run("dispatch", line)
 		if err == nil && !strings.Contains(string(out), "dispatch in lua") {
 			return nil
 		}
 		if !strings.Contains(string(out), "lua") && !strings.Contains(fmt.Sprint(err), "exit status 7") {
 			return err
 		}
-		luaMode.Store(true)
+		LuaMode.Store(true)
 	}
-	_, err := run("dispatch", LuaDispatch(line))
+	_, err := Run("dispatch", LuaDispatch(line))
 	return err
 }
 

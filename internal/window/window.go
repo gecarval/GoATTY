@@ -78,11 +78,11 @@ type FontSizer interface {
 
 // Window is an open GoaTTY window. Its terminal can change while it is open
 // (switching sessions, task 3.5). Its methods are safe from any goroutine.
-type Window struct{ ww *win }
+type Window struct{ ww *Win }
 
-// win is the state of one open window. Fields without a note belong to the
+// Win is the state of one open window. Fields without a note belong to the
 // loop goroutine.
-type win struct {
+type Win struct {
 	opt      Options
 	cfg      *config.Config
 	bindings map[string]config.Binding
@@ -95,10 +95,10 @@ type win struct {
 	overlays []overlay // GoaTTY's UI over the terminal; the last one takes input
 
 	// Layout, in pixels and cells.
-	painter   painter
+	Painter   Painter
 	pxPerEm   float32
 	fontSize  *FontSize
-	pad       int
+	Pad       int
 	top       int // the grid's top: below the tab bar
 	cols      int
 	rows      int
@@ -109,7 +109,7 @@ type win struct {
 	// Input.
 	focused      bool
 	focusAsked   bool
-	sel          selection
+	sel          Selection
 	pendPaste    string // a multi-line paste waiting for Enter
 	lastInput    time.Time
 	defaultShape grid.CursorShape
@@ -125,11 +125,11 @@ type win struct {
 	pending atomic.Pointer[Terminal]   // the next terminal to show
 	current atomic.Pointer[Terminal]   // the terminal shown
 	tasksMu sync.Mutex
-	tasks   []func(*win) // run by the loop before its next frame
+	tasks   []func(*Win) // run by the loop before its next frame
 	redraw  *throttle
 	stop    chan struct{} // closed when the loop ends
 
-	reopens reopenLimit
+	reopens ReopenLimit
 }
 
 // mouseState tracks presses for clicks, double clicks and dragging.
@@ -168,7 +168,7 @@ func New(opt Options) *Window {
 	if fs == nil {
 		fs = NewFontSize(cfg.Font.Size)
 	}
-	ww := &win{
+	ww := &Win{
 		opt:          opt,
 		cfg:          cfg,
 		bindings:     cfg.Bindings(),
@@ -176,16 +176,16 @@ func New(opt Options) *Window {
 		fontSize:     fs,
 		title:        opt.Title,
 		defaultShape: cursorShapes[cfg.Window.CursorShape],
-		painter: painter{
-			shaper:      newShaper(),
-			faces:       newFaces(resolveFamily(cfg.Font.Family), cfg.Font.Emoji),
-			theme:       newTheme(cfg.Colors),
+		Painter: Painter{
+			Shaper:      NewShaper(),
+			Faces:       NewFaces(ResolveFamily(cfg.Font.Family), cfg.Font.Emoji),
+			Theme:       NewTheme(cfg.Colors),
 			noLigatures: !cfg.Font.Ligatures,
 		},
 		stop: make(chan struct{}),
 	}
 	ww.aw.Store(newGioWindow(opt.Title))
-	ww.redraw = newThrottle(frameInterval, func() { ww.gw().Invalidate() })
+	ww.redraw = NewThrottle(frameInterval, func() { ww.gw().Invalidate() })
 	fs.subscribe(ww.redraw.Kick)
 	return &Window{ww: ww}
 }
@@ -204,7 +204,7 @@ func newGioWindow(title string) *app.Window {
 }
 
 // gw is the Gio window: it changes when the window is reopened.
-func (ww *win) gw() *app.Window { return ww.aw.Load() }
+func (ww *Win) gw() *app.Window { return ww.aw.Load() }
 
 // Run shows term and runs the window until it closes.
 func (w *Window) Run(term Terminal) error {
@@ -236,8 +236,8 @@ func (w *Window) Close() {
 // Ask shows a yes/no question in a dialog over the middle of the window;
 // No is the default. answer runs on its own goroutine.
 func (w *Window) Ask(title, question string, answer func(yes bool)) {
-	w.ww.post(func(ww *win) {
-		ww.push(&dialogState{title: title, question: question, answer: answer, sel: 1})
+	w.ww.post(func(ww *Win) {
+		ww.push(&DialogState{Title: title, Question: question, answer: answer, Sel: 1})
 	})
 }
 
@@ -246,5 +246,5 @@ func (w *Window) Refresh() { w.ww.gw().Invalidate() }
 
 // Status shows a message in the status line for a few seconds.
 func (w *Window) Status(msg string) {
-	w.ww.post(func(ww *win) { ww.setStatus(msg) })
+	w.ww.post(func(ww *Win) { ww.setStatus(msg) })
 }

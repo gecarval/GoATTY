@@ -38,7 +38,7 @@ type source interface {
 type sess struct {
 	meta    session.Meta
 	main    *pane.Pane
-	lay     *layout // main plus helper panes: what windows show
+	lay     *Layout // main plus helper panes: what windows show
 	paneID  string
 	parent  *sess
 	subs    []*sess
@@ -87,7 +87,7 @@ func (se *sess) panes() []*pane.Pane {
 	}
 	ps := []*pane.Pane{se.main}
 	for _, h := range se.lay.helperList() {
-		ps = append(ps, h.pane)
+		ps = append(ps, h.Pane)
 	}
 	return ps
 }

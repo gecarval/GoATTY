@@ -9,8 +9,8 @@ import (
 	"time"
 )
 
-// send runs notify-send; tests replace it.
-var send = func(args ...string) ([]byte, error) {
+// NotifySend runs notify-send; tests replace it.
+var NotifySend = func(args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	return exec.CommandContext(ctx, "notify-send", args...).Output()
@@ -27,14 +27,14 @@ func Args(title, body string, withOpen bool) []string {
 
 // Send shows a notification without waiting.
 func Send(title, body string) {
-	go func() { _, _ = send(Args(title, body, false)...) }()
+	go func() { _, _ = NotifySend(Args(title, body, false)...) }()
 }
 
 // SendWithOpen shows a notification with an Open button; onOpen runs when it
 // is clicked.
 func SendWithOpen(title, body string, onOpen func()) {
 	go func() {
-		out, err := send(Args(title, body, true)...)
+		out, err := NotifySend(Args(title, body, true)...)
 		if err == nil && strings.TrimSpace(string(out)) == "focus" && onOpen != nil {
 			onOpen()
 		}

@@ -18,7 +18,7 @@ import (
 // the program in the terminal.
 
 // handleEvents reads this frame's input.
-func (ww *win) handleEvents(gtx contextLike) {
+func (ww *Win) handleEvents(gtx contextLike) {
 	const allMods = key.ModCtrl | key.ModShift | key.ModAlt | key.ModSuper
 	filters := []event.Filter{
 		key.FocusFilter{Target: ww.tag},
@@ -65,7 +65,7 @@ func (ww *win) handleEvents(gtx contextLike) {
 
 // onKey routes a key press. Printable keys reach the program as text
 // (onText); here they only matter to overlays and shortcuts.
-func (ww *win) onKey(gtx contextLike, e key.Event) {
+func (ww *Win) onKey(gtx contextLike, e key.Event) {
 	if o := ww.topOverlay(); o != nil {
 		o.onKey(ww, e)
 		return
@@ -78,13 +78,13 @@ func (ww *win) onKey(gtx contextLike, e key.Event) {
 		ww.runAction(gtx, a)
 		return
 	}
-	if k, ok := keyFor(e); ok {
+	if k, ok := KeyFor(e); ok {
 		ww.term.Key(k)
 	}
 }
 
 // onText routes typed text: to the top overlay, else to the program.
-func (ww *win) onText(text string) {
+func (ww *Win) onText(text string) {
 	if o := ww.topOverlay(); o != nil {
 		o.onText(ww, text)
 		return
@@ -99,7 +99,7 @@ func (ww *win) onText(text string) {
 
 // onPointerEvent routes the mouse: to the top overlay, to the tab bar, else
 // to the terminal (mouse.go).
-func (ww *win) onPointerEvent(gtx contextLike, e pointer.Event) {
+func (ww *Win) onPointerEvent(gtx contextLike, e pointer.Event) {
 	if o := ww.topOverlay(); o != nil {
 		o.onPointer(ww, e)
 		return
@@ -114,7 +114,7 @@ func (ww *win) onPointerEvent(gtx contextLike, e pointer.Event) {
 }
 
 // confirmPaste answers the question about a multi-line paste.
-func (ww *win) confirmPaste(e key.Event) {
+func (ww *Win) confirmPaste(e key.Event) {
 	switch e.Name {
 	case key.NameReturn, key.NameEnter:
 		ww.term.Paste(ww.pendPaste)
@@ -126,8 +126,8 @@ func (ww *win) confirmPaste(e key.Event) {
 }
 
 // action returns the shortcut a key press matches, or "".
-func (ww *win) action(e key.Event) string {
-	b := shortcutOf(e)
+func (ww *Win) action(e key.Event) string {
+	b := ShortcutOf(e)
 	for name, bb := range ww.bindings {
 		if !bb.Off() && bb == b {
 			return name
@@ -138,22 +138,22 @@ func (ww *win) action(e key.Event) string {
 
 // windowActions are the shortcuts the window carries out itself. Any other
 // action goes to Options.OnAction.
-var windowActions = map[string]func(ww *win, gtx contextLike){
-	"copy":             (*win).copySelection,
-	"paste":            func(ww *win, gtx contextLike) { gtx.execute(clipboard.ReadCmd{Tag: ww.tag}) },
-	"scroll_line_up":   func(ww *win, _ contextLike) { ww.term.ScrollBy(1) },
-	"scroll_line_down": func(ww *win, _ contextLike) { ww.term.ScrollBy(-1) },
-	"scroll_page_up":   func(ww *win, _ contextLike) { ww.term.ScrollBy(ww.page()) },
-	"scroll_page_down": func(ww *win, _ contextLike) { ww.term.ScrollBy(-ww.page()) },
-	"scroll_top":       func(ww *win, _ contextLike) { ww.term.ScrollTo(1 << 30) },
-	"scroll_bottom":    func(ww *win, _ contextLike) { ww.term.ScrollTo(0) },
-	"font_bigger":      func(ww *win, _ contextLike) { ww.changeFont(1, false) },
-	"font_smaller":     func(ww *win, _ contextLike) { ww.changeFont(-1, false) },
-	"font_reset":       func(ww *win, _ contextLike) { ww.changeFont(0, true) },
+var windowActions = map[string]func(ww *Win, gtx contextLike){
+	"copy":             (*Win).copySelection,
+	"paste":            func(ww *Win, gtx contextLike) { gtx.execute(clipboard.ReadCmd{Tag: ww.tag}) },
+	"scroll_line_up":   func(ww *Win, _ contextLike) { ww.term.ScrollBy(1) },
+	"scroll_line_down": func(ww *Win, _ contextLike) { ww.term.ScrollBy(-1) },
+	"scroll_page_up":   func(ww *Win, _ contextLike) { ww.term.ScrollBy(ww.page()) },
+	"scroll_page_down": func(ww *Win, _ contextLike) { ww.term.ScrollBy(-ww.page()) },
+	"scroll_top":       func(ww *Win, _ contextLike) { ww.term.ScrollTo(1 << 30) },
+	"scroll_bottom":    func(ww *Win, _ contextLike) { ww.term.ScrollTo(0) },
+	"font_bigger":      func(ww *Win, _ contextLike) { ww.changeFont(1, false) },
+	"font_smaller":     func(ww *Win, _ contextLike) { ww.changeFont(-1, false) },
+	"font_reset":       func(ww *Win, _ contextLike) { ww.changeFont(0, true) },
 }
 
 // runAction carries out a shortcut.
-func (ww *win) runAction(gtx contextLike, a string) {
+func (ww *Win) runAction(gtx contextLike, a string) {
 	if do, ok := windowActions[a]; ok {
 		do(ww, gtx)
 		return
@@ -169,18 +169,18 @@ func (ww *win) runAction(gtx contextLike, a string) {
 }
 
 // page is how many lines a page scroll moves.
-func (ww *win) page() int { return max(ww.rows-1, 1) }
+func (ww *Win) page() int { return max(ww.rows-1, 1) }
 
 // helpLine is the short help shown when no help menu is available.
 const helpLine = "C-S-c copy · C-S-v paste · C-S-↑/↓ scroll · C-S-=/- font · C-S-s sessions"
 
 // copySelection copies the selection to the configured targets.
-func (ww *win) copySelection(gtx contextLike) {
-	r := ww.sel.rangeOn(ww.scr)
-	if !r.ok {
+func (ww *Win) copySelection(gtx contextLike) {
+	r := ww.sel.RangeOn(ww.scr)
+	if !r.OK {
 		return
 	}
-	text := ww.term.Text(r.a, r.b)
+	text := ww.term.Text(r.A, r.B)
 	if text == "" {
 		return
 	}
@@ -195,7 +195,7 @@ func (ww *win) copySelection(gtx contextLike) {
 }
 
 // paste sends text, after confirmation when configured (task 1.11).
-func (ww *win) paste(text string) {
+func (ww *Win) paste(text string) {
 	if text == "" {
 		return
 	}

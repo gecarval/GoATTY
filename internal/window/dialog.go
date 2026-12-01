@@ -17,18 +17,18 @@ import (
 // Yes / No buttons. y, n and Esc answer; ←/→/Tab pick a button and Enter
 // presses it; a click on a button presses it.
 
-// dialogState is an open yes/no question.
-type dialogState struct {
-	title    string
-	question string
+// DialogState is an open yes/no question.
+type DialogState struct {
+	Title    string
+	Question string
 	answer   func(bool)
-	sel      int // 0 Yes, 1 No (the default)
+	Sel      int // 0 Yes, 1 No (the default)
 	// Where the buttons were drawn, in window pixels, for clicks.
 	yesRect, noRect image.Rectangle
 }
 
-// wrap breaks text into lines of at most width runes, at spaces.
-func wrap(text string, width int) []string {
+// Wrap breaks text into lines of at most width runes, at spaces.
+func Wrap(text string, width int) []string {
 	var out []string
 	for _, para := range strings.Split(text, "\n") {
 		line := ""
@@ -60,11 +60,11 @@ func put(scr *grid.Screen, x, y int, s string, c grid.Cell) int {
 	return x
 }
 
-// dialogScreen lays the dialog out as cells, which the painter draws like
+// DialogScreen lays the dialog out as cells, which the painter draws like
 // any terminal: borders come out cell-exact through the box-drawing code.
-func dialogScreen(q *dialogState, maxCols int) (*grid.Screen, int, int, int) {
-	inner := min(max(44, utf8.RuneCountInString(q.title)+8), maxCols-4)
-	body := wrap(q.question, inner-4)
+func DialogScreen(q *DialogState, maxCols int) (*grid.Screen, int, int, int) {
+	inner := min(max(44, utf8.RuneCountInString(q.Title)+8), maxCols-4)
+	body := Wrap(q.Question, inner-4)
 	for _, l := range body {
 		inner = max(inner, min(utf8.RuneCountInString(l)+4, maxCols-4))
 	}
@@ -93,7 +93,7 @@ func dialogScreen(q *dialogState, maxCols int) (*grid.Screen, int, int, int) {
 	title.Attr = grid.Bold
 	// btop frames titles as ┐title┌ and hints as ┘hint└.
 	x := put(scr, 2, 0, "┐", accent)
-	x = put(scr, x, 0, q.title, title)
+	x = put(scr, x, 0, q.Title, title)
 	put(scr, x, 0, "┌", accent)
 	hint := grid.Cell{FG: grid.Indexed(8), BG: bg}
 	x = put(scr, 2, h-1, "┘", accent)
@@ -115,16 +115,16 @@ func dialogScreen(q *dialogState, maxCols int) (*grid.Screen, int, int, int) {
 		}
 		put(scr, x, by, label, c)
 	}
-	btn(bx, yes, q.sel == 0)
-	btn(bx+len(yes)+gap, no, q.sel == 1)
+	btn(bx, yes, q.Sel == 0)
+	btn(bx+len(yes)+gap, no, q.Sel == 1)
 	return scr, bx, bx + len(yes) + gap, by
 }
 
-// draw draws the dialog in the middle of the window and remembers where
+// Draw draws the dialog in the middle of the window and remembers where
 // its buttons are, for clicks.
-func (q *dialogState) draw(ww *win, ops *op.Ops, size image.Point) {
-	cw, ch := ww.painter.m.cellW, ww.painter.m.cellH
-	scr, yesX, noX, by := dialogScreen(q, max(size.X/cw, 20))
+func (q *DialogState) Draw(ww *Win, ops *op.Ops, size image.Point) {
+	cw, ch := ww.Painter.M.CellW, ww.Painter.M.CellH
+	scr, yesX, noX, by := DialogScreen(q, max(size.X/cw, 20))
 	origin := ww.drawOverlay(ops, size, scr, false)
 	q.yesRect = image.Rect(origin.X+yesX*cw, origin.Y+by*ch, origin.X+(yesX+7)*cw, origin.Y+(by+1)*ch)
 	q.noRect = image.Rect(origin.X+noX*cw, origin.Y+by*ch, origin.X+(noX+6)*cw, origin.Y+(by+1)*ch)
@@ -132,7 +132,7 @@ func (q *dialogState) draw(ww *win, ops *op.Ops, size image.Point) {
 
 // onKey: y, n and Esc answer; ←/→/Tab move between the buttons; Enter and
 // Space press the chosen one.
-func (q *dialogState) onKey(ww *win, e key.Event) {
+func (q *DialogState) onKey(ww *Win, e key.Event) {
 	if isModifierKey(e.Name) {
 		return
 	}
@@ -143,18 +143,18 @@ func (q *dialogState) onKey(ww *win, e key.Event) {
 	case e.Name == "N" && plain, e.Name == key.NameEscape:
 		q.answerWith(ww, false)
 	case e.Name == key.NameLeftArrow, e.Name == key.NameRightArrow, e.Name == key.NameTab:
-		q.sel = 1 - q.sel
+		q.Sel = 1 - q.Sel
 		ww.redraw.Kick()
 	case e.Name == key.NameReturn, e.Name == key.NameEnter, e.Name == key.NameSpace:
-		q.answerWith(ww, q.sel == 0)
+		q.answerWith(ww, q.Sel == 0)
 	}
 }
 
 // onText ignores typing: the dialog answers to keys only.
-func (q *dialogState) onText(*win, string) {}
+func (q *DialogState) onText(*Win, string) {}
 
 // onPointer presses the button under a click.
-func (q *dialogState) onPointer(ww *win, e pointer.Event) {
+func (q *DialogState) onPointer(ww *Win, e pointer.Event) {
 	if e.Kind != pointer.Press {
 		return
 	}
@@ -167,11 +167,11 @@ func (q *dialogState) onPointer(ww *win, e pointer.Event) {
 	}
 }
 
-func (q *dialogState) closed() {}
+func (q *DialogState) closed() {}
 
 // answerWith closes the dialog and hands the answer to its caller, off the
 // window's loop.
-func (q *dialogState) answerWith(ww *win, yes bool) {
+func (q *DialogState) answerWith(ww *Win, yes bool) {
 	ww.dismiss(q)
 	if q.answer != nil {
 		go q.answer(yes)

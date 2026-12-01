@@ -47,7 +47,7 @@ func (s *Server) isAgentCommand(cmd string) (string, bool) {
 
 // openHelper opens a helper pane in a session running command (a shell when
 // empty), for reason, opened by by. Loop only.
-func (s *Server) openHelper(se *sess, command, reason, by string) (*helper, error) {
+func (s *Server) openHelper(se *sess, command, reason, by string) (*Helper, error) {
 	if se.lay == nil {
 		return nil, errors.New("this session has no terminal")
 	}
@@ -73,13 +73,13 @@ func (s *Server) openHelper(se *sess, command, reason, by string) (*helper, erro
 	if pr, err := se.main.Foreground(); err == nil && pr.Cwd != "" {
 		cwd = pr.Cwd
 	}
-	h := &helper{command: command, reason: reason, by: by, done: make(chan helperResult, 1)}
+	h := &Helper{Command: command, Reason: reason, by: by, done: make(chan helperResult, 1)}
 	p, id, err := s.startPane(se, argv, cwd, 80, 5, false, func(id string, code int) { s.helperExited(se, id, code) })
 	if err != nil {
 		return nil, err
 	}
-	h.pane, h.id = p, id
-	se.lay.addHelper(h)
+	h.Pane, h.id = p, id
+	se.lay.AddHelper(h)
 	se.kick()
 	s.log.Printf("session %s: helper pane %s opened by %s: %q", se.meta.Name, id, by, command)
 	if by != "you" {
@@ -105,9 +105,9 @@ func (s *Server) helperExited(se *sess, id string, code int) {
 	s.log.Printf("session %s: helper pane %s exited with %d", se.meta.Name, id, code)
 	s.recordHelper(se, h, code)
 	if s.hooks.HelperDone != nil {
-		s.hooks.HelperDone(se.meta.ID, h.command, h.by, code)
+		s.hooks.HelperDone(se.meta.ID, h.Command, h.by, code)
 	}
-	h.done <- helperResult{code: code, tail: tailOf(h.pane, 20)}
+	h.done <- helperResult{code: code, tail: tailOf(h.Pane, 20)}
 	se.kick()
 }
 
@@ -122,7 +122,7 @@ func (s *Server) paneAction(se *sess, name string) error {
 		if h == nil {
 			return errors.New("no helper pane is focused")
 		}
-		h.pane.Close()
+		h.Pane.Close()
 		return nil
 	case "next_pane":
 		se.lay.cycle(+1)
@@ -151,7 +151,7 @@ func (s *Server) OpenInputPane(ctx context.Context, callerKey, command, reason s
 	if err != nil {
 		return InputResult{}, err
 	}
-	var h *helper
+	var h *Helper
 	var oerr error
 	if err := s.ask(ctx, func() {
 		se := s.find(caller.SessionID)
@@ -170,13 +170,13 @@ func (s *Server) OpenInputPane(ctx context.Context, callerKey, command, reason s
 	case r := <-h.done:
 		return InputResult{ExitCode: r.code, LastLines: s.redactText(r.tail)}, nil
 	case <-ctx.Done():
-		h.pane.Close() // the agent gave up: don't leave the prompt open
+		h.Pane.Close() // the agent gave up: don't leave the prompt open
 		return InputResult{}, ctx.Err()
 	}
 }
 
 // focusHelper focuses the helper pane.
-func (l *layout) focusHelper() {
+func (l *Layout) focusHelper() {
 	l.mu.Lock()
 	if len(l.helpers) > 0 {
 		l.focus = len(l.helpers)

@@ -17,14 +17,14 @@ import (
 
 // theme holds the resolved colours.
 type theme struct {
-	fg, bg, cursor, selection color.NRGBA
+	fg, Bg, cursor, selection color.NRGBA
 	palette                   [256]color.NRGBA
 }
 
-func newTheme(c config.Colors) theme {
+func NewTheme(c config.Colors) theme {
 	var t theme
 	t.fg, _ = config.ParseColor(c.Foreground)
-	t.bg, _ = config.ParseColor(c.Background)
+	t.Bg, _ = config.ParseColor(c.Background)
 	t.cursor, _ = config.ParseColor(c.Cursor)
 	t.selection, _ = config.ParseColor(c.Selection)
 	for i := 0; i < 16 && i < len(c.Palette); i++ {
@@ -63,7 +63,7 @@ func (t *theme) color(c grid.Color, def color.NRGBA) color.NRGBA {
 // video, faint and selection.
 func (t *theme) cellColors(c grid.Cell, selected bool) (fg, bg color.NRGBA, bgSet bool) {
 	fg = t.color(c.FG, t.fg)
-	bg = t.color(c.BG, t.bg)
+	bg = t.color(c.BG, t.Bg)
 	bgSet = !c.BG.IsDefault()
 	if c.Attr&grid.Reverse != 0 {
 		fg, bg, bgSet = bg, fg, true
@@ -77,39 +77,39 @@ func (t *theme) cellColors(c grid.Cell, selected bool) (fg, bg color.NRGBA, bgSe
 	return fg, bg, bgSet
 }
 
-// painter draws a grid.Screen.
-type painter struct {
-	shaper *text.Shaper
-	faces  faces
-	m      metrics
-	theme  theme
+// Painter draws a grid.Screen.
+type Painter struct {
+	Shaper *text.Shaper
+	Faces  faces
+	M      metrics
+	Theme  theme
 	glyphs []text.Glyph // reused between runs
 	// noLigatures shapes every cell on its own, so -> and != never join.
 	noLigatures bool
 	pics        map[uint32]picOp
 }
 
-func fillRect(ops *op.Ops, r image.Rectangle, c color.NRGBA) {
+func FillRect(ops *op.Ops, r image.Rectangle, c color.NRGBA) {
 	paint.FillShape(ops, c, clip.Rect(r).Op())
 }
 
 // selection is a normalised selection range in absolute lines, or empty.
-type selRange struct {
-	a, b input.Pos
-	ok   bool
+type SelRange struct {
+	A, B input.Pos
+	OK   bool
 }
 
-func (s selRange) contains(line, col int) bool {
-	if !s.ok {
+func (s SelRange) contains(line, col int) bool {
+	if !s.OK {
 		return false
 	}
 	p := input.Pos{Line: line, Col: col}
-	return !p.Before(s.a) && !s.b.Before(p)
+	return !p.Before(s.A) && !s.B.Before(p)
 }
 
-// draw paints the screen with its top-left cell at origin.
-func (p *painter) draw(ops *op.Ops, s *grid.Screen, origin image.Point, sel selRange, cursorOn, focused bool) {
-	cw, ch := p.m.cellW, p.m.cellH
+// Draw paints the screen with its top-left cell at origin.
+func (p *Painter) Draw(ops *op.Ops, s *grid.Screen, origin image.Point, sel SelRange, cursorOn, focused bool) {
+	cw, ch := p.M.CellW, p.M.CellH
 	top := s.History - s.Scroll // absolute line of row 0
 
 	for y := range s.Rows {
@@ -121,10 +121,10 @@ func (p *painter) draw(ops *op.Ops, s *grid.Screen, origin image.Point, sel selR
 			var bg color.NRGBA
 			set := false
 			if x < s.Cols {
-				_, bg, set = p.theme.cellColors(row[x], sel.contains(top+y, x))
+				_, bg, set = p.Theme.cellColors(row[x], sel.contains(top+y, x))
 			}
 			if inRun && (!set || bg != runBG) {
-				fillRect(ops, image.Rect(origin.X+start*cw, y0, origin.X+x*cw, y0+ch), runBG)
+				FillRect(ops, image.Rect(origin.X+start*cw, y0, origin.X+x*cw, y0+ch), runBG)
 				inRun = false
 			}
 			if set && !inRun {
@@ -147,7 +147,7 @@ type runStyle struct {
 
 // drawText shapes each row in runs of one style and puts every glyph on its
 // cell's column, so fallback fonts and ligatures stay on the grid.
-func (p *painter) drawText(ops *op.Ops, row []grid.Cell, origin image.Point, y0, line int, sel selRange) {
+func (p *Painter) drawText(ops *op.Ops, row []grid.Cell, origin image.Point, y0, line int, sel SelRange) {
 	var (
 		buf   []rune
 		cols  []int
@@ -163,18 +163,18 @@ func (p *painter) drawText(ops *op.Ops, row []grid.Cell, origin image.Point, y0,
 		if c.Cont {
 			continue
 		}
-		fg, _, _ := p.theme.cellColors(c, sel.contains(line, x))
+		fg, _, _ := p.Theme.cellColors(c, sel.contains(line, x))
 		st := runStyle{fg: fg, bold: c.Attr&grid.Bold != 0, italic: c.Attr&grid.Italic != 0}
 		txt := c.Text
 		if txt == "" || c.Attr&grid.Conceal != 0 {
 			txt = " "
 		}
-		if rs := []rune(txt); len(rs) == 1 && cellDrawn(rs[0]) {
-			w := p.m.cellW
+		if rs := []rune(txt); len(rs) == 1 && CellDrawn(rs[0]) {
+			w := p.M.CellW
 			if c.Wide {
 				w *= 2
 			}
-			drawCellGlyph(ops, rs[0], origin.X+x*p.m.cellW, y0, w, p.m.cellH, fg)
+			drawCellGlyph(ops, rs[0], origin.X+x*p.M.CellW, y0, w, p.M.CellH, fg)
 			txt = " " // keep the run's columns; the shape is drawn
 		}
 		if st != style || p.noLigatures {
@@ -185,13 +185,13 @@ func (p *painter) drawText(ops *op.Ops, row []grid.Cell, origin image.Point, y0,
 			buf = append(buf, r)
 			cols = append(cols, x)
 		}
-		p.drawDecorations(ops, c, fg, origin.X+x*p.m.cellW, y0)
+		p.drawDecorations(ops, c, fg, origin.X+x*p.M.CellW, y0)
 	}
 	flush()
 }
 
 // drawRun shapes one run and paints it.
-func (p *painter) drawRun(ops *op.Ops, s string, cols []int, st runStyle, x0, y0 int) {
+func (p *Painter) drawRun(ops *op.Ops, s string, cols []int, st runStyle, x0, y0 int) {
 	allSpace := true
 	for _, r := range s {
 		if r != ' ' {
@@ -202,15 +202,15 @@ func (p *painter) drawRun(ops *op.Ops, s string, cols []int, st runStyle, x0, y0
 	if allSpace {
 		return
 	}
-	p.shaper.LayoutString(text.Parameters{
-		Font:     p.faces.pick(st.bold, st.italic),
-		PxPerEm:  p.m.pxPerEm,
+	p.Shaper.LayoutString(text.Parameters{
+		Font:     p.Faces.pick(st.bold, st.italic),
+		PxPerEm:  p.M.pxPerEm,
 		MaxWidth: 1 << 24,
 		MaxLines: 1,
 	}, s)
 	gs := p.glyphs[:0]
 	runeIdx, clusterStart := 0, 0
-	for g, ok := p.shaper.NextGlyph(); ok; g, ok = p.shaper.NextGlyph() {
+	for g, ok := p.Shaper.NextGlyph(); ok; g, ok = p.Shaper.NextGlyph() {
 		gs = append(gs, g)
 		if g.Flags&text.FlagClusterBreak == 0 {
 			continue
@@ -218,7 +218,7 @@ func (p *painter) drawRun(ops *op.Ops, s string, cols []int, st runStyle, x0, y0
 		col := cols[min(runeIdx, len(cols)-1)]
 		base := gs[clusterStart].X
 		for i := clusterStart; i < len(gs); i++ {
-			gs[i].X = fixed.I(col*p.m.cellW) + gs[i].X - base
+			gs[i].X = fixed.I(col*p.M.CellW) + gs[i].X - base
 		}
 		runeIdx += int(g.Runes)
 		clusterStart = len(gs)
@@ -227,43 +227,43 @@ func (p *painter) drawRun(ops *op.Ops, s string, cols []int, st runStyle, x0, y0
 	if len(gs) == 0 {
 		return
 	}
-	off := op.Offset(image.Pt(x0+gs[0].X.Round(), y0+p.m.baseline)).Push(ops)
-	outline := clip.Outline{Path: p.shaper.Shape(gs)}.Op().Push(ops)
+	off := op.Offset(image.Pt(x0+gs[0].X.Round(), y0+p.M.baseline)).Push(ops)
+	outline := clip.Outline{Path: p.Shaper.Shape(gs)}.Op().Push(ops)
 	paint.ColorOp{Color: st.fg}.Add(ops)
 	paint.PaintOp{}.Add(ops)
 	outline.Pop()
-	if call := p.shaper.Bitmaps(gs); call != (op.CallOp{}) {
+	if call := p.Shaper.Bitmaps(gs); call != (op.CallOp{}) {
 		call.Add(ops)
 	}
 	off.Pop()
 }
 
 // drawDecorations draws underlines and strike-through for one cell.
-func (p *painter) drawDecorations(ops *op.Ops, c grid.Cell, fg color.NRGBA, x, y0 int) {
+func (p *Painter) drawDecorations(ops *op.Ops, c grid.Cell, fg color.NRGBA, x, y0 int) {
 	if c.Attr&(grid.AnyUnderline|grid.Strike) == 0 {
 		return
 	}
-	w := p.m.cellW
+	w := p.M.CellW
 	if c.Wide {
 		w *= 2
 	}
-	thick := max(p.m.cellH/16, 1)
+	thick := max(p.M.CellH/16, 1)
 	ul := fg
 	if !c.UL.IsDefault() {
-		ul = p.theme.color(c.UL, fg)
+		ul = p.Theme.color(c.UL, fg)
 	}
-	under := y0 + p.m.baseline + max(thick, (p.m.cellH-p.m.baseline)/3)
+	under := y0 + p.M.baseline + max(thick, (p.M.CellH-p.M.baseline)/3)
 	switch {
 	case c.Attr&grid.DoubleUnderline != 0:
-		fillRect(ops, image.Rect(x, under, x+w, under+thick), ul)
-		fillRect(ops, image.Rect(x, under+2*thick, x+w, under+3*thick), ul)
+		FillRect(ops, image.Rect(x, under, x+w, under+thick), ul)
+		FillRect(ops, image.Rect(x, under+2*thick, x+w, under+3*thick), ul)
 	case c.Attr&grid.CurlyUnderline != 0:
 		for i := 0; i < w; i += 2 {
 			dy := 0
 			if (i/2)%2 == 1 {
 				dy = thick
 			}
-			fillRect(ops, image.Rect(x+i, under+dy, x+i+2, under+dy+thick), ul)
+			FillRect(ops, image.Rect(x+i, under+dy, x+i+2, under+dy+thick), ul)
 		}
 	case c.Attr&(grid.DottedUnderline|grid.DashedUnderline) != 0:
 		step := 2
@@ -271,20 +271,20 @@ func (p *painter) drawDecorations(ops *op.Ops, c grid.Cell, fg color.NRGBA, x, y
 			step = 4
 		}
 		for i := 0; i < w; i += 2 * step {
-			fillRect(ops, image.Rect(x+i, under, x+min(i+step, w), under+thick), ul)
+			FillRect(ops, image.Rect(x+i, under, x+min(i+step, w), under+thick), ul)
 		}
 	case c.Attr&grid.Underline != 0:
-		fillRect(ops, image.Rect(x, under, x+w, under+thick), ul)
+		FillRect(ops, image.Rect(x, under, x+w, under+thick), ul)
 	}
 	if c.Attr&grid.Strike != 0 {
-		mid := y0 + p.m.cellH/2
-		fillRect(ops, image.Rect(x, mid, x+w, mid+thick), fg)
+		mid := y0 + p.M.CellH/2
+		FillRect(ops, image.Rect(x, mid, x+w, mid+thick), fg)
 	}
 }
 
 // drawCursor draws the cursor in its shape; an unfocused window shows a
 // hollow block.
-func (p *painter) drawCursor(ops *op.Ops, s *grid.Screen, origin image.Point, on, focused bool) {
+func (p *Painter) drawCursor(ops *op.Ops, s *grid.Screen, origin image.Point, on, focused bool) {
 	if !on && focused {
 		return
 	}
@@ -292,32 +292,32 @@ func (p *painter) drawCursor(ops *op.Ops, s *grid.Screen, origin image.Point, on
 	if c.Y < 0 || c.Y >= s.Rows || c.X < 0 || c.X >= s.Cols {
 		return
 	}
-	cw, ch := p.m.cellW, p.m.cellH
+	cw, ch := p.M.CellW, p.M.CellH
 	x0, y0 := origin.X+c.X*cw, origin.Y+c.Y*ch
 	if s.At(c.X, c.Y).Wide {
 		cw *= 2
 	}
 	thick := max(ch/12, 1)
-	col := p.theme.cursor
+	col := p.Theme.cursor
 	if !focused {
-		fillRect(ops, image.Rect(x0, y0, x0+cw, y0+thick), col)
-		fillRect(ops, image.Rect(x0, y0+ch-thick, x0+cw, y0+ch), col)
-		fillRect(ops, image.Rect(x0, y0, x0+thick, y0+ch), col)
-		fillRect(ops, image.Rect(x0+cw-thick, y0, x0+cw, y0+ch), col)
+		FillRect(ops, image.Rect(x0, y0, x0+cw, y0+thick), col)
+		FillRect(ops, image.Rect(x0, y0+ch-thick, x0+cw, y0+ch), col)
+		FillRect(ops, image.Rect(x0, y0, x0+thick, y0+ch), col)
+		FillRect(ops, image.Rect(x0+cw-thick, y0, x0+cw, y0+ch), col)
 		return
 	}
 	switch c.Shape {
 	case grid.CursorBar:
-		fillRect(ops, image.Rect(x0, y0, x0+max(thick, 2), y0+ch), col)
+		FillRect(ops, image.Rect(x0, y0, x0+max(thick, 2), y0+ch), col)
 	case grid.CursorUnderline:
-		fillRect(ops, image.Rect(x0, y0+ch-max(thick, 2), x0+cw, y0+ch), col)
+		FillRect(ops, image.Rect(x0, y0+ch-max(thick, 2), x0+cw, y0+ch), col)
 	default:
-		fillRect(ops, image.Rect(x0, y0, x0+cw, y0+ch), col)
+		FillRect(ops, image.Rect(x0, y0, x0+cw, y0+ch), col)
 		// Redraw the character under the block in the background colour.
 		cell := s.At(c.X, c.Y)
 		if cell.Text != "" {
 			p.drawRun(ops, cell.Text, make([]int, len([]rune(cell.Text))),
-				runStyle{fg: p.theme.bg, bold: cell.Attr&grid.Bold != 0, italic: cell.Attr&grid.Italic != 0},
+				runStyle{fg: p.Theme.Bg, bold: cell.Attr&grid.Bold != 0, italic: cell.Attr&grid.Italic != 0},
 				x0, y0)
 		}
 	}

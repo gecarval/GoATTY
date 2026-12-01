@@ -32,7 +32,7 @@ type pointerAt struct {
 }
 
 // onPointer handles the mouse over the grid.
-func (ww *win) onPointer(gtx contextLike, e pointer.Event) {
+func (ww *Win) onPointer(gtx contextLike, e pointer.Event) {
 	x, y := ww.cellAt(e.Position)
 	row := min(max(y, 0), ww.scr.Rows-1)
 	at := pointerAt{x: x, y: y, row: row, mods: inputMods(e.Modifiers),
@@ -52,7 +52,7 @@ func (ww *win) onPointer(gtx contextLike, e pointer.Event) {
 }
 
 // toProgram forwards a press, drag, release or move to the program.
-func (ww *win) toProgram(e pointer.Event, at pointerAt) {
+func (ww *Win) toProgram(e pointer.Event, at pointerAt) {
 	m := input.Mouse{X: at.x, Y: at.row, Mod: at.mods}
 	switch e.Kind {
 	case pointer.Press:
@@ -74,7 +74,7 @@ func (ww *win) toProgram(e pointer.Event, at pointerAt) {
 // onSelect selects with the left button (one, two or three clicks: by
 // character, word or line), scrolls while dragging past the grid, and
 // pastes the primary selection on a middle click.
-func (ww *win) onSelect(gtx contextLike, e pointer.Event, at pointerAt) {
+func (ww *Win) onSelect(gtx contextLike, e pointer.Event, at pointerAt) {
 	switch e.Kind {
 	case pointer.Press:
 		btn := pointerButton(e.Buttons)
@@ -99,15 +99,15 @@ func (ww *win) onSelect(gtx contextLike, e pointer.Event, at pointerAt) {
 		case at.y >= ww.scr.Rows:
 			ww.term.ScrollBy(-1)
 		}
-		if at.abs != ww.sel.head || ww.sel.mode != selChar {
-			ww.sel.head = at.abs
-			ww.sel.active = true
+		if at.abs != ww.sel.Head || ww.sel.Mode != selChar {
+			ww.sel.Head = at.abs
+			ww.sel.Active = true
 			ww.redraw.Kick()
 		}
 	case pointer.Release:
 		if ww.sel.dragging {
 			ww.sel.dragging = false
-			if ww.sel.active {
+			if ww.sel.Active {
 				ww.afterSelect(gtx)
 			}
 		}
@@ -116,7 +116,7 @@ func (ww *win) onSelect(gtx contextLike, e pointer.Event, at pointerAt) {
 }
 
 // startSelection begins a selection, counting repeated clicks on one cell.
-func (ww *win) startSelection(gtx contextLike, at pointerAt) {
+func (ww *Win) startSelection(gtx contextLike, at pointerAt) {
 	now := time.Now()
 	cell := image.Pt(at.x, at.row)
 	if now.Sub(ww.mouse.lastClick) < doubleClick && ww.mouse.clickPos == cell {
@@ -125,12 +125,12 @@ func (ww *win) startSelection(gtx contextLike, at pointerAt) {
 		ww.mouse.clicks = 1
 	}
 	ww.mouse.lastClick, ww.mouse.clickPos = now, cell
-	ww.sel = selection{
-		active:   ww.mouse.clicks > 1,
+	ww.sel = Selection{
+		Active:   ww.mouse.clicks > 1,
 		dragging: true,
-		mode:     selMode(ww.mouse.clicks - 1),
-		anchor:   at.abs,
-		head:     at.abs,
+		Mode:     selMode(ww.mouse.clicks - 1),
+		Anchor:   at.abs,
+		Head:     at.abs,
 	}
 	if ww.mouse.clicks > 1 {
 		ww.afterSelect(gtx)
@@ -140,7 +140,7 @@ func (ww *win) startSelection(gtx contextLike, at pointerAt) {
 // onWheel scrolls: the program's wheel when it reports the mouse, arrows
 // for a full-screen program that doesn't (xterm's alternate scroll mode),
 // else the scrollback.
-func (ww *win) onWheel(e pointer.Event, at pointerAt) {
+func (ww *Win) onWheel(e pointer.Event, at pointerAt) {
 	ww.mouse.scrollAcc += e.Scroll.Y
 	lines := int(ww.mouse.scrollAcc / pxPerLine)
 	if lines == 0 {
@@ -170,7 +170,7 @@ func (ww *win) onWheel(e pointer.Event, at pointerAt) {
 }
 
 // afterSelect copies a finished selection when copy on select is on.
-func (ww *win) afterSelect(gtx contextLike) {
+func (ww *Win) afterSelect(gtx contextLike) {
 	if ww.cfg.Clipboard.CopyOnSelect {
 		ww.copySelection(gtx)
 	}
@@ -178,9 +178,9 @@ func (ww *win) afterSelect(gtx contextLike) {
 
 // cellAt converts a pointer position to a cell, clamped to the screen's
 // columns; y is -1 above the grid.
-func (ww *win) cellAt(p f32.Point) (x, y int) {
-	x = (int(p.X) - ww.pad) / ww.painter.m.cellW
-	y = (int(p.Y) - ww.top) / ww.painter.m.cellH
+func (ww *Win) cellAt(p f32.Point) (x, y int) {
+	x = (int(p.X) - ww.Pad) / ww.Painter.M.CellW
+	y = (int(p.Y) - ww.top) / ww.Painter.M.CellH
 	if int(p.Y) < ww.top {
 		y = -1
 	}
