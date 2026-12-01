@@ -92,9 +92,11 @@ This is non-negotiable. **For every problem you find, add a test that covers it*
 and where you can, tests for the neighbouring cases too, so the same class of
 bug can't sneak back through a slightly different door.
 
-- Tests that use only a package's exported API live in `unit_test/<package>/`;
-  tests that need its internals live next to the code as `*_test.go` files
-  (standard `go test`, which only lets a package's own folder see them).
+- Every test lives in `unit_test/<package>/`, as an external
+  `<package>_test` package that imports the code it tests. Don't put
+  `*_test.go` files next to the code. If a test needs something the package
+  doesn't export, export it: everything is under `internal/`, so nothing
+  outside the module can import it.
 - Bubble Tea models are plain values, so test them directly: feed a message to
   `Update`, then assert on the returned model, the returned `tea.Cmd`, and the
   content of `View()`.

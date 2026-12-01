@@ -192,7 +192,8 @@ make check   # build, vet both renderers, gofmt, go test -race, go mod tidy
 <summary>Project layout</summary>
 
 ```
-cmd/goatty/            the CLI, and the controller wiring a window to the server
+cmd/goatty/            main: calls internal/cli
+internal/cli/          the CLI, and the controller wiring a window to the server
 internal/server/       the daemon: sessions, helpers, orchestration, states, resume
 internal/window/       the Gio window: drawing, fonts, input, overlays, tabs
 internal/client/       the window's side of the socket
@@ -213,7 +214,7 @@ internal/config/       config.toml
 internal/input/        key, mouse and paste events
 internal/ui/           in-process Bubble Tea screens
 packaging/             systemd user unit, install scripts
-unit_test/             tests that use only a package's exported API
+unit_test/             every test, one folder per package
 docs/                  the guides, the example config, the man page
 ```
 
