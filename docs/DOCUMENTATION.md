@@ -100,7 +100,6 @@ they install nothing and never ask for a password. `make install NODEPS=1`
 skips this, `make deps` runs only this step, and a package build
 (`DESTDIR`) skips it. The build itself needs no X11 files and no root. `~/.local/bin` must be on your `PATH`. For a system-wide install, run
 `sudo make install PREFIX=/usr/local` (and uninstall with the same `PREFIX`).
-From v1.0 there is an AUR package: `yay -S goatty-bin`.
 
 `make install` gives you a config to edit: when `~/.config/goatty/config.toml`
 (`$XDG_CONFIG_HOME/goatty`) doesn't exist, it writes the default one there
@@ -1239,7 +1238,7 @@ it and run `goatty server` in a terminal to watch what it does.
 | v0.6    | Scribe     | transcripts, `goatty log`, `read_transcript`, agent states, notifications                                       |
 | v0.7    | Shepherd   | orchestrators, specialists (as tabs, windows or hidden), skills, tags and subtags, limits                      |
 | v0.8    | Hibernate  | resume after a reboot                                                                                           |
-| v1.0    | GOAT       | ligatures, colour emoji, images, windows that survive GPU errors, the full config, the AUR package             |
+| v1.0    | GOAT       | ligatures, colour emoji, images, windows that survive GPU errors, the full config, the man page                |
 
 The details of every version, with its tasks, are in
 [VISION.md](VISION.md#6-milestones-and-versions).
