@@ -250,7 +250,7 @@ var callbackMap sync.Map
 
 // clipboardMimeTypes is a list of supported clipboard mime types, in
 // order of preference.
-var clipboardMimeTypes = []string{"text/plain;charset=utf8", "UTF8_STRING", "text/plain", "TEXT", "STRING"}
+var clipboardMimeTypes = []string{"text/plain;charset=utf-8", "text/plain;charset=utf8", "UTF8_STRING", "text/plain", "TEXT", "STRING"}
 
 var (
 	newWaylandEGLContext    func(w *window) (context, error)
@@ -1054,11 +1054,13 @@ func (w *window) ReadClipboard() {
 	if w.disp.readClipClose != nil {
 		return
 	}
-	w.disp.readClipClose = make(chan struct{})
 	r, err := w.disp.readClipboard()
 	if r == nil || err != nil {
+		// Nothing to read. Leave readClipClose unset, or every later
+		// read would be skipped (GoATTY: paste stopped working).
 		return
 	}
+	w.disp.readClipClose = make(chan struct{})
 	// Don't let slow clipboard transfers block event loop.
 	go func() {
 		defer r.Close()

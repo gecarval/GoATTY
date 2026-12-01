@@ -950,6 +950,19 @@ is v1.0). 🚦 marks a gate.
 - [ ] **R.9** 🚦 **Gate:** fresh Arch → `make install` → the full
   run-through passes twice.
 
+### v1.0.2 fixes
+
+- [x] **F.1** Ctrl+Shift+V pastes again. Gio's Wayland clipboard read stayed
+  blocked for good after one read with nothing to read, and it missed the
+  standard `text/plain;charset=utf-8` type. *Done when:* paste works after
+  pasting from an empty clipboard.
+
+### v1.1
+
+- [ ] **U.1** A right-click menu like Ghostty's: Copy, Paste, and more.
+  *Done when:* right-click outside mouse-reporting programs opens it, and
+  Copy and Paste work from it.
+
 ### Later
 
 - A git worktree per specialist (`spawn_agent --worktree`).
