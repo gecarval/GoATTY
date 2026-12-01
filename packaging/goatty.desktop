@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=GoaTTY
+Name=GoATTY
 Comment=A terminal emulator for running and managing coding agents
 Exec=goatty --auto
 Icon=goatty

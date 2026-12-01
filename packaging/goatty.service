@@ -1,10 +1,10 @@
-# GoaTTY server as a systemd user service (optional; the first goatty window
+# GoATTY server as a systemd user service (optional; the first goatty window
 # starts the server by itself too).
 #
 #   cp packaging/goatty.service ~/.config/systemd/user/
 #   systemctl --user enable --now goatty.service
 [Unit]
-Description=GoaTTY server (sessions, transcripts, MCP)
+Description=GoATTY server (sessions, transcripts, MCP)
 PartOf=graphical-session.target
 After=graphical-session.target
 

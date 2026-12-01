@@ -1,4 +1,4 @@
-// Package transcript writes and reads GoaTTY's transcripts: one file per
+// Package transcript writes and reads GoATTY's transcripts: one file per
 // session and sub-session, one tagged entry per shell command or agent turn
 // (VISION §3.7, tasks 6.1 and 6.4).
 //

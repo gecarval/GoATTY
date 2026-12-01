@@ -11,7 +11,7 @@ import (
 )
 
 // Usage is `goatty --help`, word for word as in DOCUMENTATION.md §4.
-const Usage = `GoaTTY: a terminal emulator for running and managing coding agents.
+const Usage = `GoATTY: a terminal emulator for running and managing coding agents.
 
 Usage:
   goatty [options]
@@ -43,13 +43,13 @@ like --auto.
 
 // commandHelp is `goatty <command> --help`.
 var commandHelp = map[string]string{
-	"new":          "Usage: goatty new [name]\n\nCreate a session running your shell and open it. Without a name,\nGoaTTY asks, with the next default (like C1) filled in.\n",
+	"new":          "Usage: goatty new [name]\n\nCreate a session running your shell and open it. Without a name,\nGoATTY asks, with the next default (like C1) filled in.\n",
 	"attach":       "Usage: goatty attach <name>\n\nOpen a session by name or id. Attaching to an orchestrator's session\nalso reopens its specialists' windows.\n",
 	"ls":           "Usage: goatty ls\n\nList every session as a tree: ★ orchestrators, ◆ specialists,\n● sessions open in a window.\n",
 	"log":          "Usage: goatty log <name> [--sub <name>] [--tail <N>] [--grep <pattern>]\n\nPrint a session's transcript.\n",
 	"kill":         "Usage: goatty kill <name>\n\nEnd a session, everything running in it, and its sub-sessions.\n",
 	"server":       "Usage: goatty server\n\nRun the server in the foreground, logging to the terminal.\n",
-	"report-state": "Usage: goatty report-state <working|idle|blocked|done> [--agent NAME] [--session-id ID]\n\nFor agent hooks: tell GoaTTY the state of the agent in this terminal.\nA hook's JSON on stdin (Claude Code's session_id) is read too.\n",
+	"report-state": "Usage: goatty report-state <working|idle|blocked|done> [--agent NAME] [--session-id ID]\n\nFor agent hooks: tell GoATTY the state of the agent in this terminal.\nA hook's JSON on stdin (Claude Code's session_id) is read too.\n",
 }
 
 // errUsage marks a command-line mistake (exit code 2).
@@ -132,7 +132,7 @@ func Run(args []string) error {
 		return cmdServer(cfg)
 	case "report-state":
 		return cmdReportState(rest)
-	case "page": // GoaTTY's under-construction page, for trying the window
+	case "page": // GoATTY's under-construction page, for trying the window
 		return openPage(cfg)
 	}
 	return errUsage(fmt.Sprintf("unknown command %q", cmd))

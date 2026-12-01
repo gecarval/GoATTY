@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Gio has no primary selection (task 1.10), so GoaTTY writes and reads it
+// Gio has no primary selection (task 1.10), so GoATTY writes and reads it
 // with wl-clipboard's wl-copy and wl-paste. Without them, primary selection
 // is skipped.
 

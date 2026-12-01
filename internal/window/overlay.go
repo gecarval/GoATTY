@@ -11,7 +11,7 @@ import (
 )
 
 // An overlay is a box drawn over the terminal that takes the input while it
-// is open: GoaTTY's dialogs, menus and prompts.
+// is open: GoATTY's dialogs, menus and prompts.
 //
 // Overlays are the window's input states. The window keeps them in a stack
 // and hands every key, text and pointer event to the one on top; the

@@ -54,7 +54,7 @@ type Server struct {
 	wg sync.WaitGroup
 }
 
-// Hooks let other parts of GoaTTY watch the server.
+// Hooks let other parts of GoATTY watch the server.
 type Hooks struct {
 	// SessionEnded runs on the loop when a session's main program exited.
 	SessionEnded func(id string)
@@ -77,7 +77,7 @@ type Options struct {
 	// Notify shows a desktop notification; nil uses notify-send.
 	Notify func(title, body string)
 	// MCPToken is handed to every program in GOATTY_MCP_TOKEN, so agents
-	// GoaTTY starts can send it (task 4.5).
+	// GoATTY starts can send it (task 4.5).
 	MCPToken string
 }
 

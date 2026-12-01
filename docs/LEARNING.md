@@ -1,12 +1,12 @@
-# Building GoaTTY from zero
+# Building GoATTY from zero
 
-The route for building GoaTTY from an empty folder: what to learn, in what
+The route for building GoATTY from an empty folder: what to learn, in what
 order to build, how to check each step, and the traps on the way. It ties
 together the other documents:
 
 | Document                                     | Read it for                                             |
 | -------------------------------------------- | ------------------------------------------------------- |
-| [VISION.md](VISION.md)                       | what GoaTTY is, its design rules, the tasks and gates   |
+| [VISION.md](VISION.md)                       | what GoATTY is, its design rules, the tasks and gates   |
 | [SERVER_API_GUIDE.md](SERVER_API_GUIDE.md)   | PTY, emulator, event loop, protocol, MCP, persistence   |
 | [WINDOW_API_GUIDE.md](WINDOW_API_GUIDE.md)     | the Gio window: drawing, text, input, overlays          |
 | [DOCUMENTATION.md](DOCUMENTATION.md)         | the finished behaviour, and every config option         |
@@ -15,10 +15,10 @@ together the other documents:
 
 ## 1. What you need to know first
 
-You can build GoaTTY knowing Go well and the rest roughly. Learn each topic
+You can build GoATTY knowing Go well and the rest roughly. Learn each topic
 when its step comes up; the order below matches the build route.
 
-| Topic                                    | Why GoaTTY needs it                                              | Where to learn it                                                                                                                                                                              |
+| Topic                                    | Why GoATTY needs it                                              | Where to learn it                                                                                                                                                                              |
 | ---------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Go concurrency                           | the server is one event loop fed by goroutines                   | [Go Concurrency Patterns](https://go.dev/talks/2012/concurrency.slide), [Share memory by communicating](https://go.dev/blog/codelab-share), `go test -race`                                     |
 | How terminals work                       | PTYs, sessions, job control, SIGHUP, SIGWINCH                    | [The TTY demystified](https://www.linusakesson.net/programming/tty/)                                                                                                                           |
@@ -52,7 +52,7 @@ are VISION §7's.
 
 Build `internal/pane`: start `$SHELL` on a PTY, feed its output to
 `tuios.dev/vt`, copy the emulator's replies back. Put the emulator behind
-`internal/emu` and define GoaTTY's own `grid.Screen` straight away; every
+`internal/emu` and define GoATTY's own `grid.Screen` straight away; every
 later layer speaks `grid`, never `vt`.
 
 *Check:* a test writes `printf 'hi\n'` and finds `hi` in the screen's cells.

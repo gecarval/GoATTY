@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// packaging/install-deps.sh installs what the build and GoaTTY need and the
+// packaging/install-deps.sh installs what the build and GoATTY need and the
 // system lacks, before `make` and `make install` build. These tests give it
 // a PATH holding only fakes: the tools "installed", pkg-config answering for
 // the libraries "installed", a package manager and sudo that log what they
@@ -116,7 +116,7 @@ func TestInstallDeps(t *testing.T) {
 			name:  "everything installed: nothing to do, no sudo",
 			build: "opengl",
 			opts:  depsOpts{pm: "pacman"},
-			say:   "everything GoaTTY needs is installed",
+			say:   "everything GoATTY needs is installed",
 		},
 		{
 			name:  "pacman, one package for all of wayland",
@@ -153,13 +153,13 @@ func TestInstallDeps(t *testing.T) {
 			name:  "the vulkan build doesn't need EGL",
 			build: "vulkan",
 			opts:  depsOpts{pm: "pacman", vulkanH: true, without: []string{"egl"}},
-			say:   "everything GoaTTY needs is installed",
+			say:   "everything GoATTY needs is installed",
 		},
 		{
 			name:  "the opengl build doesn't need the vulkan headers",
 			build: "opengl",
 			opts:  depsOpts{pm: "apt-get"},
-			say:   "everything GoaTTY needs is installed",
+			say:   "everything GoATTY needs is installed",
 		},
 		{
 			name:  "root: no sudo",
@@ -178,7 +178,7 @@ func TestInstallDeps(t *testing.T) {
 			name:  "no package manager, only a runtime helper missing: warns",
 			build: "opengl",
 			opts:  depsOpts{without: []string{"wl-copy"}},
-			say:   "GoaTTY works without them",
+			say:   "GoATTY works without them",
 		},
 		{
 			name:  "no sudo: says what to run as root",

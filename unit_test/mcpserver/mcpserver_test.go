@@ -19,7 +19,7 @@ import (
 	"github.com/gecarval/GoaTTY/internal/server"
 )
 
-// env runs a GoaTTY server and its MCP server for one test and returns the
+// env runs a GoATTY server and its MCP server for one test and returns the
 // MCP URL.
 func env(t *testing.T, token string) (string, *server.Server) {
 	t.Helper()
@@ -146,7 +146,7 @@ func TestToken(t *testing.T) {
 	cs := connect(t, url, http.Header{"Authorization": {"Bearer s3cret"}})
 	call(t, cs, "list_sessions", nil, nil)
 
-	// A program GoaTTY starts gets the token in its environment, and it is
+	// A program GoATTY starts gets the token in its environment, and it is
 	// censored on its way out to an agent.
 	call(t, cs, "new_session", map[string]any{"name": "t"}, nil)
 	call(t, cs, "send_text", map[string]any{"session": "t", "text": "echo tok=$GOATTY_MCP_TOKEN", "submit": true}, nil)

@@ -47,7 +47,7 @@ type PictureSource interface {
 	Picture(id uint32) (img image.Image, cols, rows int)
 }
 
-// Source is a terminal in this process: a pane, or one of GoaTTY's own
+// Source is a terminal in this process: a pane, or one of GoATTY's own
 // screens (pane.Program).
 type Source interface {
 	Key(k input.Key) error

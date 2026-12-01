@@ -14,7 +14,7 @@ import (
 )
 
 // Input goes, in order of priority, to the overlay on top (overlay.go), to
-// a paste waiting for confirmation, to GoaTTY's shortcuts, and finally to
+// a paste waiting for confirmation, to GoATTY's shortcuts, and finally to
 // the program in the terminal.
 
 // handleEvents reads this frame's input.

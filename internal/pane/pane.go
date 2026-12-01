@@ -99,7 +99,7 @@ func New(o Options) (*Pane, error) {
 	return p, nil
 }
 
-// baseEnv is the environment every program in GoaTTY gets, before the
+// baseEnv is the environment every program in GoATTY gets, before the
 // caller's additions.
 func baseEnv() []string {
 	env := make([]string, 0, len(os.Environ())+3)

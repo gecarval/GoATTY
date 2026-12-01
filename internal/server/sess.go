@@ -64,7 +64,7 @@ type sess struct {
 	agentLog    string      // the agent's conversation log, from its hook
 
 	// Orchestration (orch.go).
-	startedByGoatty bool              // GoaTTY started its agent: never ask about it
+	startedByGoatty bool              // GoATTY started its agent: never ask about it
 	skills          []string          // a specialist's skills
 	profile         skills.Specialist // a specialist's profile
 	task            string            // a specialist's first task

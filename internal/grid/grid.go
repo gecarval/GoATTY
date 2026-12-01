@@ -1,4 +1,4 @@
-// Package grid is GoaTTY's own model of a terminal screen: cells, the cursor
+// Package grid is GoATTY's own model of a terminal screen: cells, the cursor
 // and the modes a window needs to draw it and send input to it. It has no
 // emulator in it, so the same values travel from the server to a window
 // (task 2.3) and a window never depends on the emulator library.

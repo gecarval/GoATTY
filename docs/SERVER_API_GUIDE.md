@@ -1,4 +1,4 @@
-# GoaTTY: the server-side APIs
+# GoATTY: the server-side APIs
 
 Everything behind the socket: real terminals, terminal emulation, the event
 loop, the client/server protocol, MCP, config and skill files, persistence,
@@ -44,7 +44,7 @@ Every session, sub-session and helper pane is the same machine
  ┌──────── emulator (internal/emu over tuios.dev/vt) ───────┐
  │ cells, cursor, modes, scrollback, OSC 133, images         │
  └───────────────────────────────────────────────────────────┘
-                              │ grid.Screen (GoaTTY's own model)
+                              │ grid.Screen (GoATTY's own model)
                               ▼
      server: frames to windows · transcripts · read_pane · snapshots
 ```
@@ -66,7 +66,7 @@ mutex.
 `StartWithSize` makes the child a session leader with the PTY as its
 controlling terminal, so Ctrl+C, job control and `TIOCGPGRP` (§4) work.
 
-✅ A shell with GoaTTY's environment:
+✅ A shell with GoATTY's environment:
 
 ```go
 cmd := exec.Command(shell)
@@ -99,7 +99,7 @@ syscall.SIGHUP)`, then `SIGKILL` after a grace period.
 
 ## 2. `tuios.dev/vt`: the terminal emulator (tasks 1.3, 1.6, 6.2, R.7)
 
-The emulator of TUIOS, pure Go. GoaTTY uses it only inside `internal/emu`
+The emulator of TUIOS, pure Go. GoATTY uses it only inside `internal/emu`
 (§3), so nothing else imports it.
 
 ### 2.1 Creating and feeding it
@@ -243,16 +243,16 @@ Shells with semantic-prompt integration print OSC 133 marks: `A` prompt,
 records them as `vt.SemanticMarker{Type, AbsLine, ExitCode, CapturedText}`.
 ✅ For `ls -la` (exit 0): `C` carries `"ls -la"`, `D` carries exit `0`. A
 transcript entry is the `C` text as prompt, the lines from `C` to `D` as
-result, and `D`'s exit code. GoaTTY makes its shells print the marks
+result, and `D`'s exit code. GoATTY makes its shells print the marks
 (`internal/shellinteg`): a zsh `ZDOTDIR` or a bash `--rcfile` that sources the
 user's own config, then adds the `precmd`/`preexec` hooks.
 
 ### 2.5 Images
 
 `tuios.dev/vt` parses the kitty graphics protocol and sixel, and marks the
-cells a picture covers. GoaTTY keeps the pixels itself:
+cells a picture covers. GoATTY keeps the pixels itself:
 
-- `t.SetKittyPassthroughFunc(fn)` hands GoaTTY each `vt.KittyCommand`
+- `t.SetKittyPassthroughFunc(fn)` hands GoATTY each `vt.KittyCommand`
   (transmit, place, delete, query; chunked uploads; PNG, RGB, RGBA, zlib;
   `vt.KittyInTempDir` for file transfers). Answer queries with
   `vt.BuildKittyResponse` and `t.WriteResponse`.
@@ -260,7 +260,7 @@ cells a picture covers. GoaTTY keeps the pixels itself:
   turns it into an image; `vt.SixelCells` says how many cells it covers.
 - `t.PlaceImageMarkers(...)` writes marker cells, `vt.IsSixelMarker` and
   `vt.ParseSixelMarker` read them back, `t.EraseImageMarkers` removes them.
-  **Ids must stay at or below `vt.SixelMaxID`**, so GoaTTY maps the program's
+  **Ids must stay at or below `vt.SixelMaxID`**, so GoATTY maps the program's
   image ids to its own small ones.
 - `t.SetCellSize(w, h)` tells it a cell's pixel size, which the window
   reports (`CellSizer`).
@@ -270,7 +270,7 @@ under the cells that carry its marker, so it scrolls with the text.
 
 ---
 
-## 3. GoaTTY's own model: `internal/emu` and `internal/grid` (design rule 2)
+## 3. GoATTY's own model: `internal/emu` and `internal/grid` (design rule 2)
 
 Nothing above `internal/emu` imports `tuios.dev/vt`:
 
@@ -492,8 +492,8 @@ type readPaneOut struct {
 mcp.AddTool(srv, &mcp.Tool{Name: "read_pane", Description: "Last lines of a session's screen."},
     func(ctx context.Context, req *mcp.CallToolRequest, in readPaneIn) (*mcp.CallToolResult, readPaneOut, error) {
         caller := in.Caller
-        if req.Extra != nil && req.Extra.Header.Get("X-GoaTTY-Session") != "" {
-            caller = req.Extra.Header.Get("X-GoaTTY-Session")
+        if req.Extra != nil && req.Extra.Header.Get("X-GoATTY-Session") != "" {
+            caller = req.Extra.Header.Get("X-GoATTY-Session")
         }
         var text string
         err := s.Call(ctx, func() { text, err = s.readPane(caller, in.Session, in.Lines) })
@@ -569,9 +569,9 @@ for tag, subs := range tags {
 ```
 
 **Frontmatter** (`SPECIALIST.md`, `SKILL.md`): split on the `---` fences, then
-decode. Use `dec.KnownFields(true)` for `SPECIALIST.md` (GoaTTY's own format:
+decode. Use `dec.KnownFields(true)` for `SPECIALIST.md` (GoATTY's own format:
 a typo is an error) but **not** for `SKILL.md` (Claude Code's format may carry
-fields GoaTTY doesn't know).
+fields GoATTY doesn't know).
 
 ```go
 func splitFrontmatter(b []byte) (meta, body []byte, err error) {
@@ -672,7 +672,7 @@ for _, f := range d.DetectString(line) {
 }
 ```
 
-gitleaks wants real-looking tokens (`Bearer x` passes), so GoaTTY's own rules
+gitleaks wants real-looking tokens (`Bearer x` passes), so GoATTY's own rules
 run alongside it: known values of secret-named variables (from
 `/proc/<pid>/environ` at start and from `export` commands), auth headers,
 `--password=`, `user:pass@`, and `[transcripts.redact] patterns`. Redact
@@ -688,7 +688,7 @@ so the repository itself never holds a string a secret scanner flags.
 **Hooks.** `goatty report-state <state> --agent claude` reads the hook's JSON
 on stdin (`session_id`, the notification text, …), finds its session through
 `$GOATTY_SOCKET` and `$GOATTY_PANE_ID`, and sends `report_state`. Outside
-GoaTTY it does nothing, so hooks are safe in every terminal.
+GoATTY it does nothing, so hooks are safe in every terminal.
 
 **One state machine owns the rules.** `agents.Tracker` holds an agent's state
 and changes it only through four events, each returning a `Transition`
@@ -741,7 +741,7 @@ are the turn (`ClaudeLastTurn`).
 
 ## 13. Hyprland (`internal/hypr`, tasks 3.8, 8.9)
 
-GoaTTY runs `hyprctl` and decodes `-j` output. ✅ On Hyprland v0.57.2:
+GoATTY runs `hyprctl` and decodes `-j` output. ✅ On Hyprland v0.57.2:
 
 ```go
 type Client struct {
@@ -783,7 +783,7 @@ a Lua string, and remember the mode for later calls.
 
 ```go
 exec.Command("notify-send",
-    "-a", "GoaTTY",
+    "-a", "GoATTY",
     "-u", "normal", // never critical: swaync never hides those
     "-t", "10000",
     "api-work · claude", "is waiting for approval",
@@ -817,6 +817,6 @@ the desktop.
 | Data race in MCP handlers                  | touched sessions from an HTTP goroutine         | `s.Call(ctx, fn)`                                                   |
 | `address already in use`                   | stale socket after a crash                      | remove it when no server answers                                    |
 | Server dies with the window                | inherited the window's session                  | `Setsid: true`                                                      |
-| A config typo silently ignored             | unknown keys aren't errors by default           | `md.Undecoded()`; `KnownFields(true)` for GoaTTY's YAML             |
+| A config typo silently ignored             | unknown keys aren't errors by default           | `md.Undecoded()`; `KnownFields(true)` for GoATTY's YAML             |
 | Notifications flood the desktop in tests   | the real notifier in a test server              | `testing.Testing()` guard                                           |
 | A secret scanner flags the repo            | literal fake tokens in tests                    | build them from pieces                                              |

@@ -1,6 +1,6 @@
 # unit_test
 
-Every GoaTTY test lives here, one folder per package it tests, as an
+Every GoATTY test lives here, one folder per package it tests, as an
 external `<package>_test` package:
 
 | Folder        | Tests                                                                  |
@@ -19,7 +19,7 @@ external `<package>_test` package:
 | `redact/`     | secret censoring                                                       |
 | `server/`     | a real server on a temporary socket: windows, sessions, helpers, orchestration, transcripts, resume, helper-pane layout |
 | `session/`    | session names and letters                                              |
-| `shellinteg/` | zsh and bash really printing GoaTTY's OSC 133 marks                    |
+| `shellinteg/` | zsh and bash really printing GoATTY's OSC 133 marks                    |
 | `skills/`     | skills, tags and specialist profiles                                   |
 | `transcript/` | transcripts                                                            |
 | `ui/`         | the Bubble Tea screens                                                 |

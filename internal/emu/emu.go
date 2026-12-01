@@ -1,4 +1,4 @@
-// Package emu is GoaTTY's terminal emulator adapter (design rule 2): the only
+// Package emu is GoATTY's terminal emulator adapter (design rule 2): the only
 // package that imports tuios.dev/vt. Everything else sees the Emulator
 // interface and the grid and input types, so the emulator can be swapped for
 // another one in this package alone.
@@ -27,7 +27,7 @@ type Callbacks struct {
 	// Mark is an OSC 133 shell mark: kind 'A' prompt, 'B' input, 'C' command
 	// executed (cmd holds the command line), 'D' finished (exit, -1 unknown).
 	Mark func(kind byte, line int, cmd string, exit int)
-	// Private is an OSC whose number the emulator doesn't know (GoaTTY's own
+	// Private is an OSC whose number the emulator doesn't know (GoATTY's own
 	// shell integration uses one). data is valid only during the call.
 	Private func(n int, data []byte)
 }

@@ -1,10 +1,10 @@
-# GoaTTY: the window-side APIs
+# GoATTY: the window-side APIs
 
-How a GoaTTY window is built: a native Wayland window drawn with **Gio**, which
+How a GoATTY window is built: a native Wayland window drawn with **Gio**, which
 turns a `grid.Screen` into pixels, turns keys and the mouse into input for the
-terminal, and draws GoaTTY's own UI (menus, dialogs, prompts, tabs, the status
+terminal, and draws GoATTY's own UI (menus, dialogs, prompts, tabs, the status
 line) as overlays. The last section covers **Bubble Tea** (Charm), which
-GoaTTY uses only for screens that run in-process as a terminal program.
+GoATTY uses only for screens that run in-process as a terminal program.
 
 Everything behind the socket (PTY, emulator, protocol, MCP) is in
 [SERVER_API_GUIDE.md](SERVER_API_GUIDE.md); the build order is in
@@ -252,7 +252,7 @@ colour) and strike-through are drawn as rectangles and paths per cell.
 ## 4. Box drawing, blocks and braille
 
 Glyphs from a font rarely fill a cell exactly, so borders drawn with `─│╭╮`
-show gaps and misaligned corners. GoaTTY draws these characters as shapes
+show gaps and misaligned corners. GoATTY draws these characters as shapes
 sized to the cell (`drawCellGlyph`):
 
 | Range             | Drawn as                                                                    |
@@ -357,7 +357,7 @@ case transfer.DataEvent:
     term.Paste(string(b))
 ```
 
-Gio has no primary selection, so GoaTTY runs `wl-copy --primary --type
+Gio has no primary selection, so GoATTY runs `wl-copy --primary --type
 text/plain;charset=utf-8` and `wl-paste --primary --no-newline` (with a
 timeout) for `[clipboard] target = "primary"` or `"both"`.
 
@@ -508,7 +508,7 @@ Some screens are easiest written as a terminal program and shown in a
 window like any terminal: `goatty page` (a placeholder for trying the window)
 runs one. `pane.NewProgram(model, cols, rows, onChange)` runs a Bubble Tea
 model **in-process**: its output feeds an emulator, keys reach it through a
-pipe, and the window draws it through `window.Local`. GoaTTY's real UI is the
+pipe, and the window draws it through `window.Local`. GoATTY's real UI is the
 overlays of §8; this path is for whole-screen programs.
 
 The model is the Elm architecture:

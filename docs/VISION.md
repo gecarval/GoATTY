@@ -1,12 +1,12 @@
-# GoaTTY Vision
+# GoATTY Vision
 
-> GoaTTY is a **terminal emulator** for coding agents, written in Go: native
+> GoATTY is a **terminal emulator** for coding agents, written in Go: native
 > Wayland windows, each attached to a session that a **session server** keeps
 > alive, built to live in Hyprland tiles rather than to replace them. An
 > **orchestrator** agent delegates work to **specialist** agents, each with its
 > own skills, and every terminal keeps a searchable transcript.
 
-This is the design: what GoaTTY is, how it is built, and the order it is
+This is the design: what GoATTY is, how it is built, and the order it is
 built in. The user guide is [DOCUMENTATION.md](DOCUMENTATION.md); the API
 guides are [SERVER_API_GUIDE.md](SERVER_API_GUIDE.md) (everything behind the
 socket) and [WINDOW_API_GUIDE.md](WINDOW_API_GUIDE.md) (the window);
@@ -14,9 +14,9 @@ socket) and [WINDOW_API_GUIDE.md](WINDOW_API_GUIDE.md) (the window);
 
 ---
 
-## 1. What GoaTTY is
+## 1. What GoATTY is
 
-GoaTTY is a terminal emulator for running and managing coding agents (Claude
+GoATTY is a terminal emulator for running and managing coding agents (Claude
 Code, Codex, AGY, Pi, OpenCode). You launch it from Hyprland like kitty or
 ghostty; there is no other terminal in between. It has four jobs:
 
@@ -35,9 +35,9 @@ ghostty; there is no other terminal in between. It has four jobs:
 
 Multiplexers (tmux, zellij) assume they **are** the window manager: they split
 one big terminal into panes. On Hyprland the compositor already tiles windows,
-and does it better. GoaTTY turns this around:
+and does it better. GoATTY turns this around:
 
-| Multiplexer way                   | GoaTTY way                                                 |
+| Multiplexer way                   | GoATTY way                                                 |
 | --------------------------------- | ---------------------------------------------------------- |
 | One terminal window, many panes   | Many Hyprland windows, **one session each**                |
 | Split with a prefix key           | Split with Hyprland (`SUPER+Enter`, dwindle/master)        |
@@ -72,7 +72,7 @@ goatty server
 | **Orchestrator** | An agent allowed to spawn specialists; it manages only its own.                                                                                                              |
 | **Free agent**   | An agent that is neither orchestrator nor specialist. It can be promoted.                                                                                                    |
 | **Specialist**   | An agent in a sub-session, started from a profile, loading only skills of its subtag. Cannot spawn agents.                                                                   |
-| **Skill**        | A folder with a `SKILL.md` in plain Claude Code format; GoaTTY gives it subtags in `skills.yaml`.                                                                            |
+| **Skill**        | A folder with a `SKILL.md` in plain Claude Code format; GoATTY gives it subtags in `skills.yaml`.                                                                            |
 | **Transcript**   | The `<prompt>`/`<result>` log each session and sub-session writes.                                                                                                           |
 
 **Rules:**
@@ -85,7 +85,7 @@ goatty server
 - Any number of orchestrators, each with its own specialists, within optional
   limits.
 
-**Names.** Each new session gets the next free letter, and GoaTTY asks for a
+**Names.** Each new session gets the next free letter, and GoATTY asks for a
 name with a default filled in (`A1`, `B1`, …): Enter keeps it, typing replaces
 it. Sub-sessions are named with their parent's letter (`A2`, `A3`, …) and
 shown with their profile (`A2 · ui-builder`), never asked. Renaming keeps the
@@ -98,10 +98,10 @@ letter; after `Z` come `AA`, `AB`, …. Auto mode never asks (`goatty --auto`);
 
 ### 3.1 A terminal emulator of its own
 
-**Goal:** GoaTTY **is** your terminal. Hyprland launches `goatty` directly.
+**Goal:** GoATTY **is** your terminal. Hyprland launches `goatty` directly.
 
 ```
- GoaTTY window (Gio, native Wayland)               goatty server (daemon)
+ GoATTY window (Gio, native Wayland)               goatty server (daemon)
  ┌───────────────────────────────────┐  frames:  ┌───────────────────────────────┐
  │ renderer: cells, fonts, cursor,   │◄─ changed ─│ PTY + emulator (tuios.dev/vt) │
  │ box drawing, images               │   cells    │ per session and sub-session   │
@@ -123,9 +123,9 @@ What a window does:
 - **Shows images** sent with the kitty graphics protocol or sixel
   (`kitten icat`), scrolling with the text.
 - **Owns all input:** keys (legacy encoding and the kitty keyboard protocol),
-  mouse, input methods, selection and the Wayland clipboard. GoaTTY's own
+  mouse, input methods, selection and the Wayland clipboard. GoATTY's own
   shortcuts are Ctrl+Shift combinations, like kitty's (§3.10).
-- **Draws GoaTTY's own UI as overlays** on top of the terminal: the session
+- **Draws GoATTY's own UI as overlays** on top of the terminal: the session
   menu, help, the orchestrator dialog, name prompts and the skill checklist.
   They share one look, a rounded box with a title in its top border, in the
   style of btop's dialogs, and the terminal stays visible around them.
@@ -169,28 +169,28 @@ builds with `-tags noopengl` (needs `vulkan-headers`) and `make opengl` with
 
 ### 3.2 Compact and Hyprland-native
 
-**Goal:** a GoaTTY window feels like a plain terminal that never loses its
+**Goal:** a GoATTY window feels like a plain terminal that never loses its
 state.
 
 - **Compact:** the session fills the window, plus **one status line** (session
   name, agent state, windows attached, short messages like `copied 42 chars`).
   A tab row appears only when an orchestrator shows its specialists as tabs
   (§3.5), and a helper pane only while one is open (§3.6).
-- **One window per session.** Hyprland tiles the windows; GoaTTY splits a
+- **One window per session.** Hyprland tiles the windows; GoATTY splits a
   window only for a helper pane.
 - **Titles name what's inside:** `goatty: api-work`, and
   `goatty: api-work › A3 · go-tester` for a specialist's own window.
 - **Specialists' windows open on their orchestrator's workspace, silently.**
   If you watch a video on workspace 2 while the orchestrator works on
   workspace 1, a new specialist window opens on workspace 1 without taking
-  focus. GoaTTY finds the workspace with `hyprctl clients -j` (by PID or
+  focus. GoATTY finds the workspace with `hyprctl clients -j` (by PID or
   title) and opens the window with an exec rule:
 
   ```sh
   hyprctl dispatch exec "[workspace 1 silent] goatty attach api-work --sub A3"
   ```
 
-  A Hyprland config written in Lua refuses that classic line; GoaTTY then
+  A Hyprland config written in Lua refuses that classic line; GoATTY then
   sends the same line through `hl.dsp.exec_raw("…")` and keeps using that form.
 - **Binds** (documented, not required):
 
@@ -219,7 +219,7 @@ or closes), and neither do agent output or an orchestrator's prompts.
 
 **Cold resume brings back shells, not programs:**
 
-| What was running | What GoaTTY does                                                                                                                       |
+| What was running | What GoATTY does                                                                                                                       |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | a shell          | a fresh shell in the same folder, the old scrollback **in its colours** above a `── resumed <date> ──` line, and the session's history |
 | a coding agent   | relaunched with **its own resume command** (`claude --resume <id>`); the task is not sent again                                        |
@@ -230,7 +230,7 @@ A program running before a reboot may be why you rebooted, so only agents and
 editors (`[resume] relaunch_editors`) come back by themselves.
 
 **A resumed agent is in a folder it already trusted.** Agents that ask
-"trust this folder?" on start (Claude Code does) get yes from GoaTTY on
+"trust this folder?" on start (Claude Code does) get yes from GoATTY on
 resume (`[resume] trust_folders`, on by default).
 
 **An orchestrator resumes whole:** attaching to it brings back every
@@ -243,7 +243,7 @@ specialist, each agent resumed. Sub-sessions are never picked on their own.
 ```
  Hyprland window 1        Hyprland window 2        an agent in any session
  ┌────────────────┐       ┌────────────────┐       ┌──────────────────┐
- │ GoaTTY window  │       │ GoaTTY window  │       │  MCP tool calls  │
+ │ GoATTY window  │       │ GoATTY window  │       │  MCP tool calls  │
  └───────┬────────┘       └───────┬────────┘       └────────┬─────────┘
          │ Unix socket (JSON lines)│                         │ HTTP (MCP)
          ▼                         ▼                         ▼
@@ -333,7 +333,7 @@ its own skills loaded from the start.
             └── report_result ───┘
 ```
 
-**Who is an orchestrator.** GoaTTY never decides for you. When an agent starts
+**Who is an orchestrator.** GoATTY never decides for you. When an agent starts
 in a session, a dialog asks over the middle of the window:
 
 ```
@@ -345,7 +345,7 @@ in a session, a dialog asks over the middle of the window:
 ```
 
 **No** (the default, also `n` and Esc) leaves a free agent; **Yes** makes the
-session an orchestrator session. Agents GoaTTY starts itself (specialists,
+session an orchestrator session. Agents GoATTY starts itself (specialists,
 resumed agents) are never asked. Ctrl+Shift+O promotes a free agent later,
 with a warning when it wasn't started with the orchestration skill.
 Specialists can't be promoted.
@@ -371,9 +371,9 @@ session goes back to a shell. A reboot is not an exit.
 | `"hidden"`         | no window until the specialist needs you (a question or approval); then its window opens                                                                                   |
 
 **Folder trust.** A specialist's agent that asks "trust this folder?" gets yes
-from GoaTTY (`[specialists] trust = "auto"`): its orchestrator already works
-there. GoaTTY reads the prompt off the screen and answers with the keys the
-agent expects (Claude Code's dialog starts on *No*, so GoaTTY moves the cursor
+from GoATTY (`[specialists] trust = "auto"`): its orchestrator already works
+there. GoATTY reads the prompt off the screen and answers with the keys the
+agent expects (Claude Code's dialog starts on *No*, so GoATTY moves the cursor
 to *Yes* before Enter). `trust = "ask"` leaves it to you.
 
 **Specialist profiles** are Markdown, one folder each:
@@ -401,7 +401,7 @@ You are the UI specialist. Keep views compact.
 Report back with report_result when done.
 ```
 
-GoaTTY ships an `orchestration` skill and two example profiles
+GoATTY ships an `orchestration` skill and two example profiles
 (`ui-builder`, `go-tester`).
 
 **Tags and subtags.** Skills sort into two levels: **tags** (`frontend`) group
@@ -425,9 +425,9 @@ data:     [ml, analytics]
 meta:     [orchestration]
 ```
 
-**GoaTTY's skill metadata lives in YAML, never in `SKILL.md`**, so one skill
-folder works in both GoaTTY and Claude Code, including skills in
-`~/.claude/skills` that GoaTTY must not write to:
+**GoATTY's skill metadata lives in YAML, never in `SKILL.md`**, so one skill
+folder works in both GoATTY and Claude Code, including skills in
+`~/.claude/skills` that GoATTY must not write to:
 
 ```yaml
 # ~/.config/goatty/skills.yaml
@@ -448,7 +448,7 @@ orchestrator's choice and limited to the subtag.
 **Skill sources** (`[skills] sources`): `goatty` (`~/.config/goatty/skills`),
 `claude-global` (`~/.claude/skills`), `claude-project`
 (`<project>/.claude/skills`). Agents that load skill folders by themselves are
-started with that turned off, so a specialist gets skills only through GoaTTY:
+started with that turned off, so a specialist gets skills only through GoATTY:
 
 | Agent       | Flag                       | Effect                                                                          |
 | ----------- | -------------------------- | ------------------------------------------------------------------------------- |
@@ -456,7 +456,7 @@ started with that turned off, so a specialist gets skills only through GoaTTY:
 | Pi          | `--no-skills`              | no skill discovery                                                              |
 | AGY         | none for interactive use   | can't be isolated yet                                                           |
 
-(`--safe-mode` is not an option: it also turns off hooks and MCP, which GoaTTY
+(`--safe-mode` is not an option: it also turns off hooks and MCP, which GoATTY
 needs.)
 
 **How skills reach the agent:** each sub-session stores its skill list;
@@ -489,7 +489,7 @@ A hook's "waiting for your input" notice means idle, not blocked. When nothing
 says otherwise the state is `unknown`, never a guessed `done`. States update
 live in the status line, the tabs and the session menu.
 
-**Notifications.** When an agent becomes `blocked` or `done`, GoaTTY sends a
+**Notifications.** When an agent becomes `blocked` or `done`, GoATTY sends a
 desktop notification (normal urgency, hides by itself), e.g. *"api-work ·
 claude is waiting for approval"*, except when that window is focused.
 `[notify] on` chooses the states.
@@ -500,10 +500,10 @@ claude is waiting for approval"*, except when that window is focused.
 what was typed.
 
 1. The agent calls `open_input_pane(command, reason)`.
-2. GoaTTY splits the agent's window, runs the command in the new pane and
+2. GoATTY splits the agent's window, runs the command in the new pane and
    notifies you.
 3. You type the password.
-4. When the command exits, GoaTTY closes the pane and returns the exit code
+4. When the command exits, GoATTY closes the pane and returns the exit code
    and the last lines of output.
 
 **What you type in a helper pane is never written anywhere**; the transcript
@@ -558,7 +558,7 @@ never grows past `[transcripts] max_size` (1 MB; oldest entries dropped).
 
 **Where entries come from:**
 
-- **Shell commands:** OSC 133 marks from zsh and bash integration that GoaTTY
+- **Shell commands:** OSC 133 marks from zsh and bash integration that GoATTY
   injects into the shells it starts: where each prompt, command and output
   begins, and the exit code.
 - **Agent turns:** the prompt is what was submitted; the answer comes from the
@@ -571,7 +571,7 @@ as `«redacted:<name>»`, in three layers:
 
 1. **Known values:** secret-named environment variables (`*TOKEN*`,
    `*SECRET*`, `*KEY*`, `*PASSWORD*`, …) from the session's environment and
-   from `export NAME=value`, plus GoaTTY's MCP token; replaced wherever they
+   from `export NAME=value`, plus GoATTY's MCP token; replaced wherever they
    appear later, so `echo $GITHUB_TOKEN` is censored too.
 2. **Known formats:** gitleaks' default rules (GitHub, AWS, Slack, OpenAI and
    Anthropic keys, private keys, JWTs, …).
@@ -607,20 +607,20 @@ a fallback, an interpreter's command line (`node …/bin/pi`).
 
 ### 3.9 Selection, copy and paste
 
-**Goal:** copy and paste work like in a good terminal, and GoaTTY never takes
+**Goal:** copy and paste work like in a good terminal, and GoATTY never takes
 a key a program needs.
 
-| Action         | Key or gesture                                       | What GoaTTY does                                                      |
+| Action         | Key or gesture                                       | What GoATTY does                                                      |
 | -------------- | ---------------------------------------------------- | --------------------------------------------------------------------- |
 | Select         | drag (**Shift+drag** when the program uses the mouse) | highlights; double-click a word, triple-click a line                 |
 | Copy on select | release the mouse (on by default)                    | copies, and the status line says `copied 42 chars`                    |
 | Copy           | Ctrl+Shift+C                                         | copies the selection                                                  |
 | Paste          | Ctrl+Shift+V                                         | pastes safely (below)                                                 |
-| Ctrl+C, Ctrl+V | never GoaTTY's                                       | always reach the program                                              |
+| Ctrl+C, Ctrl+V | never GoATTY's                                       | always reach the program                                              |
 
 **Safe paste:** control characters are stripped (tabs and newlines stay), the
 text is wrapped in bracketed paste when the program asked for it, and
-optionally GoaTTY asks before pasting several lines into a program that
+optionally GoATTY asks before pasting several lines into a program that
 didn't. A hidden `ESC[201~` can't end the paste early.
 
 Copied text comes from the cells, with trailing spaces trimmed and soft-wrapped
@@ -629,7 +629,7 @@ clipboard, the primary selection, or both (`[clipboard] target`).
 
 ### 3.10 Keys
 
-GoaTTY works like kitty: **no prefix key.** Every shortcut is `goatty_mod`
+GoATTY works like kitty: **no prefix key.** Every shortcut is `goatty_mod`
 (Ctrl+Shift by default) plus one key, on kitty's key wherever the action
 matches. Everything else goes to the program.
 
@@ -654,9 +654,9 @@ Every shortcut has a name in `[keys]` and can be rebound or turned off.
 1. **The server owns all state; windows only draw and send input.** One
    goroutine, the event loop, changes sessions and panes. PTY readers, socket
    handlers and MCP handlers send it functions to run and wait for them.
-2. **The emulator sits behind GoaTTY's own interface** (`internal/emu`), so
+2. **The emulator sits behind GoATTY's own interface** (`internal/emu`), so
    `tuios.dev/vt` can be swapped in one package. Above it, everything speaks
-   GoaTTY's own screen model (`internal/grid`).
+   GoATTY's own screen model (`internal/grid`).
 3. **Frames carry cells, and only the ones that changed:** a full screen on
    attach, then diffs, at most 60 a second per window. Nothing between server
    and window is pre-rendered ANSI.
@@ -664,7 +664,7 @@ Every shortcut has a name in `[keys]` and can be rebound or turned off.
    `GOATTY_MCP_URL`**, so agents know where they are and where to call.
 5. **Compact first.** Every row of chrome has to earn its place: the terminal,
    one status line, tabs and helpers only when they exist.
-6. **GoaTTY's UI is overlays drawn by the window,** one shared style, never a
+6. **GoATTY's UI is overlays drawn by the window,** one shared style, never a
    program in the terminal and never a separate window.
 7. **Sessions start as terminals; one agent per terminal; each orchestrator
    manages only its own specialists.**
@@ -709,7 +709,7 @@ internal/protocol      # client⇄server messages
 internal/client        # the window's side of the socket: a remote terminal
 internal/window        # the Gio window: renderer, fonts, box drawing, images, input,
                        # selection, clipboard, overlays, tabs, status line
-internal/grid          # GoaTTY's screen model: cells, cursor, modes, diffs
+internal/grid          # GoATTY's screen model: cells, cursor, modes, diffs
 internal/emu           # the emulator adapter over tuios.dev/vt
 internal/pane          # one program on a PTY with an emulator
 internal/input         # key, mouse and position types
@@ -738,7 +738,7 @@ that must pass before the next starts.
 
 | Version | Codename       | Theme                                        | Gate                                                                                                |
 | ------- | -------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| v0.1    | **Kid**        | a native terminal window, one process        | `vim`, `htop`, `claude` work in a GoaTTY window; copy and paste work                                |
+| v0.1    | **Kid**        | a native terminal window, one process        | `vim`, `htop`, `claude` work in a GoATTY window; copy and paste work                                |
 | v0.2    | **Herd**       | server and windows, detach and attach        | close the window, reopen: the same `htop` still runs                                                |
 | v0.3    | **Homecoming** | names, the session menu, auto mode, Hyprland | three `SUPER+Enter` windows come back as the same three sessions                                    |
 | v0.4    | **Bleat**      | MCP server                                   | an agent reads another session's screen and runs a command there                                    |
@@ -841,7 +841,7 @@ is v1.0). 🚦 marks a gate.
 - [x] **4.1** MCP over Streamable HTTP on `127.0.0.1:7777`.
 - [x] **4.2** The bridge: handlers run functions on the event loop, with a
   timeout.
-- [x] **4.3** Caller identity: the `X-GoaTTY-Session` header or a `caller`
+- [x] **4.3** Caller identity: the `X-GoATTY-Session` header or a `caller`
   argument.
 - [x] **4.4** `list_sessions`, `new_session`, `read_pane`, `send_text`.
 - [x] **4.5** Optional token (`token`, `token_file`, `token_env`), required
@@ -965,7 +965,7 @@ is v1.0). 🚦 marks a gate.
 
 | Decision                                                             | Why                                                                                                            |
 | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| GoaTTY is its own terminal emulator                                  | owning keys, clipboard and drawing is the only way to never fight another terminal                             |
+| GoATTY is its own terminal emulator                                  | owning keys, clipboard and drawing is the only way to never fight another terminal                             |
 | Gio for the window                                                   | native Wayland, clipboard, input methods, on-demand redraw (§3.1)                                              |
 | One build per renderer                                               | Gio prefers OpenGL when both are compiled in                                                                   |
 | The server owns everything, one event loop                           | windows can crash, close and swap freely; no locks around sessions                                             |
@@ -978,7 +978,7 @@ is v1.0). 🚦 marks a gate.
 | Auto mode skips shown sessions                                       | a second window is for something else                                                                          |
 | "Last touched" is human input only                                   | Hyprland re-tiling would otherwise reorder everything                                                          |
 | Sessions start as shells; one agent each                             | a session is a terminal first; the agent is what runs in it                                                    |
-| You choose orchestrators, default no                                 | GoaTTY never guesses a role                                                                                    |
+| You choose orchestrators, default no                                 | GoATTY never guesses a role                                                                                    |
 | Specialists as tabs by default                                       | many specialists don't flood the workspace; colours show who needs you                                         |
 | Trust prompts answered for specialists and resumed agents            | the folder was already trusted by its orchestrator or its earlier run                                          |
 | Hooks win over the screen; the screen reads only the bottom rows      | an agent's answer text must never change its state                                                             |

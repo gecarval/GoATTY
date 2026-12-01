@@ -199,7 +199,7 @@ func Default() *Config {
 	}
 }
 
-// Dir is GoaTTY's config folder: $XDG_CONFIG_HOME/goatty or ~/.config/goatty.
+// Dir is GoATTY's config folder: $XDG_CONFIG_HOME/goatty or ~/.config/goatty.
 func Dir() string {
 	if d := os.Getenv("XDG_CONFIG_HOME"); d != "" {
 		return filepath.Join(d, "goatty")
@@ -436,7 +436,7 @@ func RuntimeDir() string {
 }
 
 // SocketPath is the server's Unix socket; $GOATTY_SOCKET overrides it (each
-// program GoaTTY starts has it set, so `goatty report-state` finds its server).
+// program GoATTY starts has it set, so `goatty report-state` finds its server).
 func SocketPath() string {
 	if p := os.Getenv("GOATTY_SOCKET"); p != "" {
 		return p

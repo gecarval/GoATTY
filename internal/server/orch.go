@@ -99,7 +99,7 @@ type errConfirm struct{ question, action string }
 
 func (e errConfirm) Error() string { return "confirm:" + e.action + ":" + e.question }
 
-// promoteAction is Ctrl+Shift+O: it warns first, since GoaTTY can't tell
+// promoteAction is Ctrl+Shift+O: it warns first, since GoATTY can't tell
 // whether the agent was started with the orchestration skills.
 func (s *Server) promoteAction(se *sess) error {
 	switch {
@@ -151,7 +151,7 @@ func (s *Server) agentLaunch(agent, id string) string {
 		cmd = a.Command
 	}
 	// Skill isolation (task 7.11): a specialist loads its skills through
-	// GoaTTY's read_skill, so the agent's own skill folders stay closed unless
+	// GoATTY's read_skill, so the agent's own skill folders stay closed unless
 	// [skills] sources opens them.
 	native := slices.Contains(s.cfg.Skills.Sources, "claude-global") || slices.Contains(s.cfg.Skills.Sources, "claude-project")
 	switch agent {
@@ -312,7 +312,7 @@ func (s *Server) firstPrompt(sub *sess) string {
 		b.WriteString("Your skills: " + strings.Join(sub.skills, ", ") + ". Read them with read_skill before starting.\n")
 	}
 	b.WriteString("You are specialist " + sub.meta.Name + " for " + sub.parent.meta.Name +
-		". Pass caller=" + sub.meta.ID + " to GoaTTY's tools, and call report_result when you are done.")
+		". Pass caller=" + sub.meta.ID + " to GoATTY's tools, and call report_result when you are done.")
 	return b.String()
 }
 

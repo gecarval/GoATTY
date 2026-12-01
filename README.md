@@ -1,6 +1,8 @@
-<h1 align="center">GoaTTY</h1>
+<h1 align="center">GoATTY</h1>
 
 <p align="center">
+  <b>Go Agents TTY</b>
+  <br />
   A native Wayland terminal emulator for coding agents, written in Go.
   <br />
   Sessions that never die · agents that work together · everything written down.
@@ -24,12 +26,12 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/terminal.png" width="100%" alt="A GoaTTY window: an orchestrator and two specialists as tabs, goatty ls, ligatures, emoji and box drawing">
+  <img src="docs/images/terminal.png" width="100%" alt="A GoATTY window: an orchestrator and two specialists as tabs, goatty ls, ligatures, emoji and box drawing">
 </p>
 
 ## About
 
-GoaTTY is a terminal emulator, like kitty or ghostty, built for running coding
+GoATTY, short for **Go Agents TTY**, is a terminal emulator, like kitty or ghostty, built for running coding
 agents: Claude Code, Codex, AGY, Pi and OpenCode. It draws its own window on
 Wayland, is made to live in Hyprland's tiles, and keeps every terminal in a
 background server, so a window is just a view.
@@ -66,7 +68,7 @@ background server, so a window is just a view.
 
 `make` and `make install` install what they need first: Go with cgo, the
 Wayland, EGL and xkbcommon development files (the Vulkan build:
-`vulkan-headers`), and the clipboard, notification and font tools GoaTTY
+`vulkan-headers`), and the clipboard, notification and font tools GoATTY
 uses. They check before installing, so on a machine that has everything
 they ask for nothing; otherwise they install the missing packages with
 pacman, apt, dnf or zypper, through `sudo`. Builds leave X11 out, and
@@ -74,7 +76,7 @@ pacman, apt, dnf or zypper, through `sudo`. Builds leave X11 out, and
 
 ```sh
 git clone git@github.com:gecarval/GoaTTY.git
-cd GoaTTY
+cd GoATTY
 make install            # the OpenGL build, into ~/.local/bin, with the man page, desktop entry, icon, default config, fonts and MCP
 ```
 
@@ -82,7 +84,7 @@ make install            # the OpenGL build, into ~/.local/bin, with the man page
 | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `make install`                                       | build and install the OpenGL build, the default fonts if missing, and the MCP server in Claude Code |
 | `make install RENDERER=vulkan` (or `install-vulkan`) | the Vulkan build instead                                                                            |
-| `make install NOMCP=1`                               | without adding GoaTTY's MCP server to Claude Code                                                   |
+| `make install NOMCP=1`                               | without adding GoATTY's MCP server to Claude Code                                                   |
 | `make install NOFONTS=1`                             | without downloading the default fonts                                                               |
 | `make install NODEPS=1`                              | without installing missing packages                                                                 |
 | `sudo make install PREFIX=/usr/local`                | system-wide                                                                                         |
@@ -91,7 +93,7 @@ make install            # the OpenGL build, into ~/.local/bin, with the man page
 
 > [!TIP]
 > Not sure which build? Take OpenGL. Some Vulkan drivers lose the GPU while a
-> tiling compositor resizes windows very fast; GoaTTY survives it by reopening
+> tiling compositor resizes windows very fast; GoATTY survives it by reopening
 > the window, but OpenGL avoids it altogether.
 
 ## Getting started
@@ -104,8 +106,8 @@ goatty ls         # every session, as a tree
 goatty log api    # its transcript
 ```
 
-Type `claude` (or `codex`, `agy`, `pi`, `opencode`) in any session and GoaTTY
-asks whether to make it an orchestrator. Connect your agent to GoaTTY's MCP
+Type `claude` (or `codex`, `agy`, `pi`, `opencode`) in any session and GoATTY
+asks whether to make it an orchestrator. Connect your agent to GoATTY's MCP
 server once:
 
 ```sh
@@ -162,7 +164,7 @@ Ctrl+C and Ctrl+V always belong to the program.
 
 ## Roadmap and status
 
-GoaTTY is built in versions, each ending with a real-world gate:
+GoATTY is built in versions, each ending with a real-world gate:
 
 |  Version   | Step                                                                  | Status |
 | :--------: | --------------------------------------------------------------------- | :----: |
@@ -222,7 +224,7 @@ docs/                  the guides, the example config, the man page
 
 ## Acknowledgments
 
-GoaTTY stands on [Gio](https://gioui.org) for its window,
+GoATTY stands on [Gio](https://gioui.org) for its window,
 [`tuios.dev/vt`](https://github.com/Gaurav-Gosain/tuios) for terminal
 emulation, [creack/pty](https://github.com/creack/pty), the
 [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk),

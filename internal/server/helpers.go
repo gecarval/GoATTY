@@ -87,7 +87,7 @@ func (s *Server) openHelper(se *sess, command, reason, by string) (*Helper, erro
 		if reason != "" {
 			what = reason + " (" + command + ")"
 		}
-		s.notify("GoaTTY · "+se.meta.Name, "type into the helper pane: "+what)
+		s.notify("GoATTY · "+se.meta.Name, "type into the helper pane: "+what)
 	}
 	return h, nil
 }

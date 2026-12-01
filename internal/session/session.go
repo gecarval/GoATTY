@@ -1,4 +1,4 @@
-// Package session holds what GoaTTY knows about a session apart from its
+// Package session holds what GoATTY knows about a session apart from its
 // running terminals: names and letters, kinds, timestamps and the order the
 // picker and auto mode use (VISION §2, task 3.1). It has no goroutines and
 // no I/O, so the rules are easy to test.

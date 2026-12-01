@@ -1,4 +1,4 @@
-// Package ui holds GoaTTY's own screens, written as Bubble Tea programs.
+// Package ui holds GoATTY's own screens, written as Bubble Tea programs.
 package ui
 
 import (

@@ -137,7 +137,7 @@ func (s *Server) ReportResult(ctx context.Context, callerKey, summary, status st
 		}
 		se.report = &report{Summary: summary, Status: status, At: time.Now()}
 		s.applyState(se, se.track.Report())
-		msg = fmt.Sprintf("[GoaTTY] Specialist %s (%s) reported %s: %s", se.meta.Name, se.meta.Specialist, status,
+		msg = fmt.Sprintf("[GoATTY] Specialist %s (%s) reported %s: %s", se.meta.Name, se.meta.Specialist, status,
 			strings.ReplaceAll(summary, "\n", " "))
 		se.parent.lastInputBy = "agent"
 		orchPane = se.parent.main

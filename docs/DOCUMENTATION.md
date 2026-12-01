@@ -1,12 +1,12 @@
-# GoaTTY user guide
+# GoATTY user guide
 
-Everything you need to use GoaTTY: windows and keys, sessions, agents and
+Everything you need to use GoATTY: windows and keys, sessions, agents and
 specialists, helper panes, transcripts, resume, the MCP tools, and every
 configuration option. The design behind it is in [VISION.md](VISION.md).
 
 ## Contents
 
-1. [What GoaTTY is](#1-what-goatty-is)
+1. [What GoATTY is](#1-what-goatty-is)
 2. [Getting started](#2-getting-started)
 3. [Using a window](#3-using-a-window)
 4. [The command line](#4-the-command-line)
@@ -24,9 +24,9 @@ configuration option. The design behind it is in [VISION.md](VISION.md).
 
 ---
 
-## 1. What GoaTTY is
+## 1. What GoATTY is
 
-GoaTTY is a terminal emulator, like kitty or ghostty, built for running coding
+GoATTY is a terminal emulator, like kitty or ghostty, built for running coding
 agents: Claude Code, Codex, AGY, Pi and OpenCode. It runs natively on Wayland
 and is made to live in Hyprland's tiles. Three things set it apart from a
 normal terminal:
@@ -44,8 +44,8 @@ normal terminal:
 
 | Word             | What it means                                                                                                     |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------- |
-| **Server**       | `goatty server`, the background process that owns everything. It starts by itself the first time you open GoaTTY. |
-| **Window**       | A GoaTTY window on your desktop. It shows one session. Closing it detaches.                                       |
+| **Server**       | `goatty server`, the background process that owns everything. It starts by itself the first time you open GoATTY. |
+| **Window**       | A GoATTY window on your desktop. It shows one session. Closing it detaches.                                       |
 | **Session**      | A terminal you can come back to. It starts as a shell, and it can run anything, including one agent.              |
 | **Sub-session**  | A specialist's terminal, inside an orchestrator's session. It opens, resumes and closes with its parent.          |
 | **Helper pane**  | A small split inside a window, for typing a password or answering a prompt.                                       |
@@ -56,7 +56,7 @@ normal terminal:
 
 ### Session names
 
-Each new session gets a letter, and GoaTTY asks for a name with a default
+Each new session gets a letter, and GoATTY asks for a name with a default
 filled in: the first session is `A1`, the next `B1`, then `C1`, and so on.
 Press Enter to keep the default, or type your own name (`api-work`).
 
@@ -72,7 +72,7 @@ session keeps its letter. After `Z` come `AA`, `AB`, and so on.
 
 ```sh
 git clone git@github.com:gecarval/GoaTTY.git
-cd GoaTTY
+cd GoATTY
 make install   # the OpenGL build, into ~/.local/bin
 ```
 
@@ -81,9 +81,9 @@ make install   # the OpenGL build, into ~/.local/bin
 | `make install`                                       | builds the OpenGL build and installs it with the man page, desktop entry, icon and missing fonts, and adds the MCP server to Claude Code |
 | `make install RENDERER=vulkan` (or `install-vulkan`) | the same with the Vulkan build (needs `vulkan-headers`)                                                                                  |
 | `make install-opengl`                                | the OpenGL build, by name                                                                                                                |
-| `make mcp`                                           | only adds GoaTTY's MCP server to Claude Code ([§11](#11-mcp-tools-for-agents))                                                           |
+| `make mcp`                                           | only adds GoATTY's MCP server to Claude Code ([§11](#11-mcp-tools-for-agents))                                                           |
 | `make fonts`                                         | only installs the default fonts that are missing                                                                                         |
-| `make deps`                                          | only installs the missing packages the build and GoaTTY need                                                                             |
+| `make deps`                                          | only installs the missing packages the build and GoATTY need                                                                             |
 | `make config`                                        | only writes `~/.config/goatty/config.toml` if you have none, and the current defaults beside it                                          |
 | `make uninstall`                                     | removes what `make install` put there                                                                                                    |
 | `make` (or `make opengl`) / `make vulkan`            | only build, into `bin/opengl/` (the default) or `bin/vulkan/`                                                                            |
@@ -91,7 +91,7 @@ make install   # the OpenGL build, into ~/.local/bin
 The build needs Go 1.27+ with cgo and the development files that
 `pkg-config` knows as `wayland-client`, `wayland-cursor`, `wayland-egl`,
 `egl` and `xkbcommon` (the Vulkan build: `vulkan-headers`, and no EGL).
-GoaTTY also uses `wl-copy`/`wl-paste` (wl-clipboard), `notify-send`
+GoATTY also uses `wl-copy`/`wl-paste` (wl-clipboard), `notify-send`
 (libnotify), `fc-match` (fontconfig), and `curl`, `tar` and `xz` to fetch
 fonts. `make` and `make install` check all of these first and install the
 missing packages with pacman, apt, dnf or zypper, through `sudo` (the
@@ -113,13 +113,13 @@ fontconfig can't find them: **FiraCode Nerd Font Mono** (the terminal font)
 and **Noto Color Emoji**. They are downloaded into
 `~/.local/share/fonts/goatty` (`$(PREFIX)/share/fonts/goatty`); fonts you
 already have, from your distribution or elsewhere, are left alone. Without a
-network the install still succeeds and GoaTTY uses another monospace font.
+network the install still succeeds and GoATTY uses another monospace font.
 Skip this step with `make install NOFONTS=1`; `make uninstall` removes only
 that `goatty` font folder.
 
 ### Your first session
 
-1. Run `goatty`. There are no sessions yet, so GoaTTY starts the server, asks
+1. Run `goatty`. There are no sessions yet, so GoATTY starts the server, asks
    for a name (Enter keeps `A1`) and opens a shell. Use it like any terminal.
 2. Start something long, like `htop`, and **close the window**. `htop` keeps
    running in the server.
@@ -174,7 +174,7 @@ the config (§12).
 
 ### Hyprland
 
-GoaTTY windows have the class `goatty` and titles like `goatty: api-work` or
+GoATTY windows have the class `goatty` and titles like `goatty: api-work` or
 `goatty: api-work › A3 · go-tester`, so binds and window rules can find them:
 
 ```ini
@@ -201,14 +201,14 @@ A window shows the session and **one status line**: the session name, the
 agent's state, how many windows show this session, and short messages such as
 `copied 42 chars`. Two things appear only when they exist: a row of tabs when
 an orchestrator shows its specialists as tabs (§6), and a helper pane while
-one is open (§8). GoaTTY's menus, dialogs and prompts open as boxes over the
+one is open (§8). GoATTY's menus, dialogs and prompts open as boxes over the
 middle of the window; the terminal stays visible around them.
 
 ### Keys
 
-GoaTTY works like kitty: **there is no prefix key.** Every GoaTTY shortcut is
+GoATTY works like kitty: **there is no prefix key.** Every GoATTY shortcut is
 Ctrl+Shift plus one key, and every other key goes to the program. Where kitty
-has the same action, GoaTTY uses kitty's key.
+has the same action, GoATTY uses kitty's key.
 
 | Key                          | What it does                                            |
 | ---------------------------- | ------------------------------------------------------- |
@@ -247,7 +247,7 @@ shortcut can also be changed or turned off one by one in `[keys]` (§12).
   that wrapped over several rows copies as one line.
 - **Paste** with Ctrl+Shift+V. Pasted text can hide escape sequences that a
   program would run as keystrokes, so before anything reaches the program
-  GoaTTY:
+  GoATTY:
   - removes control characters (tabs and newlines stay);
   - wraps the text in bracketed paste when the program asked for it, so shells
     and agents treat it as one paste instead of typed commands;
@@ -285,7 +285,7 @@ session menu), typing in either reaches the same terminal.
 
 ### Fonts and images
 
-GoaTTY draws ligatures (`->`, `!=`), colour emoji 🐐, and images. Programs
+GoATTY draws ligatures (`->`, `!=`), colour emoji 🐐, and images. Programs
 show images with the kitty graphics protocol or sixel, for example
 `kitten icat picture.png`. Choose the font, its size and the colours in
 `[font]` and `[colors]` (§12).
@@ -297,7 +297,7 @@ show images with the kitty graphics protocol or sixel, for example
 ### `goatty --help`
 
 ```
-GoaTTY: a terminal emulator for running and managing coding agents.
+GoATTY: a terminal emulator for running and managing coding agents.
 
 Usage:
   goatty [options]
@@ -330,7 +330,7 @@ like --auto.
 ### Commands
 
 **`goatty new [name]`** creates a session running your shell and opens it in
-this window. Without a name, GoaTTY asks, with the next default (`C1`) filled
+this window. Without a name, GoATTY asks, with the next default (`C1`) filled
 in.
 
 ```sh
@@ -376,7 +376,7 @@ You don't need it normally: the first `goatty` starts the server in the
 background, logging to `~/.local/state/goatty/server.log`.
 
 **`goatty report-state <state>`** is for agent integrations, not for you. An
-agent's hook calls it to tell GoaTTY the agent is `working`, `idle`, `blocked`
+agent's hook calls it to tell GoATTY the agent is `working`, `idle`, `blocked`
 or `done` (§5).
 
 ---
@@ -386,7 +386,7 @@ or `done` (§5).
 ### Starting an agent
 
 Type the agent's command in any session: `claude`, `codex`, `agy`, `pi` or
-`opencode`. GoaTTY notices and asks in a dialog over the middle of the window:
+`opencode`. GoATTY notices and asks in a dialog over the middle of the window:
 
 ```
 ╭─ Orchestrator ─────────────────────╮
@@ -403,7 +403,7 @@ Type the agent's command in any session: `claude`, `codex`, `agy`, `pi` or
   presses one.
 
 The dialog takes that answer and then gives the keyboard back to the
-agent. It isn't asked for agents GoaTTY starts itself (specialists, and agents
+agent. It isn't asked for agents GoATTY starts itself (specialists, and agents
 brought back after a reboot), and when the orchestrator limit is reached the
 status line shows `max orchestrators reached (N)` instead.
 
@@ -420,9 +420,9 @@ The status line, the tabs and the session menu show what each agent is doing:
 | `idle`    | waiting for your next prompt                                                   |
 | `blocked` | waiting for you: an approval or a question                                     |
 | `done`    | finished its turn or its task; it becomes `idle` once you type in that session |
-| `unknown` | GoaTTY can't tell (it never guesses `done`)                                    |
+| `unknown` | GoATTY can't tell (it never guesses `done`)                                    |
 
-GoaTTY reads the state from the agent's integration (a hook or extension
+GoATTY reads the state from the agent's integration (a hook or extension
 inside the agent) and, only for an agent without one, from the bottom of its
 screen: `blocked` needs a real question there (a `❯ 1.` choice or `[y/n]`),
 and `working` the agent's "esc to interrupt" line. Words in the agent's
@@ -430,16 +430,16 @@ answers never change the state.
 
 ### Notifications
 
-When an agent becomes `blocked` or `done`, GoaTTY sends a desktop notification
+When an agent becomes `blocked` or `done`, GoATTY sends a desktop notification
 such as *"api-work · claude is waiting for approval"*. It stays quiet when
 that agent's window is already focused, and clicking the notification can
 focus the window. Choose which states notify with `[notify] on`.
 
-### How GoaTTY recognises an agent
+### How GoATTY recognises an agent
 
 In order of trust:
 
-1. **Its integration:** the agent's hook or extension tells GoaTTY which agent
+1. **Its integration:** the agent's hook or extension tells GoATTY which agent
    it is.
 2. **The program name:** `claude` and `agy` show up by name.
 3. **As a last resort, the command line:** an agent that runs under `node` or
@@ -457,8 +457,8 @@ In order of trust:
 
 ### Installing the Claude Code integration
 
-GoaTTY reads agent states off the screen on its own, but a hook is exact and
-also gives GoaTTY Claude's session id (for resume) and its conversation log
+GoATTY reads agent states off the screen on its own, but a hook is exact and
+also gives GoATTY Claude's session id (for resume) and its conversation log
 (for complete transcript answers). Add this to `~/.claude/settings.json`:
 
 ```json
@@ -473,10 +473,10 @@ also gives GoaTTY Claude's session id (for resume) and its conversation log
 ```
 
 `goatty report-state` reads the hook's JSON from its input, and does nothing
-outside GoaTTY, so the hooks are safe in every terminal. Codex has hooks of
+outside GoATTY, so the hooks are safe in every terminal. Codex has hooks of
 the same shape (`session_id` in their input), AGY's report `conversationId`,
 and Pi and OpenCode take an extension or plugin that runs the same command;
-those four haven't been tried with GoaTTY yet.
+those four haven't been tried with GoATTY yet.
 
 The commands can be changed in `[agents.<name>]` (§12).
 
@@ -502,9 +502,9 @@ shown as a tab in the orchestrator's window, or in a window of its own
 
 ### Making an orchestrator
 
-- Answer **y** when GoaTTY asks as the agent starts (§5), or
+- Answer **y** when GoATTY asks as the agent starts (§5), or
 - focus a free agent's window later and press **Ctrl+Shift+O**. If that agent
-  wasn't started with the orchestration skills, GoaTTY warns you first:
+  wasn't started with the orchestration skills, GoATTY warns you first:
 
 ```
 Make "D1 · claude" an orchestrator?
@@ -527,17 +527,17 @@ max_orchestrators = 3   # per user; 0 = no limit (the default)
 max_specialists   = 4   # per orchestrator; 0 = no limit (the default)
 ```
 
-At a limit, GoaTTY refuses with `max orchestrators reached (3)` or
+At a limit, GoATTY refuses with `max orchestrators reached (3)` or
 `max specialists reached for this orchestrator (4)`.
 
 ### What happens during a delegation
 
 1. The orchestrator calls `spawn_agent(specialist, task, skills?)` (§11).
-2. GoaTTY creates a sub-session (`A2`), adds its tab (or opens its window
+2. GoATTY creates a sub-session (`A2`), adds its tab (or opens its window
    on the orchestrator's workspace, without taking focus), and starts the
-   specialist's agent. If the agent asks whether to trust the folder, GoaTTY
+   specialist's agent. If the agent asks whether to trust the folder, GoATTY
    answers yes.
-3. Once the agent is ready, GoaTTY sends the first prompt, built from the specialist's profile: its
+3. Once the agent is ready, GoATTY sends the first prompt, built from the specialist's profile: its
    role, the task, and *"Your skills: bubbletea, lipgloss-layout. Read them
    with `read_skill` before starting."*
 4. The specialist works. You can watch its window or type into it any time.
@@ -569,13 +569,13 @@ screen (`read_pane`).
 - `"hidden"`: no window at all, until the specialist needs you (a question
   or an approval); then its window opens.
 
-When a specialist's agent asks whether to trust the folder, GoaTTY answers
+When a specialist's agent asks whether to trust the folder, GoATTY answers
 yes for you (`trust = "auto"`), since its orchestrator already works there;
 set `trust = "ask"` to answer it yourself in the specialist's window.
 
 ### When the orchestrator quits
 
-If the orchestrator's agent exits, **its specialists exit with it**: GoaTTY
+If the orchestrator's agent exits, **its specialists exit with it**: GoATTY
 ends their agents and closes their tabs or windows, and the session goes back
 to a plain shell. A reboot doesn't count as quitting: after a reboot the
 orchestrator comes back with its specialists (§10).
@@ -609,7 +609,7 @@ specialist's subtag (§7), or the profile is rejected.
 ## 7. Skills
 
 A **skill** is a folder with a `SKILL.md` file, in exactly the format Claude
-Code uses, so one skill folder works in both tools. GoaTTY never writes into
+Code uses, so one skill folder works in both tools. GoATTY never writes into
 `SKILL.md`; it keeps its own information in two YAML files.
 
 ### Tags and subtags
@@ -623,7 +623,7 @@ Skills are sorted in two levels: **tags** (like `frontend`) group **subtags**
 - **Tags are only for searching.** Searching `frontend` finds every skill
   under `ui`, `ux`, and so on. Tags never allow or block anything.
 
-`~/.config/goatty/tags.yaml` holds the taxonomy. GoaTTY ships these defaults,
+`~/.config/goatty/tags.yaml` holds the taxonomy. GoATTY ships these defaults,
 and you can add your own:
 
 ```yaml
@@ -680,10 +680,10 @@ Agents can't type passwords. When an agent needs `sudo`, an SSH password or
 any other prompt answered:
 
 1. The agent calls `open_input_pane(command, reason)`.
-2. GoaTTY splits the agent's window, runs the command in the new pane and
+2. GoATTY splits the agent's window, runs the command in the new pane and
    sends you a notification.
 3. You type your password in the pane.
-4. When the command finishes, GoaTTY closes the pane and gives the agent the
+4. When the command finishes, GoATTY closes the pane and gives the agent the
    exit code and the last lines of output.
 
 **What you type in a helper pane is never written anywhere.** The transcript
@@ -701,7 +701,7 @@ shows what it runs, and why, inside its rule. A session has one helper pane at a
 area): Ctrl+Shift+Enter then focuses the open one, and an agent's
 `open_input_pane` is refused until it closes.
 
-**Agents can't run in helper panes.** If you start one there, GoaTTY stops it
+**Agents can't run in helper panes.** If you start one there, GoATTY stops it
 and prints `agents can't run in helper panes`.
 
 ---
@@ -723,7 +723,7 @@ drwxr-xr-x  9 kazekura kazekura    4096 Nov 18 17:28 ..
 
 - **`by`** says who sent the prompt: `user`, `orchestrator` or `agent`.
 - **Shell commands** are cut out exactly, with their exit code, using marks
-  that GoaTTY's shell integration adds to zsh and bash.
+  that GoATTY's shell integration adds to zsh and bash.
 - **Agent turns:** the prompt is what was submitted, and the result is the
   agent's answer, taken from the agent's own conversation log when it keeps
   one (Claude Code does), otherwise from the screen. Agent entries also record
@@ -755,7 +755,7 @@ max_size = "1MB"   # e.g. "512KB" or "5MB"
 ### Secrets are censored
 
 Commands and their output can carry secrets: `export GITHUB_TOKEN=…`,
-`echo $API_KEY`, a password in a URL. GoaTTY censors them **before** anything
+`echo $API_KEY`, a password in a URL. GoATTY censors them **before** anything
 is saved or shown to an agent, so the real value never reaches a file:
 
 ```
@@ -777,7 +777,7 @@ read with `read_transcript` and `read_pane`. Your window still shows the real
 text.
 
 **To keep a command out of the transcript entirely, start it with a space.**
-And GoaTTY can't spot a secret with no telling name and no known format (a
+And GoATTY can't spot a secret with no telling name and no known format (a
 password typed as a plain argument), so prefer environment variables or a
 helper pane for those. The same goes for text typed ahead while a command is
 still running: the terminal echoes it in pieces that no rule can recognise. Tune it in `[transcripts.redact]` (§12).
@@ -789,7 +789,7 @@ still running: the terminal echoes it in pieces that no rule can recognise. Tune
 ### While the server runs
 
 As long as the server is running, nothing is lost: close windows, let a window
-crash, restart Hyprland. Open GoaTTY again and every session is exactly as you
+crash, restart Hyprland. Open GoATTY again and every session is exactly as you
 left it, with the same programs, screen, scrollback, and agents mid-task.
 
 ### After a reboot
@@ -797,7 +797,7 @@ left it, with the same programs, screen, scrollback, and agents mid-task.
 The server saves the session tree, so after a reboot your sessions show up in
 the session menu as **sleeping** (`◌`). Opening one brings back:
 
-| What was running | What GoaTTY does                                                                                                                                       |
+| What was running | What GoATTY does                                                                                                                                       |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | a shell          | a fresh shell in the same folder, with the old scrollback (in its colours) above a `── resumed <date> ──` line, and that session's command history (↑) |
 | a coding agent   | relaunches it with the agent's own resume command (`claude --resume <id>`), so the conversation continues; the task is not sent again                  |
@@ -809,8 +809,8 @@ may be why you rebooted. The list of editors is a setting:
 `[resume] relaunch_editors`.
 
 **Where the agent's id comes from:** while an agent runs, its integration
-tells GoaTTY its session id, and GoaTTY saves it with the session and in the
-transcript. If no id was saved, GoaTTY uses the agent's "continue the latest
+tells GoATTY its session id, and GoATTY saves it with the session and in the
+transcript. If no id was saved, GoATTY uses the agent's "continue the latest
 conversation" flag in the same folder.
 
 **An orchestrator comes back whole:** opening its session brings back every
@@ -818,7 +818,7 @@ specialist (as tabs, or in their windows on its workspace), each agent
 resumed.
 
 **Folders stay trusted:** an agent that asks whether to trust its folder when
-it comes back (Claude Code does) gets yes from GoaTTY, since it ran there
+it comes back (Claude Code does) gets yes from GoATTY, since it ran there
 before (`[resume] trust_folders`, on by default).
 
 To have the server ready at login, add `exec-once = goatty server` to your
@@ -838,15 +838,15 @@ URL) are left out of that history file.
 
 ## 11. MCP: tools for agents
 
-GoaTTY runs an MCP server so agents can see and drive your sessions: read a
+GoATTY runs an MCP server so agents can see and drive your sessions: read a
 screen, run a command somewhere, ask you for a password, start specialists.
 
 ### Connecting an agent
 
 The server listens on `http://127.0.0.1:7777/mcp` (Streamable HTTP). Every
-terminal GoaTTY starts has that address in `$GOATTY_MCP_URL`.
+terminal GoATTY starts has that address in `$GOATTY_MCP_URL`.
 
-`make install` adds GoaTTY to Claude Code for you, for every project (a
+`make install` adds GoATTY to Claude Code for you, for every project (a
 `goatty` server Claude Code already has is left as it is; `make install
 NOMCP=1` skips this, and `make uninstall` removes it). To do it on its own,
 run `make mcp`, or by hand:
@@ -866,7 +866,7 @@ connect to the same URL.
 
 ### Who's calling
 
-GoaTTY knows which session a call comes from. Every terminal has
+GoATTY knows which session a call comes from. Every terminal has
 `GOATTY_SESSION` and `GOATTY_PANE_ID` in its environment, and every tool takes
 an optional `caller` argument filled from them. That's how a specialist only
 sees its own skills, and how a specialist is refused when it tries to spawn.
@@ -969,8 +969,8 @@ token_file = "~/.config/goatty/mcp.key"  # a file that holds it, or
 token_env  = "GOATTY_MCP_TOKEN"          # an environment variable that holds it
 ```
 
-With a token set, GoaTTY refuses calls without it, and agents send it as a
-header. Every terminal GoaTTY starts has the token in `$GOATTY_MCP_TOKEN`, so
+With a token set, GoATTY refuses calls without it, and agents send it as a
+header. Every terminal GoATTY starts has the token in `$GOATTY_MCP_TOKEN`, so
 an agent's MCP settings can refer to it instead of holding a copy. For Claude
 Code:
 
@@ -1174,7 +1174,7 @@ Besides `config.toml`, the config folder holds:
 | (permissions)                                              | the state folder is `0700` and its files `0600`: only you can read them            |
 | `$XDG_RUNTIME_DIR/goatty/goatty.sock`                      | the socket windows use to talk to the server (only you can open it)                |
 
-Every terminal GoaTTY starts has these variables:
+Every terminal GoATTY starts has these variables:
 
 | Variable              | Value                                                    |
 | --------------------- | -------------------------------------------------------- |
@@ -1210,14 +1210,14 @@ input; start agents in a session.
 **`max orchestrators reached` or `max specialists reached`.** You hit a limit
 in `[orchestration]`. Raise it or set it to `0` for no limit.
 
-**An agent's state stays `unknown`.** GoaTTY couldn't read it: the agent may
-not have its integration installed, or it runs under an interpreter GoaTTY
+**An agent's state stays `unknown`.** GoATTY couldn't read it: the agent may
+not have its integration installed, or it runs under an interpreter GoATTY
 didn't recognise.
 
 **A window vanished, or reopened by itself.** Read
 `~/.local/state/goatty/window.log`. With the Vulkan build, some drivers lose
 the GPU device while a tiling window manager resizes windows very fast
-(`vkQueueSubmit: error -4`); GoaTTY then opens a new window on the same
+(`vkQueueSubmit: error -4`); GoATTY then opens a new window on the same
 session. If it happens often, use the OpenGL build (`make opengl`), which
 doesn't go through Vulkan.
 
@@ -1230,7 +1230,7 @@ it and run `goatty server` in a terminal to watch what it does.
 
 | Version | Codename   | What you get                                                                                                    |
 | ------- | ---------- | --------------------------------------------------------------------------------------------------------------- |
-| v0.1    | Kid        | the GoaTTY window: drawing, keys, resizing, selection, copy and paste                                           |
+| v0.1    | Kid        | the GoATTY window: drawing, keys, resizing, selection, copy and paste                                           |
 | v0.2    | Herd       | the server: closing a window detaches, `goatty attach`, several windows on one session                          |
 | v0.3    | Homecoming | session names, the session menu, auto mode, `goatty new`/`ls`/`kill`, the status line, Hyprland titles and workspaces |
 | v0.4    | Bleat      | the MCP server: sessions and terminals tools, the optional token                                                |

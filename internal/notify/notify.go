@@ -18,7 +18,7 @@ var NotifySend = func(args ...string) ([]byte, error) {
 
 // Args returns notify-send's arguments for a notification.
 func Args(title, body string, withOpen bool) []string {
-	args := []string{"-a", "GoaTTY", "-u", "normal", "-t", "10000"}
+	args := []string{"-a", "GoATTY", "-u", "normal", "-t", "10000"}
 	if withOpen {
 		args = append(args, "-A", "focus=Open")
 	}

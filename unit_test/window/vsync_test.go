@@ -15,7 +15,7 @@ import (
 // Gio v0.10.3 turns vsync off on Wayland with no EGL context current, so
 // the call does nothing and eglSwapBuffers waits for frame callbacks. A
 // window on a hidden Hyprland workspace gets none, so its loop froze inside
-// a frame and Hyprland reported "Application Not Responding". GoaTTY builds
+// a frame and Hyprland reported "Application Not Responding". GoATTY builds
 // against a patched copy of Gio (third_party/gioui.org); these tests keep
 // that patch in place.
 

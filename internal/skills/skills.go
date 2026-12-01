@@ -1,4 +1,4 @@
-// Package skills loads GoaTTY's skills and specialist profiles (VISION §3.5,
+// Package skills loads GoATTY's skills and specialist profiles (VISION §3.5,
 // tasks 7.2-7.4): plain SKILL.md folders from the configured sources, the
 // tags → subtags taxonomy in tags.yaml, skill → subtags in skills.yaml, and
 // SPECIALIST.md profiles. It enforces subtags: a specialist loads only skills
@@ -35,7 +35,7 @@ var DefaultTags = map[string][]string{
 	"meta":     {"orchestration"},
 }
 
-// builtinSubtags tags the skills GoaTTY ships.
+// builtinSubtags tags the skills GoATTY ships.
 var builtinSubtags = map[string][]string{"orchestration": {"orchestration"}}
 
 // Skill is one SKILL.md folder.

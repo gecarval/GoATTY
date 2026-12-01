@@ -1,4 +1,4 @@
-.TH GOATTY 1 "2026-11-21" "GoaTTY 1.0" "User Commands"
+.TH GOATTY 1 "2026-11-21" "GoATTY 1.0" "User Commands"
 .SH NAME
 goatty \- a terminal emulator for running and managing coding agents
 .SH SYNOPSIS
@@ -9,10 +9,10 @@ goatty \- a terminal emulator for running and managing coding agents
 .I command
 .RI [ arguments ]
 .SH DESCRIPTION
-GoaTTY is a native Wayland terminal emulator. Its server owns every session,
+GoATTY is a native Wayland terminal emulator. Its server owns every session,
 so closing a window only detaches; sessions survive until their shell exits,
 and come back after a reboot as sleeping sessions. Agents (Claude Code,
-Codex, AGY, Pi, OpenCode) can drive sessions through GoaTTY's MCP server,
+Codex, AGY, Pi, OpenCode) can drive sessions through GoATTY's MCP server,
 ask you for passwords in helper panes, and, as orchestrators, start
 specialist agents in their own windows.
 .PP
@@ -37,7 +37,7 @@ for one command.
 .SH COMMANDS
 .TP
 .BR new " [\fIname\fR]"
-Create a session (a shell) and open it. Without a name, GoaTTY asks, with
+Create a session (a shell) and open it. Without a name, GoATTY asks, with
 the next default filled in.
 .TP
 .BI attach " name"
@@ -66,10 +66,10 @@ End a session and its sub-sessions.
 Run the server in the foreground (for debugging).
 .TP
 .BI report\-state " state"
-For agent hooks: tell GoaTTY the agent in this terminal is
+For agent hooks: tell GoATTY the agent in this terminal is
 .BR working ", " idle ", " blocked " or " done .
 .SH KEYS
-Every GoaTTY shortcut is Ctrl+Shift plus one key, as in kitty; every other
+Every GoATTY shortcut is Ctrl+Shift plus one key, as in kitty; every other
 key goes to the program. Ctrl+C and Ctrl+V always belong to the program.
 .TP
 .B Ctrl+Shift+C ", " Ctrl+Shift+V
@@ -113,7 +113,7 @@ The background server's log.
 .I $XDG_RUNTIME_DIR/goatty/goatty.sock
 The socket windows use to reach the server.
 .SH ENVIRONMENT
-Programs GoaTTY starts get
+Programs GoATTY starts get
 .BR GOATTY_SESSION ,
 .BR GOATTY_SESSION_NAME ,
 .BR GOATTY_PANE_ID ,

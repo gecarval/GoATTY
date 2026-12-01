@@ -11,7 +11,7 @@ import (
 
 // CallerArg is in every tool's input: who is calling.
 type CallerArg struct {
-	Caller string `json:"caller,omitempty" jsonschema:"your session: pass $GOATTY_SESSION (or $GOATTY_PANE_ID) unless your client sends the X-GoaTTY-Session header"`
+	Caller string `json:"caller,omitempty" jsonschema:"your session: pass $GOATTY_SESSION (or $GOATTY_PANE_ID) unless your client sends the X-GoATTY-Session header"`
 }
 
 type listSessionsIn struct {
@@ -92,7 +92,7 @@ type okOut struct {
 func (m *MCP) addSessionTools() {
 	mcp.AddTool(m.mcp, &mcp.Tool{
 		Name:        "list_sessions",
-		Description: "List GoaTTY's sessions as a tree: names, orchestrator or free, agent, state, last touched, open windows, sub-sessions.",
+		Description: "List GoATTY's sessions as a tree: names, orchestrator or free, agent, state, last touched, open windows, sub-sessions.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in listSessionsIn) (*mcp.CallToolResult, listSessionsOut, error) {
 		ss, err := m.srv.ListSessions(ctx)
 		out := listSessionsOut{Sessions: []sessionOut{}}

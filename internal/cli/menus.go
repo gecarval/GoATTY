@@ -12,7 +12,7 @@ import (
 	"github.com/gecarval/GoaTTY/internal/window"
 )
 
-// GoaTTY's menus, drawn by the window as overlays: the session switcher,
+// GoATTY's menus, drawn by the window as overlays: the session switcher,
 // the name prompt, the help and the skill checklist.
 
 // pickerItems are the session switcher's rows: sessions (★ orchestrators, ◆
@@ -199,7 +199,7 @@ func (c *controller) help() {
 		}
 		items = append(items, window.MenuItem{Label: ui.HelpText(name), Detail: k})
 	}
-	c.win.ShowMenu(&window.Menu{Title: "GoaTTY keys", Hint: "esc close", Items: items})
+	c.win.ShowMenu(&window.Menu{Title: "GoATTY keys", Hint: "esc close", Items: items})
 }
 
 // keyNames lists the shortcuts as configured, for the help screen.

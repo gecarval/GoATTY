@@ -1,8 +1,8 @@
-// Package window is GoaTTY's native Wayland window, drawn with Gio.
+// Package window is GoATTY's native Wayland window, drawn with Gio.
 //
 // A window shows one Terminal: it draws the terminal's screen, sends it
 // keys, the mouse and pastes, and handles selection, the clipboard and
-// GoaTTY's own shortcuts. GoaTTY's UI (dialogs, menus, prompts) is drawn
+// GoATTY's own shortcuts. GoATTY's UI (dialogs, menus, prompts) is drawn
 // over the terminal as overlays. VISION §3.1, §3.9 and §3.10 describe it.
 //
 // The package is split by concern:
@@ -76,7 +76,7 @@ type FontSizer interface {
 	ResetFontSize()
 }
 
-// Window is an open GoaTTY window. Its terminal can change while it is open
+// Window is an open GoATTY window. Its terminal can change while it is open
 // (switching sessions, task 3.5). Its methods are safe from any goroutine.
 type Window struct{ ww *Win }
 
@@ -92,7 +92,7 @@ type Win struct {
 	term     Terminal
 	scr      *grid.Screen
 	title    string
-	overlays []overlay // GoaTTY's UI over the terminal; the last one takes input
+	overlays []overlay // GoATTY's UI over the terminal; the last one takes input
 
 	// Layout, in pixels and cells.
 	Painter   Painter
@@ -121,7 +121,7 @@ type Win struct {
 
 	// Shared with other goroutines.
 	aw      atomic.Pointer[app.Window] // replaced when the window is reopened
-	closing atomic.Bool                // GoaTTY asked the window to close
+	closing atomic.Bool                // GoATTY asked the window to close
 	pending atomic.Pointer[Terminal]   // the next terminal to show
 	current atomic.Pointer[Terminal]   // the terminal shown
 	tasksMu sync.Mutex
@@ -196,7 +196,7 @@ var cursorShapes = map[string]grid.CursorShape{
 	"block": grid.CursorBlock, "beam": grid.CursorBar, "underline": grid.CursorUnderline,
 }
 
-// newGioWindow makes a Gio window with GoaTTY's title and starting size.
+// newGioWindow makes a Gio window with GoATTY's title and starting size.
 func newGioWindow(title string) *app.Window {
 	w := new(app.Window)
 	w.Option(app.Title(title), app.Size(unit.Dp(900), unit.Dp(560)))

@@ -1,4 +1,4 @@
-// Package mcpserver is GoaTTY's MCP server: the tools agents call to see and
+// Package mcpserver is GoATTY's MCP server: the tools agents call to see and
 // drive sessions (VISION §3.4, DOCUMENTATION.md §11, tasks 4.1-4.5). Tool
 // handlers never touch sessions; they call the server's API, which runs on
 // its event loop.
@@ -19,11 +19,11 @@ import (
 )
 
 // Instructions reach every agent when it connects.
-const Instructions = `GoaTTY runs your terminal. Its tools let you list sessions, read another
+const Instructions = `GoATTY runs your terminal. Its tools let you list sessions, read another
 terminal's screen (read_pane), type into it (send_text), ask the person for a
 password or other input in a helper pane (open_input_pane), read transcripts,
 and, for orchestrators, start specialists (spawn_agent). Pass caller=$GOATTY_SESSION
-when your MCP client can't send the X-GoaTTY-Session header.`
+when your MCP client can't send the X-GoATTY-Session header.`
 
 // Options configure the MCP server.
 type Options struct {
@@ -32,7 +32,7 @@ type Options struct {
 	Version string
 }
 
-// MCP is the MCP server over a GoaTTY server.
+// MCP is the MCP server over a GoATTY server.
 type MCP struct {
 	srv  *server.Server
 	opt  Options
@@ -114,11 +114,11 @@ func (m *MCP) ServeListener(ctx context.Context, ln net.Listener) error {
 	}
 }
 
-// CallerKey returns who is calling: the X-GoaTTY-Session header, else the
+// CallerKey returns who is calling: the X-GoATTY-Session header, else the
 // caller argument (task 4.3).
 func CallerKey(req *mcp.CallToolRequest, arg string) string {
 	if req != nil && req.Extra != nil && req.Extra.Header != nil {
-		if h := strings.TrimSpace(req.Extra.Header.Get("X-GoaTTY-Session")); h != "" {
+		if h := strings.TrimSpace(req.Extra.Header.Get("X-GoATTY-Session")); h != "" {
 			return h
 		}
 	}

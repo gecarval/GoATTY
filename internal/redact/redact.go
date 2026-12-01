@@ -4,7 +4,7 @@
 //
 //  1. known values: values of secret-named environment variables, learnt
 //     from a session's environment and from the commands that set them, plus
-//     GoaTTY's MCP token;
+//     GoATTY's MCP token;
 //  2. known formats: gitleaks' default rules (GitHub, AWS, Slack, OpenAI and
 //     Anthropic keys, private keys, JWTs...);
 //  3. command shapes gitleaks doesn't cover: --password=/--token= flags, auth
@@ -119,7 +119,7 @@ func (r *Redactor) Learn(cmd string) {
 	}
 }
 
-// shapes are GoaTTY's own rules: (regexp, name). The secret is group 1.
+// shapes are GoATTY's own rules: (regexp, name). The secret is group 1.
 var shapes = []struct {
 	re   *regexp.Regexp
 	name string

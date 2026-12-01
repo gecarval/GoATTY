@@ -1,7 +1,7 @@
 // Package hypr talks to Hyprland through hyprctl: which workspace a window
 // is on, whether it has focus, and opening a window on a workspace without
 // taking focus (VISION §3.2, task 3.7). Without Hyprland every call fails
-// with ErrNoHyprland and GoaTTY carries on without workspaces.
+// with ErrNoHyprland and GoATTY carries on without workspaces.
 package hypr
 
 import (

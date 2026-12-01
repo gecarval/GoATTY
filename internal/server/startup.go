@@ -12,7 +12,7 @@ import (
 	"github.com/gecarval/GoaTTY/internal/pane"
 )
 
-// A specialist's start-up is a small state machine. GoaTTY types the
+// A specialist's start-up is a small state machine. GoATTY types the
 // agent's command into the sub-session's shell, waits for the agent to come
 // up, deals with the questions it asks before it takes any work (a folder
 // trust prompt), waits until it sits idle at its input, and only then types
@@ -43,7 +43,7 @@ type startup struct {
 	deadline time.Time
 	why      string // why it failed, for fail
 
-	// The startup question last seen, and whether GoaTTY answered it.
+	// The startup question last seen, and whether GoATTY answered it.
 	asked      string
 	askedAt    int64
 	answered   bool
@@ -139,7 +139,7 @@ func (st *startup) watch() startStep {
 
 // newQuestion returns the startup question on screen, unless it is the one
 // already handled: some agents leave a question drawn after it was
-// answered, so once GoaTTY answered it or the person typed since, only a
+// answered, so once GoATTY answered it or the person typed since, only a
 // different question counts.
 func (st *startup) newQuestion(lines []string) string {
 	q := agents.StartupPrompt(lines)
@@ -169,7 +169,7 @@ func (st *startup) answerOrAsk(q string, lines []string) {
 	s, sub, agent := st.s, st.sub, st.agent
 	s.post(func() {
 		s.showSpecialist(sub)
-		s.notify("GoaTTY · "+sub.meta.Name+" · "+agent, "needs you before it can start: "+q)
+		s.notify("GoATTY · "+sub.meta.Name+" · "+agent, "needs you before it can start: "+q)
 		s.message(sub, agent+" asks: "+q+" (answer it in this window; the task waits)")
 	})
 }
@@ -245,7 +245,7 @@ func (s *Server) specialistFailed(sub *sess, why string) {
 	if orch == nil || orch.main == nil {
 		return
 	}
-	msg := fmt.Sprintf("[GoaTTY] Specialist %s (%s) could not start: %s. Its window shows why.",
+	msg := fmt.Sprintf("[GoATTY] Specialist %s (%s) could not start: %s. Its window shows why.",
 		sub.meta.Name, sub.meta.Specialist, why)
 	p := orch.main
 	go func() {
@@ -266,7 +266,7 @@ func (s *Server) showSpecialist(sub *sess) {
 	s.openSubWindow(sub.parent, sub)
 }
 
-// trustOnResume answers the folder trust question of an agent GoaTTY
+// trustOnResume answers the folder trust question of an agent GoATTY
 // brought back after a reboot: it ran in that folder before ([resume]
 // trust_folders). It watches for a minute.
 func (s *Server) trustOnResume(se *sess) {

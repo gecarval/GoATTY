@@ -17,7 +17,7 @@ import (
 // Menus and prompts are overlays (overlay.go), drawn as btop draws
 // its menus: a box over the dimmed window, the title in the rounded
 // border, the chosen row filled with the accent colour, a key hint in the
-// bottom edge. GoaTTY's session switcher, help, name prompt and skill
+// bottom edge. GoATTY's session switcher, help, name prompt and skill
 // checklist are all built from them.
 
 // MenuItem is one row of a menu.

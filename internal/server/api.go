@@ -38,7 +38,7 @@ type Caller struct {
 
 // ErrUnknownCaller is returned when a call needs to know its caller and
 // carries no GOATTY_SESSION or GOATTY_PANE_ID.
-var ErrUnknownCaller = errors.New("unknown caller: pass caller=$GOATTY_SESSION (run the agent inside GoaTTY)")
+var ErrUnknownCaller = errors.New("unknown caller: pass caller=$GOATTY_SESSION (run the agent inside GoATTY)")
 
 // ResolveCaller finds the session (or sub-session) a caller string names:
 // a session id or name, or a pane id.

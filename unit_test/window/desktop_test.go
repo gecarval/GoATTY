@@ -9,7 +9,7 @@ import (
 	"github.com/gecarval/GoaTTY/internal/window"
 )
 
-// The launcher shows GoaTTY's icon on its windows only when the desktop
+// The launcher shows GoATTY's icon on its windows only when the desktop
 // entry's StartupWMClass is the app id the windows carry, and the entry
 // names an icon that is installed.
 
@@ -32,7 +32,7 @@ func TestDesktopEntry(t *testing.T) {
 	e := desktopEntry(t)
 	tests := []struct{ key, want string }{
 		{"Type", "Application"},
-		{"Name", "GoaTTY"},
+		{"Name", "GoATTY"},
 		{"Icon", "goatty"},
 		{"StartupWMClass", window.AppID},
 		{"Terminal", "false"},
